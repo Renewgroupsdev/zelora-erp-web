@@ -1,0 +1,63 @@
+/* SalesGrowthWidget: styles used only by this widget. Scoped under .dash-page (tokens, tones and the card frame live in ../../dashboard.scss). */
+
+.dash-page {
+  /* four headline figures, then the chart panel stretches to the bottom of the card */
+  .sg-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .sg-stat {
+    position: relative; min-width: 0; display: flex; flex-direction: column; padding: 9px 12px 9px 16px; border-radius: 12px; overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--c) 22%, var(--dash-line)); background: color-mix(in srgb, var(--c) 6%, var(--dash-surface));
+    &::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--c); }
+    .sg-stat-label { font-size: 11.5px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    strong { font-size: 18px; font-weight: 800; letter-spacing: -.4px; line-height: 1.2; color: var(--text-dark); white-space: nowrap; }
+    small { font-size: 11px; color: var(--text-muted); }
+  }
+
+  .sg-panel {
+    flex: 1 1 auto; min-width: 0; min-height: 300px; display: flex; flex-direction: column; padding: 14px 16px 10px; border-radius: 16px;
+    border: 1px solid var(--dash-line); background: var(--dash-surface); box-shadow: 0 14px 28px -22px rgba(60, 40, 120, .35);
+  }
+  .sg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .sg-title { font-size: 16px; font-weight: 700; color: var(--text-dark); }
+
+  /* legend chips: a coloured checkbox + label, click to hide a part */
+  .sg-chips {
+    list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap;
+    button {
+      display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 10px; cursor: pointer;
+      border: 1px solid var(--dash-line); background: var(--dash-surface); color: var(--text-dark);
+      font: inherit; font-size: 12.5px; font-weight: 600; transition: background .15s ease, border-color .15s ease, opacity .15s ease;
+      &:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--dash-line)); background: color-mix(in srgb, var(--c) 6%, var(--dash-surface)); }
+      &:focus-visible { outline: 3px solid color-mix(in srgb, var(--c) 45%, transparent); outline-offset: 2px; }
+      &.is-off { opacity: .55; .sg-check { background: transparent; i { opacity: 0; } } }
+    }
+  }
+  .sg-check {
+    width: 20px; height: 20px; display: grid; place-items: center; border-radius: 6px; font-size: 13px; color: #fff;
+    background: var(--c); border: 1.5px solid var(--c); transition: background .15s ease;
+  }
+
+  /* the plot takes whatever height is left, the svg is drawn at exactly that size */
+  .sg-plot { position: relative; flex: 1 1 auto; width: 100%; min-width: 0; min-height: 220px; }
+  .sg-svg { position: absolute; left: 0; top: 0; display: block; overflow: visible; }
+  .sg-grid { stroke: color-mix(in srgb, var(--text-muted) 18%, transparent); stroke-width: 1; }
+  .sg-ytick, .sg-xtick { fill: var(--text-muted); font-size: 12px; font-weight: 500; }
+  .sg-xtick.is-on { fill: var(--text-dark); font-weight: 700; }
+  .sg-bar { transition: opacity .15s ease; &.is-dim { opacity: .4; } }
+  .sg-hit { fill: transparent; cursor: pointer; &:hover { fill: color-mix(in srgb, #8b6cf6 6%, transparent); } }
+
+  /* the month card */
+  .sg-tip {
+    position: absolute; top: 6px; z-index: 3; pointer-events: none; padding: 9px 11px; border-radius: 12px;
+    border: 1px solid var(--dash-line); background: var(--dash-surface); box-shadow: 0 12px 26px -10px rgba(15, 23, 42, .35);
+    strong { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; color: var(--text-dark); }
+    ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+    li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 7px; font-size: 12px; color: var(--text-dark);
+      &.is-off { opacity: .45; } b { font-weight: 700; font-variant-numeric: tabular-nums; } }
+    small { display: block; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--dash-line); font-size: 11.5px; color: var(--text-muted); }
+  }
+  .sg-tip-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  @media (max-width: 720px) { .sg-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container dash-main (max-width: 900px) { .sg-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (prefers-reduced-motion: reduce) { .sg-chips button, .sg-check, .sg-bar { transition: none; } }
+}

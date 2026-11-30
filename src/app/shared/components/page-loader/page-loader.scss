@@ -37,7 +37,7 @@
   z-index: 20;
 }
 
-// Renew Group logo breathing inside a spinning green / gold ring (the logo's own colours).
+// Renew Plus logo breathing inside a spinning ring drawn in the theme's primary colour (no second colour).
 .logo-loader {
   --logo-loader-size: 64px;
   position: relative;
@@ -51,9 +51,10 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
+  // a faint primary track, a solid primary arc, and a softer primary tail behind it
   border: 3px solid color-mix(in srgb, var(--primary, #0b6e4f) 15%, transparent);
   border-top-color: var(--primary, #0b6e4f);
-  border-right-color: #c9a24d;
+  border-right-color: color-mix(in srgb, var(--primary, #0b6e4f) 55%, transparent);
   animation: logo-loader-spin 0.9s linear infinite;
 }
 

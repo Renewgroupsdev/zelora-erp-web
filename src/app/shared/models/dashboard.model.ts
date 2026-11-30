@@ -51,7 +51,9 @@ export interface KpisData {
 export interface FinanceData {
   income: Kpi; expense: Kpi; net: Kpi; margin: number; outstanding: number;
   income_split: LabelValue[]; expense_split: LabelValue[];
-  trend: { key: string; label: string; income: number; expense: number; net: number }[];
+  /** What one trend point stands for: a day or a month, following the picked range. */
+  granularity: 'day' | 'month';
+  trend: { key: string; label: string; income: number; expense: number; net: number; treatments: number; consultations: number }[];
 }
 
 export interface LeadsData {
@@ -67,6 +69,8 @@ export interface VisitRow {
 export interface AppointmentsData {
   status_mix: LabelValue[]; by_treatment: (LabelValue & { plans: number })[];
   sittings_today: number; sittings_overdue: number; sittings_completed: number; today: VisitRow[];
+  /** Every visit of the selected range, counted per status: per hour of day for a single day, else per day or month. */
+  visits: { granularity: 'hour' | 'day' | 'month'; buckets: { key: string; label: string }[]; rows: { key: string; status: string; count: number }[] };
 }
 
 export interface UnitRow {

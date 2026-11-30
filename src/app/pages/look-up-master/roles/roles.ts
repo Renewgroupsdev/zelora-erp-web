@@ -47,9 +47,10 @@ export class Roles implements OnInit {
   };
 
   columns: TableColumn[] = [
-    { key: 'name', header: 'Role Name', type: 'text', width: '28%' },
-    { key: 'slug', header: 'Slug', type: 'text', width: '22%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '20%' },
+    { key: 'name', header: 'Role Name', type: 'text', width: '24%' },
+    { key: 'slug', header: 'Slug', type: 'text', width: '20%' },
+    { key: 'role_type', header: 'Type', type: 'text', width: '12%' },
+    { key: 'status', header: 'Status', type: 'badge', width: '14%' },
     { key: 'created_at', header: 'Created Date', type: 'text', width: '15%' },
     { key: 'action', header: 'Action', type: 'rowActions', width: '15%', sortable: false },
   ];
@@ -101,6 +102,7 @@ export class Roles implements OnInit {
     return {
       name: role.name ?? '',
       slug: role.slug ?? '',
+      role_type: role.type === 'management' ? 'Management' : role.type === 'staff' ? 'Staff' : '-',
       status: this.formatStatus(role.status),
       created_at: this.formatDate(role.created_at),
       id: role.id,

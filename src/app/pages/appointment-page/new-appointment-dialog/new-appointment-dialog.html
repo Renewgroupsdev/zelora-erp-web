@@ -94,11 +94,17 @@
           </div>
           @if (branches().length) {
             <div class="form-field">
-              <label for="na-branch">Branch / Franchise</label>
-              <div class="input-wrap"><i class="bi bi-building"></i>
+              <div class="unit-head">
+                <label for="na-branch">{{ unitType() === 'branch' ? 'Branch' : 'Franchise' }} @if (!ownUnitKey()) { <span>*</span> }</label>
+                <div class="unit-toggle" [class.is-franchise]="unitType() === 'franchise'" role="radiogroup" aria-label="Branch or franchise">
+                  <button type="button" role="radio" [class.on]="unitType() === 'branch'" [attr.aria-checked]="unitType() === 'branch'" [disabled]="!hasBranches()" (click)="setUnitType('branch')"><i class="bi bi-building"></i> Branch</button>
+                  <button type="button" role="radio" [class.on]="unitType() === 'franchise'" [attr.aria-checked]="unitType() === 'franchise'" [disabled]="!hasFranchises()" (click)="setUnitType('franchise')"><i class="bi bi-shop"></i> Franchise</button>
+                </div>
+              </div>
+              <div class="input-wrap"><i class="bi" [class.bi-building]="unitType() === 'branch'" [class.bi-shop]="unitType() === 'franchise'"></i>
                 <select id="na-branch" name="branch" [(ngModel)]="form.branch_key" (ngModelChange)="onUnitChange()">
-                  <option value="">My branch / franchise</option>
-                  @for (b of branches(); track b.key) { <option [value]="b.key">{{ b.name }}</option> }
+                  @if (ownUnitKey()) { <option value="">My branch / franchise</option> } @else { <option value="" disabled>Select {{ unitType() }}</option> }
+                  @for (b of unitList(); track b.key) { <option [value]="b.key">{{ b.name }}</option> }
                 </select>
                 <i class="bi bi-chevron-down select-arrow"></i>
               </div>

@@ -8,7 +8,7 @@
     display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 16px 18px; border-radius: 16px; color: #fff;
     background:
       radial-gradient(120% 140% at 100% 0%, rgba(255, 255, 255, .2), transparent 55%),
-      linear-gradient(135deg, #14917a 0%, var(--primary, #0f5c4d) 55%, #0a3d33 100%);
+      linear-gradient(135deg, #2386c8 0%, var(--primary, #0f5c4d) 55%, #0a3d33 100%);
     box-shadow: 0 16px 28px -20px #0a3d33;
     small { font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; opacity: .85; i { margin-right: 4px; } }
     strong { font-size: clamp(24px, 2.1vw, 30px); font-weight: 800; letter-spacing: -.8px; line-height: 1.1; font-variant-numeric: tabular-nums; }

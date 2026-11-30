@@ -91,12 +91,39 @@ export class WhatsappTemplates implements OnInit {
   readonly showToken = signal(false);
   conn = { business_account_id: '', phone_number_id: '', access_token: '', enabled: true };
 
+  /** Whether the connected number is verified + registered for the Cloud API (null until checked or when Meta cannot be asked). */
+  readonly phone = signal<{ display_phone_number: string | null; verified: boolean; registered: boolean; ready: boolean } | null>(null);
+  readonly phoneLoading = signal(false);
+  verifyCodeValue = '';
+  pinValue = '';
+
+  loadPhone(): void {
+    this.phoneLoading.set(true);
+    this.api.GET(`${API}/connection/phone-status`).subscribe({
+      next: (res: any) => { this.phoneLoading.set(false); this.phone.set(res?.data ?? null); },
+      error: () => { this.phoneLoading.set(false); this.phone.set(null); },
+    });
+  }
+
+  requestCode(method: 'SMS' | 'VOICE'): void {
+    this.run('code', this.api.POST(`${API}/connection/request-code`, { method }), 'Meta could not send the code.');
+  }
+
+  verifyCode(): void {
+    this.run('verify', this.api.POST(`${API}/connection/verify-code`, { code: this.verifyCodeValue }), 'The code was not accepted.', () => { this.verifyCodeValue = ''; this.loadPhone(); });
+  }
+
+  registerNumber(): void {
+    this.run('register', this.api.POST(`${API}/connection/register`, { pin: this.pinValue }), 'Meta could not register the number.', () => { this.pinValue = ''; this.loadPhone(); });
+  }
+
   loadConnection(): void {
     this.api.GET(`${API}/connection`).subscribe({
       next: (res: any) => {
         const c = res?.data as WaConnection;
         this.connection.set(c);
         this.editingConnection.set(!c?.connected);
+        if (c?.connected) this.loadPhone(); else this.phone.set(null);
       },
       error: () => this.editingConnection.set(true),
     });
@@ -165,6 +192,9 @@ export class WhatsappTemplates implements OnInit {
     };
   }
 
+  /** Set once the empty list has been filled from Meta on its own, so it is not asked again on every reload. */
+  private autoImported = false;
+
   load(): void {
     this.loading.set(true);
     this.api.GET(API).subscribe({
@@ -173,6 +203,11 @@ export class WhatsappTemplates implements OnInit {
         this.fields.set(res?.meta?.fields ?? []);
         this.configured.set(!!res?.meta?.configured);
         this.loading.set(false);
+        // Connected but nothing listed yet: bring in the templates that already exist in the WhatsApp Business Account.
+        if (this.configured() && !this.templates().length && !this.autoImported && !this.isBusy('sync-all')) {
+          this.autoImported = true;
+          this.checkAll();
+        }
       },
       error: (err: any) => { this.loading.set(false); this.toast.error(err?.error?.message || 'Could not load the templates.'); },
     });

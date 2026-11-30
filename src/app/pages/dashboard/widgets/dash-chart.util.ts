@@ -71,3 +71,24 @@ export function pointLabel(v: number): string {
   if (a >= 1e3) return `${sign}${(a / 1e3).toFixed(1)}K`;
   return `${sign}${Math.round(a)}`;
 }
+
+/**
+ * A flowing wave through the points (Catmull-Rom turned into cubic curves): it swells between points like a wave
+ * instead of hugging each one. Control points stay inside `top`..`bottom`, so a wave never dips below the axis.
+ */
+export function wavePath(pts: XY[], top: number, bottom: number): string {
+  const n = pts.length;
+  if (!n) return '';
+  if (n === 1) return `M${pts[0].x},${pts[0].y}`;
+  const k = 1 / 4;
+  const clamp = (y: number) => Math.min(Math.max(y, top), bottom);
+  let d = `M${pts[0].x},${pts[0].y}`;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] ?? p2;
+    d += ` C${p1.x + (p2.x - p0.x) * k},${clamp(p1.y + (p2.y - p0.y) * k)} ${p2.x - (p3.x - p1.x) * k},${clamp(p2.y - (p3.y - p1.y) * k)} ${p2.x},${p2.y}`;
+  }
+  return d;
+}

@@ -2148,3 +2148,24 @@
 .side-navbar.expanded .subnav-link:hover .subnav-icon {
   color: var(--primary);
 }
+
+/* Wordmark logo (renew-plus-logo-title) in the horizontal menu bar: on a white plate so it reads on the dark bar. */
+.side-navbar.horizontal .horizontal-brand {
+  padding: 0 2px 0 0;
+}
+
+.horizontal-brand-logo {
+  display: block;
+  height: 36px;
+  width: auto;
+  padding: 4px 10px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .22);
+}
+
+/* No colour wash behind "Main Modules" at the top of the expanded sidebar: the top stays the plain sidebar surface. */
+.side-navbar.expanded::after {
+  display: none;
+}

@@ -1323,3 +1323,16 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+
+/* Wordmark logo (renew-plus-logo-title): used only in the top bar and the left sidebar. */
+.brand-title {
+  display: block;
+  height: 38px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 380px) {
+  .brand-title { height: 30px; }
+}

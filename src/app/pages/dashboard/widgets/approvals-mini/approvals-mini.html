@@ -1,0 +1,23 @@
+<app-dash-card title="Pending approvals" [subtitle]="total() ? total() + ' waiting for a decision' : 'Nothing waiting'" icon="bi-clipboard2-check-fill" tone="blue"
+               [loading]="loading()" [refreshing]="refreshing()" [error]="error()" (retry)="retry()"
+               [empty]="!rows().length" emptyText="All caught up. Nothing is waiting for a decision." emptyIcon="bi-check2-circle">
+  <ul class="am-list">
+    @for (r of rows(); track r.key) {
+      <li [style.--c]="r.color">
+        @if (r.link) {
+          <a class="am-row" [routerLink]="r.link" [attr.aria-label]="'Review ' + r.label">
+            <span class="am-icon"><i class="bi" [class]="r.icon" aria-hidden="true"></i></span>
+            <span class="am-text"><strong>{{ r.label }}</strong><small>{{ r.count }} pending</small></span>
+            <b class="am-count">{{ r.count }}</b>
+          </a>
+        } @else {
+          <div class="am-row">
+            <span class="am-icon"><i class="bi" [class]="r.icon" aria-hidden="true"></i></span>
+            <span class="am-text"><strong>{{ r.label }}</strong><small>{{ r.count }} pending</small></span>
+            <b class="am-count">{{ r.count }}</b>
+          </div>
+        }
+      </li>
+    }
+  </ul>
+</app-dash-card>

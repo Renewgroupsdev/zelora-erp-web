@@ -73,7 +73,8 @@ export class AddUserForm {
       password: ['', user ? [Validators.minLength(6)] : [Validators.required, Validators.minLength(6)]],
       password_confirmation: [''],
       role_id: [user?.role_id ?? '', Validators.required],
-      user_type: [user?.user_type ?? 'management', Validators.required],
+      // User Management creates and edits management logins only (staff logins come from HR -> Employees): fixed, not editable.
+      user_type: [{ value: 'management', disabled: true }, Validators.required],
       // Branch or franchise first; the second dropdown then lists only units of that type.
       branch_or_franchise_type: [unitType, Validators.required],
       branch_or_franchise_id: [unitId, Validators.required],

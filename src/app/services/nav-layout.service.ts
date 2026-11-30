@@ -8,7 +8,7 @@ export type ThemeMode = 'light' | 'dark';
 export type PrimaryColor = 'renew' | 'green' | 'blue' | 'purple' | 'teal' | 'custom';
 
 const PRIMARY_PRESETS: Record<Exclude<PrimaryColor, 'custom'>, string> = {
-  renew: '#0d5c4b',
+  renew: '#0870b8',
   green: '#18b875',
   blue: '#2d7ff9',
   purple: '#8b5cf6',
@@ -179,7 +179,7 @@ export class NavLayoutService {
     const customProperties = ['--primary', '--primary-dark', '--primary-soft', '--primary-soft-strong', '--primary-border', '--primary-border-strong', '--primary-shadow'];
     if (color === 'custom') {
       const rgb = this.hexToRgb(hex);
-      const surface = this.theme() === 'dark' ? '#172825' : 'white';
+      const surface = this.theme() === 'dark' ? '#152133' : 'white';
       root.style.setProperty('--primary', hex);
       root.style.setProperty('--primary-dark', `rgb(${Math.round(rgb.r * 0.78)}, ${Math.round(rgb.g * 0.78)}, ${Math.round(rgb.b * 0.78)})`);
       root.style.setProperty('--primary-soft', `color-mix(in srgb, ${hex} 12%, ${surface})`);

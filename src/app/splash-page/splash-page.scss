@@ -1,18 +1,18 @@
 :host {
-  /* Pre-login pages always use the Renew Group green brand color, regardless of the in-app theme choice. */
-  --primary: #0f5a45;
-  --primary-dark: #0a4436;
-  --primary-soft: #e9f3f0;
-  --primary-soft-strong: #dcece6;
-  --primary-border: rgba(15, 90, 69, .18);
-  --primary-border-strong: rgba(15, 90, 69, .38);
-  --primary-shadow: rgba(15, 90, 69, .24);
-  --brand-blue: #1f7a5f;
-  --brand-blue-dark: #0a4436;
-  --brand-green: #0f5a45;
-  --brand-green-dark: #0a4436;
-  --brand-teal-dark: #0a4436;
-  --bg-light-green: #e9f3f0;
+  /* Pre-login pages always use the Renew Plus logo blue, regardless of the in-app theme choice. */
+  --primary: #0870b8;
+  --primary-dark: #0a4f86;
+  --primary-soft: #e8f2fa;
+  --primary-soft-strong: #d7e8f5;
+  --primary-border: rgba(8, 112, 184, .18);
+  --primary-border-strong: rgba(8, 112, 184, .38);
+  --primary-shadow: rgba(8, 112, 184, .24);
+  --brand-blue: #2386c8;
+  --brand-blue-dark: #0a4f86;
+  --brand-green: #0870b8;
+  --brand-green-dark: #0a4f86;
+  --brand-teal-dark: #0a4f86;
+  --bg-light-green: #e8f2fa;
   display: block;
   width: 100%;
   min-height: 100%;
@@ -30,7 +30,7 @@
   align-items: center;
   justify-content: center;
   padding: 84px 20px 20px;
-  background: #eef6f2;
+  background: #eef3f6;
   cursor: pointer;
 }
 
@@ -56,12 +56,12 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  background: linear-gradient(150deg, rgba(255, 255, 255, .42) 0%, rgba(255, 255, 255, .14) 55%, rgba(236, 247, 241, .22) 100%);
+  background: linear-gradient(150deg, rgba(255, 255, 255, .42) 0%, rgba(255, 255, 255, .14) 55%, rgba(236, 243, 247, .22) 100%);
   border: 1px solid rgba(255, 255, 255, .85);
   border-radius: 26px;
   box-shadow:
-    0 24px 60px rgba(13, 74, 58, .14),
-    0 4px 14px rgba(13, 74, 58, .06),
+    0 24px 60px rgba(16, 67, 117, .14),
+    0 4px 14px rgba(16, 67, 117, .06),
     inset 0 1px 0 rgba(255, 255, 255, .95),
     inset 0 0 28px rgba(255, 255, 255, .35);
   backdrop-filter: blur(9px) saturate(1.35);
@@ -85,12 +85,12 @@
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  background: radial-gradient(circle at 50% 30%, #ffffff 0%, #f4f8f6 100%);
+  background: radial-gradient(circle at 50% 30%, #ffffff 0%, #f4f6f8 100%);
   border-radius: 50%;
   box-shadow:
-    inset 0 -8px 16px rgba(15, 90, 69, .07),
-    0 18px 38px rgba(13, 74, 58, .2),
-    0 3px 8px rgba(13, 74, 58, .1);
+    inset 0 -8px 16px rgba(17, 77, 134, .07),
+    0 18px 38px rgba(16, 67, 117, .2),
+    0 3px 8px rgba(16, 67, 117, .1);
   border: 3px solid rgba(255, 255, 255, .95);
 }
 
@@ -107,7 +107,7 @@
   font-size: 36px;
   line-height: 1.15;
   font-weight: 700;
-  color: #0a3d31;
+  color: #0870b8; /* the logo's own blue */
 }
 
 .splash-subtitle {
@@ -128,9 +128,9 @@
   border-radius: 26px;
   text-decoration: none;
   color: #fff;
-  background: linear-gradient(180deg, #14803f 0%, #0b6433 55%, #08502a 100%);
+  background: linear-gradient(180deg, #1574ad 0%, #0b5d92 55%, #084f7e 100%);
   box-shadow:
-    0 10px 24px rgba(15, 90, 69, .32),
+    0 10px 24px rgba(17, 77, 134, .32),
     inset 0 1px 0 rgba(255, 255, 255, .18);
   font-size: 16px;
   font-weight: 600;
@@ -150,13 +150,13 @@
 
   &:hover {
     transform: translateY(-1px);
-    box-shadow: 0 14px 30px rgba(15, 90, 69, .38), inset 0 1px 0 rgba(255, 255, 255, .18);
+    box-shadow: 0 14px 30px rgba(17, 77, 134, .38), inset 0 1px 0 rgba(255, 255, 255, .18);
 
     i { transform: translateX(3px); }
   }
 
   &:focus-visible {
-    outline: 3px solid rgba(15, 90, 69, .25);
+    outline: 3px solid rgba(17, 77, 134, .25);
     outline-offset: 3px;
   }
 }
@@ -169,7 +169,7 @@
   margin-top: 18px;
 }
 
-.trust-line { flex: 1; height: 1px; background: #dcebe5; }
+.trust-line { flex: 1; height: 1px; background: #dbe4ec; }
 
 .trust-text {
   display: inline-flex;
@@ -179,7 +179,7 @@
   color: #6b7b76;
   font-size: 11.5px;
 
-  i { color: #1d6b55; font-size: 11px; }
+  i { color: #235d93; font-size: 11px; }
 }
 
 /* ---------- Feature row ---------- */
@@ -204,16 +204,16 @@
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  border: 1px solid #d7e7e0;
+  border: 1px solid #d6e0e8;
   border-radius: 50%;
   background: rgba(255, 255, 255, .85);
-  box-shadow: 0 6px 16px rgba(13, 74, 58, .1);
-  color: #1d6b55;
+  box-shadow: 0 6px 16px rgba(16, 67, 117, .1);
+  color: #235d93;
   font-size: 19px;
 }
 
 .page-feature-label {
-  color: #1d4a3e;
+  color: #274b6e;
   font-size: 12.5px;
   line-height: 1.35;
   font-weight: 500;
@@ -224,7 +224,7 @@
   width: 1px;
   height: 56px;
   margin-top: 4px;
-  background: #cfe0d9;
+  background: #ced9e1;
 }
 
 /* ------------------------------------------------------------------

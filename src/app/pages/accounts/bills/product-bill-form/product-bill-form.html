@@ -16,10 +16,10 @@
 
   <div class="modal-body-custom">
     <div class="pb-steps" aria-label="Progress">
-      <span [class.on]="step() === 'shop'" [class.done]="step() !== 'shop'"><b>1</b> Products</span>
-      <i class="bi bi-chevron-right"></i>
-      <span [class.on]="step() === 'cart'" [class.done]="step() === 'checkout'"><b>2</b> Cart</span>
-      <i class="bi bi-chevron-right"></i>
+      <span [class.on]="step() === 'shop'" [class.done]="step() !== 'shop'"><b>@if (step() !== 'shop') { <i class="bi bi-check-lg"></i> } @else { 1 }</b> Products</span>
+      <i class="pb-steps-line"></i>
+      <span [class.on]="step() === 'cart'" [class.done]="step() === 'checkout'"><b>@if (step() === 'checkout') { <i class="bi bi-check-lg"></i> } @else { 2 }</b> Cart</span>
+      <i class="pb-steps-line"></i>
       <span [class.on]="step() === 'checkout'"><b>3</b> Payment</span>
     </div>
 
@@ -28,7 +28,7 @@
         <section class="pb-products">
           <div class="pb-head">
             <div class="pb-head-title"><span class="pb-head-ic"><i class="bi bi-box-seam"></i></span> In stock at {{ c?.branch || 'branch' }} <small>{{ shown().length }}</small></div>
-            <div class="pb-search"><i class="bi bi-search"></i><input type="search" placeholder="Search product name or code" [ngModel]="search()" (ngModelChange)="search.set($event)" /></div>
+            <div class="pb-search"><i class="bi bi-search"></i><input type="search" aria-label="Search products by name or code" placeholder="Search product name or code" [ngModel]="search()" (ngModelChange)="search.set($event)" /></div>
           </div>
           <div class="pb-grid">
             @for (p of shown(); track p.code) {
@@ -261,7 +261,7 @@
       <button type="button" class="save-btn" [disabled]="!cart.lines().length" (click)="goCart()"><i class="bi bi-cart3"></i> View cart ({{ cart.count() }}) · ₹{{ t.grandTotal | number:'1.0-0' }}</button>
     } @else {
       <button type="button" class="cancel-btn" (click)="step.set('cart')"><i class="bi bi-arrow-left"></i> Back to cart</button>
-      <button type="button" class="save-btn" [disabled]="saving()" (click)="save()"><i class="bi bi-floppy"></i> Save &amp; Post Product Bill</button>
+      <button type="button" class="save-btn" [disabled]="saving()" (click)="save()">@if (saving()) { <span class="pb-spin" aria-hidden="true"></span> Posting bill… } @else { <i class="bi bi-floppy"></i> Save &amp; Post Product Bill }</button>
     }
   </div>
   }

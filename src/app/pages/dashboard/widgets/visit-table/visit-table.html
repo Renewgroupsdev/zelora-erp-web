@@ -1,0 +1,22 @@
+<app-dash-card title="Today's appointments" subtitle="In time order" icon="bi-calendar2-week-fill" tone="orange"
+               [link]="canOpen('appoinment') ? '/app/appointments' : null" linkLabel="View all"
+               [loading]="loading()" [refreshing]="refreshing()" [error]="error()" (retry)="retry()"
+               [empty]="!rows().length" emptyText="No visits scheduled for today." emptyIcon="bi-calendar2">
+  <div class="vt-wrap">
+    <table class="vt">
+      <thead><tr><th>#</th><th>Customer</th><th>Treatment</th><th>Time</th><th class="vt-doc">Doctor</th><th>Status</th></tr></thead>
+      <tbody>
+        @for (v of rows(); track v.id; let i = $index) {
+          <tr>
+            <td>{{ i + 1 }}.</td>
+            <td class="vt-name">{{ v.name }}</td>
+            <td>{{ v.what || '-' }}</td>
+            <td class="vt-time">{{ v.time || '-' }}</td>
+            <td class="vt-doc">{{ v.doctor || '-' }}</td>
+            <td><span class="vt-badge" [class]="'tone-' + v.tone">{{ v.status }}</span></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</app-dash-card>

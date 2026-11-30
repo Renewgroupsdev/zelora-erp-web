@@ -31,6 +31,8 @@ export class AddRolesForm {
     this.roleForm = this.fb.group({
       name: [data?.name ?? '', [Validators.required, Validators.maxLength(100)]],
       slug: [data?.slug ?? '', [Validators.required, Validators.maxLength(100)]],
+      // management -> offered in User Management; staff -> an employee designation in HR -> Employees
+      type: [data?.type ?? '', Validators.required],
       description: [data?.description ?? '', Validators.maxLength(500)],
       status: [this.resolveStatus(data?.status), Validators.required],
     });
@@ -82,6 +84,7 @@ export class AddRolesForm {
     const payload = {
       name: formValue.name,
       slug: formValue.slug,
+      type: formValue.type,
       description: formValue.description || null,
       status: Number(formValue.status),
     };

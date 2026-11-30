@@ -1,0 +1,22 @@
+/* UpcomingVisits: styles used only by this widget. Scoped under .dash-page. */
+
+.dash-page {
+  .uv-list {
+    list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
+    li { position: relative; display: grid; grid-template-columns: 58px 14px minmax(0, 1fr); align-items: center; column-gap: 8px; padding: 5px 0; }
+    // the timeline rail between the dots
+    li::before { content: ''; position: absolute; left: calc(58px + 8px + 6px); top: 0; bottom: 0; width: 2px; background: var(--dash-line); }
+    li:first-child::before { top: 50%; }
+    li:last-child::before { bottom: 50%; }
+  }
+  .uv-time { font-size: 12px; font-weight: 700; color: var(--tone-fg); font-variant-numeric: tabular-nums; }
+  .uv-dot { position: relative; z-index: 1; width: 12px; height: 12px; border-radius: 50%; background: var(--dash-surface); border: 3px solid var(--tone-b); }
+  .uv-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 8px 10px; border-radius: 10px;
+    background: color-mix(in srgb, var(--tone-b) 7%, transparent);
+  }
+  .uv-text { min-width: 0; display: flex; flex-direction: column; gap: 1px;
+    strong { font-size: 13px; font-weight: 700; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    small { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+  .uv-status { flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: var(--tone-bg); color: var(--tone-fg); white-space: nowrap; }
+}
