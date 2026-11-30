@@ -8,7 +8,7 @@ import { BranchOptionsService, parseUnitKey, unitKey } from '../../../shared/com
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { WhatsAppApiService } from '../whatsapp-api.service';
 import { WhatsAppContextService } from '../whatsapp-context.service';
-import { WaAccount, WaAccountsMeta } from '../whatsapp.models';
+import { WaAccount, WaAccountsMeta, WaWebhookCheck } from '../whatsapp.models';
 import { ConnectAccountDialog, ConnectDialogData } from './connect-account-dialog';
 
 /**
@@ -36,6 +36,7 @@ export class WaAccounts implements OnInit {
   readonly loadError = signal<string | null>(null);
   readonly busy = signal<Record<string, boolean>>({});
   readonly editing = signal<number | null>(null);
+  readonly replyCheck = signal<{ account: WaAccount; data: WaWebhookCheck } | null>(null);
   readonly filter = signal<'all' | 'attention'>('all');
 
   editDraft = { name: '', branchKey: '', restrict: false, welcomeEnabled: true, welcomeMessage: '' };
@@ -88,6 +89,19 @@ export class WaAccounts implements OnInit {
     this.run(`refresh-${a.id}`, this.api.refreshAccount(a.id), res => {
       this.replace(res.data);
       this.toast.success(res.message);
+    });
+  }
+
+  /** Check replies: which link of Meta -> webhook -> inbox is broken (shown in a dialog). */
+  checkReplies(a: WaAccount): void {
+    this.run(`hook-${a.id}`, this.api.webhookCheck(a.id), data => this.replyCheck.set({ account: a, data }));
+  }
+
+  resubscribe(a: WaAccount): void {
+    this.run(`hook-${a.id}`, this.api.webhookSubscribe(a.id), res => {
+      this.replyCheck.set({ account: a, data: res.data });
+      this.toast.success(res.message);
+      this.load();
     });
   }
 

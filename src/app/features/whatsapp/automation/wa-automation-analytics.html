@@ -1,0 +1,108 @@
+<div class="wa-page">
+  <div class="wa-heading">
+    <div>
+      <h1><span class="wa-heading-icon"><i class="bi bi-bar-chart-line-fill"></i></span> {{ flow()?.name ?? 'Automation' }} - results</h1>
+      <p>Real customers only (test journeys are left out). Steps are counted across every published version.</p>
+    </div>
+    <div class="wa-actions">
+      <a class="wa-btn" [routerLink]="['/whatsapp/automation', flow()?.id]"><i class="bi bi-bezier2"></i> Builder</a>
+      <a class="wa-btn" routerLink="/whatsapp/automation/journeys" [queryParams]="{ flow: flow()?.id }"><i class="bi bi-people"></i> Journeys</a>
+      <div class="seg" role="group" aria-label="Period">
+        @for (r of RANGES; track r) { <button type="button" [class.on]="days() === r" (click)="setDays(r)">{{ r }} days</button> }
+      </div>
+    </div>
+  </div>
+
+  @if (loading() && !data()) {
+    <div class="wa-card pad"><div class="wa-skeleton" style="height: 320px"></div></div>
+  } @else if (data(); as d) {
+    <!-- headline numbers: stat tiles, not charts -->
+    <div class="tiles">
+      <div class="wa-card tile"><span>Journeys started</span><b>{{ d.totals.started }}</b></div>
+      <div class="wa-card tile"><span>Completed</span><b>{{ d.totals.completed }}</b><small>{{ d.totals.conversion }}% of started</small></div>
+      <div class="wa-card tile"><span>Still in a journey</span><b>{{ d.totals.open }}</b></div>
+      <div class="wa-card tile"><span>Abandoned / stopped</span><b>{{ d.totals.abandoned + d.totals.stopped }}</b></div>
+      <div class="wa-card tile"><span>Paid</span><b>₹{{ d.payments.amount_paid | number: '1.0-0' }}</b><small>{{ d.payments.paid }} of {{ d.payments.links }} link(s)</small></div>
+      <div class="wa-card tile"><span>Appointments booked</span><b>{{ d.appointments }}</b></div>
+    </div>
+
+    <div class="grid2">
+      <!-- funnel: single series, one hue, value written on each row -->
+      <section class="wa-card panel">
+        <header><h2>How far customers get</h2><button type="button" class="wa-btn sm ghost" (click)="showTable.set(!showTable())">{{ showTable() ? 'Bars' : 'Table' }}</button></header>
+        @if (!d.totals.started) {
+          <p class="wa-muted empty">No journey in this period yet.</p>
+        } @else if (showTable()) {
+          <table class="tbl">
+            <thead><tr><th>Step</th><th class="num">Customers</th><th class="num">% of started</th><th>Button clicks</th></tr></thead>
+            <tbody>
+              @for (s of funnel(); track s.key) {
+                <tr><td>{{ s.label }}</td><td class="num">{{ s.reached }}</td><td class="num">{{ s.share }}%</td>
+                  <td>@for (c of s.clicks; track c.port) { {{ c.label }}: {{ c.n }}@if (!$last) {, } }</td></tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <ul class="funnel">
+            @for (s of funnel(); track s.key) {
+              <li [attr.aria-label]="s.label + ': ' + s.reached + ' customers, ' + s.share + '% of started'">
+                <div class="fl-head">
+                  <span class="fl-name"><i [class]="'bi ' + META[s.type].icon" aria-hidden="true"></i> {{ s.label }}</span>
+                  <span class="fl-val"><b>{{ s.reached }}</b> · {{ s.share }}%</span>
+                </div>
+                <div class="track" [title]="s.label + ': ' + s.reached + ' customers (' + s.share + '% of started)'"><i [style.width.%]="s.pct"></i></div>
+                @if (s.clicks.length) {
+                  <div class="clicks">@for (c of s.clicks; track c.port) { <span><i class="bi bi-hand-index" aria-hidden="true"></i> {{ c.label }} <b>{{ c.n }}</b></span> }</div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <div class="stack">
+        <section class="wa-card panel">
+          <header><h2>Messages</h2></header>
+          <dl class="kv">
+            <div><dt>Sent</dt><dd>{{ d.messages.sent }}</dd></div>
+            <div><dt>Delivered</dt><dd>{{ d.messages.delivered }} <small>({{ rate(d.messages.delivered, d.messages.sent) }}%)</small></dd></div>
+            <div><dt>Read</dt><dd>{{ d.messages.read }} <small>({{ rate(d.messages.read, d.messages.sent) }}%)</small></dd></div>
+            <div><dt>Failed</dt><dd [class.bad]="d.messages.failed">{{ d.messages.failed }}</dd></div>
+          </dl>
+          <small class="wa-muted">“Read” needs the customer's read receipts on.</small>
+        </section>
+        <section class="wa-card panel">
+          <header><h2>Payments</h2></header>
+          <dl class="kv">
+            <div><dt>Links sent</dt><dd>{{ d.payments.links }}</dd></div>
+            <div><dt>Paid</dt><dd>{{ d.payments.paid }} <small>({{ rate(d.payments.paid, d.payments.links) }}%)</small></dd></div>
+            <div><dt>Failed / expired</dt><dd>{{ d.payments.failed_or_expired }}</dd></div>
+            <div><dt>Amount received</dt><dd>₹{{ d.payments.amount_paid | number: '1.0-2' }}</dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+
+    <!-- journeys started per day: single-series columns, hover tooltip, table alternative above -->
+    <section class="wa-card panel">
+      <header><h2>Journeys started per day</h2><span class="wa-muted small">last {{ d.days }} days</span></header>
+      <div class="cols" (mouseleave)="hover.set(null)" role="img" [attr.aria-label]="'Journeys started per day, last ' + d.days + ' days; ' + d.totals.started + ' in total'">
+        <div class="axis-max" aria-hidden="true">{{ dailyMax() }}</div>
+        @for (p of d.daily; track p.day; let i = $index) {
+          <button type="button" class="col" (mouseenter)="onBar(p, i, d.daily.length)" (focus)="onBar(p, i, d.daily.length)"
+            [attr.aria-label]="(p.day | date: 'd MMM') + ': ' + p.started + ' started, ' + p.completed + ' completed'">
+            <i [style.height.%]="(p.started / dailyMax()) * 100" [class.zero]="!p.started"></i>
+          </button>
+        }
+        @if (hover(); as h) {
+          <div class="tip" [style.left.%]="h.x">
+            <b>{{ h.day | date: 'EEE, d MMM' }}</b>
+            <span>{{ h.started }} started</span>
+            <span>{{ h.completed }} completed</span>
+          </div>
+        }
+      </div>
+      <div class="x-axis" aria-hidden="true"><span>{{ d.daily[0]?.day | date: 'd MMM' }}</span><span>{{ d.daily[d.daily.length - 1]?.day | date: 'd MMM' }}</span></div>
+    </section>
+  }
+</div>

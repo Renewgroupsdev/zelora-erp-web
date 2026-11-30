@@ -137,6 +137,8 @@
               @if (a.status !== 'disconnected') {
                 <button type="button" class="wa-btn sm" (click)="refresh(a)" [disabled]="isBusy('refresh-' + a.id)"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
                 <button type="button" class="wa-btn sm" (click)="checkToken(a)" [disabled]="isBusy('token-' + a.id)"><i class="bi bi-shield-check"></i> Check token</button>
+                <button type="button" class="wa-btn sm" (click)="checkReplies(a)" [disabled]="isBusy('hook-' + a.id)" title="Why customer replies do or do not reach the inbox">
+                  <i class="bi bi-reply-all"></i> Check replies</button>
               }
               <button type="button" class="wa-btn sm" (click)="startEdit(a)"><i class="bi bi-pencil"></i> Edit</button>
               <a class="wa-btn sm ghost" routerLink="/app/whatsapp/numbers"><i class="bi bi-telephone"></i> Numbers</a>
@@ -161,3 +163,37 @@
     </details>
   }
 </div>
+
+@if (replyCheck(); as rc) {
+  <div class="rc-backdrop" (click)="replyCheck.set(null)"></div>
+  <div class="rc wa-card" role="dialog" aria-modal="true" aria-labelledby="rc-title">
+    <header>
+      <h2 id="rc-title"><i class="bi" [class.bi-check-circle-fill]="rc.data.ok" [class.bi-exclamation-octagon-fill]="!rc.data.ok" [class.ok]="rc.data.ok" [class.bad]="!rc.data.ok"></i>
+        Customer replies - {{ rc.account.name }}</h2>
+      <button type="button" class="wa-btn sm ghost" (click)="replyCheck.set(null)" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    </header>
+    <p class="wa-muted small">Replies reach the inbox only when Meta calls this server for every message. Each line below is one link of that chain.</p>
+
+    <dl class="rc-facts">
+      <div><dt>Last call from Meta</dt><dd>{{ rc.data.last_webhook_at ? (rc.data.last_webhook_at | date: 'd MMM, h:mm a') : 'Never' }} · {{ rc.data.webhooks_24h }} in 24 h</dd></div>
+      <div><dt>Last customer reply</dt><dd>{{ rc.data.last_reply_at ? (rc.data.last_reply_at | date: 'd MMM, h:mm a') : 'None yet' }} · {{ rc.data.replies_24h }} in 24 h</dd></div>
+      <div><dt>Subscribed to our app</dt><dd>@if (rc.data.subscription.subscribed === true) { <i class="bi bi-check-circle-fill ok"></i> Yes } @else if (rc.data.subscription.subscribed === false) { <i class="bi bi-x-circle-fill bad"></i> No } @else { Unknown }</dd></div>
+      <div><dt>App secret / verify token</dt><dd>{{ rc.data.app_secret_set ? 'set' : 'MISSING' }} / {{ rc.data.verify_token_set ? 'set' : 'MISSING' }}</dd></div>
+    </dl>
+    <div class="url-box"><span class="wa-mono">{{ rc.data.callback_url }}</span><button type="button" class="wa-btn sm" (click)="copy(rc.data.callback_url)"><i class="bi bi-clipboard"></i> Copy</button></div>
+
+    @for (p of rc.data.problems; track $index) {
+      <div class="wa-alert" [class.red]="p.level === 'error'" [class.info]="p.level === 'info'">
+        <i class="bi" [class.bi-x-octagon]="p.level === 'error'" [class.bi-exclamation-triangle]="p.level === 'warning'" [class.bi-info-circle]="p.level === 'info'"></i>
+        <span><b>{{ p.title }}</b><br />{{ p.fix }}
+          @if (p.action === 'resubscribe' && rc.account.can_manage) {
+            <br /><button type="button" class="wa-btn sm primary rc-act" (click)="resubscribe(rc.account)" [disabled]="isBusy('hook-' + rc.account.id)"><i class="bi bi-link-45deg"></i> Subscribe again</button>
+          }
+        </span>
+      </div>
+    } @empty {
+      <div class="wa-alert info"><i class="bi bi-check-circle"></i><span>Every link works. If a reply is still missing, check that it was sent to one of this account's numbers.</span></div>
+    }
+    <footer><button type="button" class="wa-btn sm" (click)="checkReplies(rc.account)" [disabled]="isBusy('hook-' + rc.account.id)"><i class="bi bi-arrow-clockwise"></i> Check again</button></footer>
+  </div>
+}

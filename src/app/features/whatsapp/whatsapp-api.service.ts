@@ -2,13 +2,14 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiDataService } from '../../core/http/api.service';
 import { ApiRoutesConstants } from '../../shared/common-services/api-route-constants';
+import { AutoAnalytics, AutoCatalog, AutoFlowDetail, AutoFlowSummary, AutoJourneyDetail, AutoJourneyPage, AutoLogEntry, AutoValidation, AutoVersion } from './automation/automation.models';
 import {
   WaAccount,
+  WaWebhookCheck,
   WaAdLeadsReport,
   WaConversation,
   WaConversationDetails,
   WaNote,
-  WaFlow,
   WaAccountGrant,
   WaAccountsMeta,
   WaConnectSession,
@@ -48,6 +49,15 @@ export class WhatsAppApiService {
 
   refreshAccount(id: number): Observable<{ message: string; data: WaAccount }> {
     return this.api.POST(`${this.R.WA_ACCOUNTS}/${id}/refresh`, {}) as Observable<any>;
+  }
+
+  /** Why customer replies (webhooks) do or do not arrive for this account. */
+  webhookCheck(id: number): Observable<WaWebhookCheck> {
+    return (this.api.GET(`${this.R.WA_ACCOUNTS}/${id}/webhook-check`) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  webhookSubscribe(id: number): Observable<{ message: string; data: WaWebhookCheck }> {
+    return this.api.POST(`${this.R.WA_ACCOUNTS}/${id}/webhook-subscribe`, {}) as Observable<any>;
   }
 
   validateToken(id: number): Observable<{ message: string; data: WaAccount }> {
@@ -207,26 +217,79 @@ export class WhatsAppApiService {
     return this.api.GET_BLOB(`${this.R.WA_MESSAGES}/${messageId}/media`) as Observable<Blob>;
   }
 
-  // ---- template flows ----
+  // ---- automation flows (visual builder) ----
 
-  flows(accountId: number | null = null): Observable<WaFlow[]> {
-    return (this.api.GET(this.R.WA_FLOWS + this.qs({ account_id: accountId })) as Observable<any>).pipe(map(r => r?.data ?? []));
+  automations(params: { account_id?: number | null; status?: string | null; search?: string } = {}): Observable<AutoFlowSummary[]> {
+    return (this.api.GET(this.R.WA_AUTOMATIONS + this.qs(params)) as Observable<any>).pipe(map(r => r?.data ?? []));
   }
 
-  flow(id: number): Observable<WaFlow> {
-    return (this.api.GET(`${this.R.WA_FLOWS}/${id}`) as Observable<any>).pipe(map(r => r.data));
+  automationCatalog(accountId: number): Observable<AutoCatalog> {
+    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/catalog${this.qs({ account_id: accountId })}`) as Observable<any>).pipe(map(r => r.data));
   }
 
-  saveFlow(id: number | null, body: any): Observable<{ message: string; data: WaFlow }> {
-    return (id ? this.api.PUT(`${this.R.WA_FLOWS}/${id}`, body) : this.api.POST(this.R.WA_FLOWS, body)) as Observable<any>;
+  automation(id: number): Observable<AutoFlowDetail> {
+    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/${id}`) as Observable<any>).pipe(map(r => r.data));
   }
 
-  toggleFlow(id: number, isActive: boolean): Observable<{ message: string; data: WaFlow }> {
-    return this.api.POST(`${this.R.WA_FLOWS}/${id}/toggle`, { is_active: isActive }) as Observable<any>;
+  createAutomation(body: any): Observable<{ message: string; data: AutoFlowDetail }> {
+    return this.api.POST(this.R.WA_AUTOMATIONS, body) as Observable<any>;
   }
 
-  deleteFlow(id: number): Observable<{ message: string }> {
-    return this.api.Delete(`${this.R.WA_FLOWS}/${id}`, {}) as Observable<any>;
+  updateAutomation(id: number, body: any): Observable<{ message: string; data: AutoFlowDetail }> {
+    return this.api.PUT(`${this.R.WA_AUTOMATIONS}/${id}`, body) as Observable<any>;
+  }
+
+  validateAutomation(id: number): Observable<AutoValidation> {
+    return (this.api.POST(`${this.R.WA_AUTOMATIONS}/${id}/validate`, {}) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  publishAutomation(id: number, activate: boolean): Observable<{ message: string; data: AutoFlowDetail }> {
+    return this.api.POST(`${this.R.WA_AUTOMATIONS}/${id}/publish`, { activate }) as Observable<any>;
+  }
+
+  setAutomationStatus(id: number, status: 'active' | 'paused' | 'archived'): Observable<{ message: string; data: AutoFlowDetail }> {
+    return this.api.POST(`${this.R.WA_AUTOMATIONS}/${id}/status`, { status }) as Observable<any>;
+  }
+
+  duplicateAutomation(id: number): Observable<{ message: string; data: AutoFlowDetail }> {
+    return this.api.POST(`${this.R.WA_AUTOMATIONS}/${id}/duplicate`, {}) as Observable<any>;
+  }
+
+  deleteAutomation(id: number): Observable<{ message: string }> {
+    return this.api.Delete(`${this.R.WA_AUTOMATIONS}/${id}`, {}) as Observable<any>;
+  }
+
+  automationVersions(id: number): Observable<AutoVersion[]> {
+    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/${id}/versions`) as Observable<any>).pipe(map(r => r?.data ?? []));
+  }
+
+  testAutomation(id: number, phone: string, context: Record<string, string>): Observable<{ message: string; data: { journey_id: number; error: string | null } }> {
+    return this.api.POST(`${this.R.WA_AUTOMATIONS}/${id}/test`, { phone, context }) as Observable<any>;
+  }
+
+  startAutomation(id: number, body: { recipients?: { phone: string; name?: string }[]; conversation_ids?: number[]; context?: Record<string, string>; confirm_opt_in?: boolean }):
+    Observable<{ message: string; data: { customer: string; started: boolean; journey_id: number | null; error: string | null }[] }> {
+    return this.api.POST(`${this.R.WA_AUTOMATIONS}/${id}/start`, body) as Observable<any>;
+  }
+
+  automationJourneys(params: { flow_id?: number | null; filter?: string | null; search?: string; page?: number; per_page?: number; account_id?: number | null } = {}): Observable<AutoJourneyPage> {
+    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/journeys${this.qs(params)}`) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  automationJourney(id: number): Observable<AutoJourneyDetail> {
+    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/journeys/${id}`) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  journeyAction(id: number, action: 'pause' | 'resume' | 'stop', reason?: string): Observable<{ message: string; data: { id: number; status: string } }> {
+    return this.api.POST(`${this.R.WA_AUTOMATIONS}/journeys/${id}/${action}`, reason ? { reason } : {}) as Observable<any>;
+  }
+
+  automationLogs(params: { flow_id?: number | null; level?: string; page?: number; account_id?: number | null } = {}): Observable<{ items: AutoLogEntry[]; total: number; page: number; last_page: number }> {
+    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/logs${this.qs(params)}`) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  automationAnalytics(id: number, days: number): Observable<AutoAnalytics> {
+    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/${id}/analytics${this.qs({ days })}`) as Observable<any>).pipe(map(r => r.data));
   }
 
   // ---- numbers ----

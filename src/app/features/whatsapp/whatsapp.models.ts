@@ -274,30 +274,7 @@ export interface WaConversation {
   created_at: string | null;
 }
 
-// ---- template flows ----
-
-export interface WaFlowStep {
-  template_id: number;
-  values?: { body?: string[]; header?: { text?: string; link?: string }; buttons?: Record<number, string> };
-  buttons: { text: string; next_template_id: number | null }[];
-}
-
-export interface WaFlow {
-  id: number;
-  account_id: number;
-  account: { id: number; name: string } | null;
-  name: string;
-  start_template_id: number | null;
-  start_template: { id: number; name: string; status: string } | null;
-  start_on_new_conversation: boolean;
-  is_active: boolean;
-  steps: WaFlowStep[];
-  template_names?: Record<number, string>;
-  templates_count: number;
-  links_count: number;
-  runs_count: number;
-  updated_at: string | null;
-}
+// automation flows: see automation/automation.models.ts
 
 // ---- Click-to-WhatsApp ads ----
 
@@ -341,4 +318,21 @@ export interface WaAdLeadsReport {
   by_ad: { ad_id: string | null; ad_name: string | null; headline: string | null; campaign_name: string | null; thumbnail_url: string | null; leads: number; platform: string }[];
   trend: { day: string; facebook: number; instagram: number; other: number }[];
   leads: { data: { conversation_id: number; name: string; wa_id: string; lead_source: string; ad: WaAd | null; phone_number: string | null; status: string; unread_count: number; assigned_user: string | null; converted: boolean; lead_id: number | null; created_at: string | null; last_message_at: string | null }[]; current_page: number; last_page: number; total: number };
+}
+
+/** Meta Accounts -> Check replies (GET whatsapp/accounts/{id}/webhook-check). */
+export interface WaWebhookCheck {
+  ok: boolean;
+  callback_url: string;
+  app_id: string;
+  verify_token_set: boolean;
+  app_secret_set: boolean;
+  subscription: { subscribed: boolean | null; apps: { id: string; name: string | null }[]; error: string | null };
+  last_webhook_at: string | null;
+  webhooks_24h: number;
+  last_reply_at: string | null;
+  replies_24h: number;
+  rejected: { count: number; at: string; reason: string } | null;
+  numbers: { id: number; label: string; phone_number_id: string; is_test_number: boolean }[];
+  problems: { level: 'error' | 'warning' | 'info'; title: string; fix: string; action: 'resubscribe' | null }[];
 }

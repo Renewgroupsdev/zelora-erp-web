@@ -1,0 +1,121 @@
+<div class="wa-page">
+  <div class="wa-heading">
+    <div>
+      <h1><span class="wa-heading-icon"><i class="bi bi-diagram-3-fill"></i></span> Automations</h1>
+      <p>Chain approved templates, payments and bookings: each customer's button click moves their journey to the next step.</p>
+    </div>
+    <div class="wa-actions">
+      <a class="wa-btn" routerLink="/whatsapp/automation/journeys"><i class="bi bi-people"></i> Customer journeys</a>
+      <a class="wa-btn" routerLink="/whatsapp/automation/journeys" [queryParams]="{ view: 'logs' }"><i class="bi bi-list-columns-reverse"></i> Execution log</a>
+      @if (canManage()) {
+        <button type="button" class="wa-btn primary" (click)="startCreate()" [disabled]="!connected().length"><i class="bi bi-plus-lg"></i> New automation</button>
+      }
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="wa-card kpi"><span>Live automations</span><b>{{ totals().live }}</b></div>
+    <div class="wa-card kpi"><span>Customers in a journey</span><b>{{ totals().open }}</b></div>
+    <div class="wa-card kpi"><span>Journeys started</span><b>{{ totals().started }}</b></div>
+    <div class="wa-card kpi"><span>Completed</span><b>{{ totals().completed }}</b></div>
+  </div>
+
+  <div class="wa-card toolbar">
+    <label class="search"><i class="bi bi-search"></i>
+      <input type="search" placeholder="Search automations" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Search automations" />
+    </label>
+    <div class="chips" role="group" aria-label="Status">
+      @for (s of [['', 'All'], ['active', 'Live'], ['paused', 'Paused'], ['draft', 'Drafts'], ['archived', 'Archived']]; track s[0]) {
+        <button type="button" class="chip" [class.on]="statusFilter() === s[0]" (click)="statusFilter.set($any(s[0]))">{{ s[1] }}</button>
+      }
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="grid">
+      @for (i of [1, 2, 3]; track i) { <div class="wa-card pad"><div class="wa-skeleton" style="height: 120px"></div></div> }
+    </div>
+  } @else if (!shown().length) {
+    <div class="wa-card"><div class="wa-empty">
+      <div class="wa-empty-icon"><i class="bi bi-diagram-3"></i></div>
+      <h3>{{ rows().length ? 'Nothing matches' : 'No automation yet' }}</h3>
+      <p>Example: “Treatment details” with buttons <em>View details</em> and <em>Booking fee</em>. Each button leads to its template, the fee to a payment link, and payment to the booking confirmation.</p>
+      @if (canManage() && !rows().length) {
+        <button type="button" class="wa-btn primary" (click)="startCreate()" [disabled]="!connected().length"><i class="bi bi-plus-lg"></i> Create an automation</button>
+        @if (!connected().length) { <small class="wa-muted">Connect a WhatsApp account under Meta Accounts first.</small> }
+      }
+    </div></div>
+  } @else {
+    <div class="grid">
+      @for (r of shown(); track r.id) {
+        <article class="wa-card flow" [class.dim]="r.status === 'archived'">
+          <header>
+            <button type="button" class="title" (click)="open(r)">
+              <h2>{{ r.name }}</h2>
+              <span class="wa-muted small">{{ r.account?.name }}{{ r.phone_number ? ' · ' + r.phone_number.label : '' }}</span>
+            </button>
+            <span class="wa-pill" [class]="'wa-pill ' + STATUS[r.status].pill">{{ STATUS[r.status].label }}</span>
+          </header>
+
+          @if (r.description) { <p class="desc">{{ r.description }}</p> }
+
+          <div class="meta">
+            <span><i class="bi bi-lightning-charge"></i> {{ TRIGGER[r.trigger_type] }}{{ r.trigger_type === 'keyword' && r.trigger_config?.keywords?.length ? ': ' + r.trigger_config!.keywords!.join(', ') : '' }}</span>
+            <span><i class="bi bi-diagram-2"></i> {{ r.steps }} steps</span>
+            <span><i class="bi bi-layers"></i> {{ r.version ? 'Version ' + r.version : 'Not published' }}</span>
+            @if (r.draft_changed && r.version) { <span class="changed"><i class="bi bi-pencil"></i> Unpublished changes</span> }
+          </div>
+
+          <div class="stats">
+            <div><b>{{ r.open_journeys }}</b><span>in journey</span></div>
+            <div><b>{{ r.executions_count }}</b><span>started</span></div>
+            <div><b>{{ r.completed_count }}</b><span>completed</span></div>
+            <div class="bar" [attr.aria-label]="completion(r) + '% completed'"><i [style.width.%]="completion(r)"></i><span>{{ completion(r) }}%</span></div>
+          </div>
+
+          <footer>
+            <button type="button" class="wa-btn sm primary" (click)="open(r)"><i class="bi bi-bezier2"></i> {{ canManage() ? 'Open builder' : 'View' }}</button>
+            @if (r.version) {
+              <a class="wa-btn sm ghost" [routerLink]="['/whatsapp/automation', r.id, 'analytics']" title="Results"><i class="bi bi-bar-chart-line"></i></a>
+              <a class="wa-btn sm ghost" routerLink="/whatsapp/automation/journeys" [queryParams]="{ flow: r.id }" title="Customer journeys"><i class="bi bi-people"></i></a>
+            }
+            @if (canManage()) {
+              @if (r.status === 'active') {
+                <button type="button" class="wa-btn sm" [disabled]="busy() === r.id" (click)="setStatus(r, 'paused')"><i class="bi bi-pause-fill"></i> Pause</button>
+              } @else if (r.version && r.status !== 'archived') {
+                <button type="button" class="wa-btn sm" [disabled]="busy() === r.id" (click)="setStatus(r, 'active')"><i class="bi bi-play-fill"></i> Turn on</button>
+              }
+              <button type="button" class="wa-btn sm ghost" [disabled]="busy() === r.id" (click)="duplicate(r)" title="Duplicate"><i class="bi bi-copy"></i></button>
+              @if (r.status !== 'archived') {
+                <button type="button" class="wa-btn sm ghost" [disabled]="busy() === r.id" (click)="setStatus(r, 'archived')" title="Archive"><i class="bi bi-archive"></i></button>
+              }
+              <button type="button" class="wa-btn sm ghost danger" [disabled]="busy() === r.id" (click)="remove(r)" title="Delete"><i class="bi bi-trash3"></i></button>
+            }
+            <span class="when wa-muted small">{{ r.updated_at | date: 'd MMM, h:mm a' }}</span>
+          </footer>
+        </article>
+      }
+    </div>
+  }
+</div>
+
+@if (creating()) {
+  <div class="dialog-backdrop" (click)="creating.set(false)"></div>
+  <div class="dialog wa-card" role="dialog" aria-modal="true" aria-labelledby="new-auto-title">
+    <h2 id="new-auto-title">New automation</h2>
+    <label class="wa-field"><span>Name</span>
+      <input class="wa-input" [(ngModel)]="newName" placeholder="e.g. PRP treatment to booking" maxlength="150" (keydown.enter)="create()" autofocus />
+    </label>
+    <label class="wa-field"><span>WhatsApp account</span>
+      <select class="wa-input" [(ngModel)]="newAccountId">
+        <option [ngValue]="null" disabled>Choose an account</option>
+        @for (a of connected(); track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+      </select>
+      <small>Only this account's approved templates can be used in the flow.</small>
+    </label>
+    <div class="dialog-actions">
+      <button type="button" class="wa-btn" (click)="creating.set(false)">Cancel</button>
+      <button type="button" class="wa-btn primary" [disabled]="!newName.trim() || !newAccountId || busy() === -1" (click)="create()"><i class="bi bi-bezier2"></i> Create and open builder</button>
+    </div>
+  </div>
+}
