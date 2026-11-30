@@ -180,11 +180,13 @@
       <app-kpi-strip [range]="range()" [tick]="tick()" />
 
       <div class="dash-grid">
-        @if (can('finance')) { <app-finance-widget [class]="can('leads') ? 'w-7' : 'w-12'" [range]="range()" [tick]="tick()" /> }
-        @if (can('leads')) { <app-lead-source-widget [class]="can('finance') ? 'w-5' : 'w-12'" [range]="range()" [tick]="tick()" /> }
+        @if (can('finance')) { <app-finance-widget class="w-6" [range]="range()" [tick]="tick()" /> }
+        @if (can('finance')) { <app-sales-growth-widget class="w-6" [range]="range()" [tick]="tick()" /> }
 
-        @if (can('leads')) { <app-leads-widget [class]="can('appointments') ? 'w-7' : 'w-12'" [range]="range()" [tick]="tick()" /> }
-        @if (can('appointments')) { <app-appointments-widget [class]="can('leads') ? 'w-5' : 'w-12'" [range]="range()" [tick]="tick()" /> }
+        @if (can('leads')) { <app-lead-source-widget class="w-5" [range]="range()" [tick]="tick()" /> }
+        @if (can('leads')) { <app-leads-widget class="w-7" [range]="range()" [tick]="tick()" /> }
+
+        @if (can('appointments')) { <app-appointments-widget class="w-12" [range]="range()" [tick]="tick()" /> }
 
         @if (can('units')) { <app-units-widget class="w-12" [range]="range()" [tick]="tick()" /> }
 

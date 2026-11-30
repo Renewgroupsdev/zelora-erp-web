@@ -39,7 +39,6 @@ export class Users implements OnInit {
 
   // The filter card is keyed by fixed names; `source` is reused here for the Role filter.
   filters: FilterOption[] = [
-    { key: 'type', label: 'Type', options: ['Management', 'Staff'] },
     { key: 'source', label: 'Role', options: [] },
     { key: 'branch', label: 'Branch / Franchise', multiSelect: true, options: [] },
     { key: 'status', label: 'Status', options: ['Active', 'Inactive'] },
@@ -93,7 +92,8 @@ export class Users implements OnInit {
   /** Roles and branches feed both the filters and the add/edit form. */
   private loadLookups(): void {
     forkJoin({
-      roles: this.apiDataService.GetAllPages(ApiRoutesConstants.ROLES_GET_List).pipe(catchError(() => of([]))),
+      // management roles only (Settings -> Roles, Type = Management)
+      roles: this.apiDataService.GetAllPages(`${ApiRoutesConstants.ROLES_GET_List}?type=management`).pipe(catchError(() => of([]))),
       branches: this.branchOptions.load(),
     }).subscribe(({ roles, branches }: any) => {
       this.roles = roles;
@@ -109,9 +109,9 @@ export class Users implements OnInit {
   loadUsers(): void {
     this.isLoading = true;
 
-    // Management users and HR employee logins (user_type "staff", created / updated from the employee form) both show
-    // here - the Type column tells them apart. Staff still sign in with Employee ID + password, not this login.
-    this.apiDataService.GetAllPages(ApiRoutesConstants.USER_LIST).subscribe({
+    // Management logins only (?user_type=management, filtered by the API). HR employee logins (user_type "staff") are
+    // created and kept from the employee form under HR Management, so they are not listed here.
+    this.apiDataService.GetAllPages(`${ApiRoutesConstants.USER_LIST}?user_type=management`).subscribe({
       next: (users: any[]) => {
         this.isLoading = false;
 

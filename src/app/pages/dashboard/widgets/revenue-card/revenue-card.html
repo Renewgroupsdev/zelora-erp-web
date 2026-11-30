@@ -1,0 +1,37 @@
+<app-dash-card title="Revenue overview" subtitle="Collections in the selected range" icon="bi-graph-up-arrow" tone="blue"
+               [link]="canOpen('accounts-management') ? '/app/accounts/day-book' : null" linkLabel="View all"
+               [loading]="loading()" [refreshing]="refreshing()" [error]="error()" (retry)="retry()"
+               [empty]="!hasData()" emptyText="No collections recorded in the last 6 months." emptyIcon="bi-graph-up">
+  @if (data(); as d) {
+    <div class="rv-head">
+      <strong class="rv-total">{{ inr(d.income.value) }}</strong>
+      @if (d.income.change !== null) {
+        <span class="rv-delta" [class.is-down]="d.income.change < 0">
+          <i class="bi" [class]="d.income.change >= 0 ? 'bi-arrow-up-short' : 'bi-arrow-down-short'" aria-hidden="true"></i>{{ abs(d.income.change) }}%
+          <small>vs previous period</small>
+        </span>
+      }
+    </div>
+
+    <div class="rv-plot" role="img" [attr.aria-label]="'Collections trend, latest ' + (chart().last?.value ?? '')">
+      <svg [attr.viewBox]="'0 0 ' + w + ' ' + h" preserveAspectRatio="none" focusable="false" aria-hidden="true">
+        <defs>
+          <linearGradient id="rv-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--rv-c)" stop-opacity=".28" />
+            <stop offset="1" stop-color="var(--rv-c)" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        @for (y of chart().grid; track $index) { <line class="rv-grid" x1="0" [attr.x2]="w" [attr.y1]="y" [attr.y2]="y" /> }
+        <path class="rv-area" [attr.d]="chart().area" fill="url(#rv-fill)" />
+        <path class="rv-line" [attr.d]="chart().line" />
+      </svg>
+      @for (p of chart().pts; track $index; let last = $last) {
+        <span class="rv-dot" [class.is-last]="last" [style.left.%]="p.left" [style.top.%]="p.top"></span>
+      }
+      @if (chart().last; as l) {
+        <span class="rv-bubble" [style.left.%]="l.left" [style.top.%]="l.top">{{ l.value }}</span>
+      }
+    </div>
+    <div class="rv-axis" aria-hidden="true">@for (p of chart().pts; track $index) { <span>{{ p.label }}</span> }</div>
+  }
+</app-dash-card>

@@ -1,0 +1,17 @@
+<app-dash-card title="Upcoming appointments" subtitle="Today's visits, in time order" icon="bi-calendar2-week-fill" tone="orange"
+               [link]="canOpen('appoinment') ? '/app/appointments' : null" linkLabel="View calendar"
+               [loading]="loading()" [refreshing]="refreshing()" [error]="error()" (retry)="retry()"
+               [empty]="!rows().length" emptyText="No visits scheduled for today." emptyIcon="bi-calendar2">
+  <ol class="uv-list">
+    @for (v of rows(); track v.id) {
+      <li [class]="'tone-' + v.tone">
+        <span class="uv-time">{{ v.time || '-' }}</span>
+        <span class="uv-dot" aria-hidden="true"></span>
+        <span class="uv-card">
+          <span class="uv-text"><strong>{{ v.name }}</strong><small>{{ v.what }}</small></span>
+          <span class="uv-status">{{ v.status }}</span>
+        </span>
+      </li>
+    }
+  </ol>
+</app-dash-card>

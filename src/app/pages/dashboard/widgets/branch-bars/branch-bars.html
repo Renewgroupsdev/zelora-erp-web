@@ -1,0 +1,17 @@
+<app-dash-card title="Branch performance" subtitle="Share of collections" icon="bi-geo-alt-fill" tone="green"
+               [link]="canOpen('branch-management') ? '/app/branches' : null" linkLabel="View all"
+               [loading]="loading()" [refreshing]="refreshing()" [error]="error()" (retry)="retry()"
+               [empty]="!rows().length" emptyText="No active branches or franchises." emptyIcon="bi-shop-window">
+  <ul class="bb-list">
+    @for (r of rows(); track r.key) {
+      <li [style.--c]="r.color">
+        <i class="bb-pin bi bi-geo-alt-fill" aria-hidden="true"></i>
+        <div class="bb-body">
+          <div class="bb-top"><span class="bb-name" [title]="r.name">{{ r.name }}</span><b>{{ pct(r.share) }}</b></div>
+          <span class="bb-bar" role="img" [attr.aria-label]="r.name + ' ' + pct(r.share) + ' of collections'"><u [style.width.%]="r.share"></u></span>
+          <small>{{ inrShort(r.revenue) }}</small>
+        </div>
+      </li>
+    }
+  </ul>
+</app-dash-card>

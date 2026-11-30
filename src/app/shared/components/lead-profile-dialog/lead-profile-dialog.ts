@@ -17,6 +17,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ApiRoutesConstants } from '../../common-services/api-route-constants';
 import { ToastService } from '../../common-services/toast.service';
 import { to12Hour } from '../../utils/format.util';
+import { offerWhatsAppLink } from '../../utils/whatsapp-link.util';
 import {
   BaldnessType,
   ComboOffer,
@@ -599,6 +600,9 @@ export class LeadProfileDialog {
       next: (res: any) => {
         this.saving = false;
         this.toast.success(res?.message || (isAppointment ? 'Appointment booked.' : 'Next follow-up saved.'));
+        if (isAppointment) offerWhatsAppLink(res?.whatsapp_link);
+        // booked, but the WhatsApp confirmation did not go out: say why instead of hiding it in the server log
+        if (isAppointment && res?.whatsapp_error) this.toast.error('WhatsApp confirmation not sent: ' + res.whatsapp_error);
         this.dialogRef.close({ action: isAppointment ? 'appointment' : 'followup', lead: this.data.lead, saved: true });
       },
       error: (err: any) => {

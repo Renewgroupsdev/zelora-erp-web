@@ -10,6 +10,7 @@ import { ApprovalsWidget } from './widgets/approvals-widget/approvals-widget';
 import { CustomerWidget } from './widgets/customer-widget/customer-widget';
 import { DoctorDayWidget } from './widgets/doctor-day-widget/doctor-day-widget';
 import { FinanceWidget } from './widgets/finance-widget/finance-widget';
+import { SalesGrowthWidget } from './widgets/sales-growth-widget/sales-growth-widget';
 import { FrontDeskWidget } from './widgets/front-desk-widget/front-desk-widget';
 import { KpiStrip } from './widgets/kpi-strip/kpi-strip';
 import { LeadSourceWidget } from './widgets/lead-source-widget/lead-source-widget';
@@ -56,8 +57,8 @@ const QUICK_LINKS: { label: string; hint: string; icon: string; link: string; mo
   selector: 'app-dashboard',
   standalone: true,
   imports: [
-    NgTemplateOutlet, RouterLink, KpiStrip, TodayWidget, LeadSourceWidget, FinanceWidget, LeadsWidget, AppointmentsWidget, UnitsWidget, TeamWidget, StockWidget, ApprovalsWidget,
-    TelecallingWidget, MyDayWidget, DoctorDayWidget, FrontDeskWidget, MyWorkWidget, CustomerWidget, WhatsAppWidget,
+    NgTemplateOutlet, RouterLink, KpiStrip, TodayWidget, LeadSourceWidget, FinanceWidget, SalesGrowthWidget, LeadsWidget, AppointmentsWidget, UnitsWidget, TeamWidget, StockWidget, ApprovalsWidget,
+    TelecallingWidget, MyDayWidget, DoctorDayWidget, FrontDeskWidget, MyWorkWidget, CustomerWidget,
   ],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',

@@ -2149,54 +2149,23 @@
   color: var(--primary);
 }
 
-// Unread WhatsApp chats (WhatsAppUnreadService): WhatsApp's green round count, pushed to the end of the row.
-.wa-nav-badge {
-  flex: none;
-  margin-left: auto;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  display: inline-grid;
-  place-items: center;
-  background: #25d366;
-  color: #fff;
-  font-size: 11.5px;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: 0 0 0 2px #fff;
-  animation: wa-nav-pop .25s ease-out;
+/* Wordmark logo (renew-plus-logo-title) in the horizontal menu bar: on a white plate so it reads on the dark bar. */
+.side-navbar.horizontal .horizontal-brand {
+  padding: 0 2px 0 0;
 }
 
-.subnav-link .wa-nav-badge,
-.compact-subnav-link .wa-nav-badge,
-.horizontal-subnav-link .wa-nav-badge {
-  margin-right: 4px;
+.horizontal-brand-logo {
+  display: block;
+  height: 36px;
+  width: auto;
+  padding: 4px 10px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .22);
 }
 
-.nav-link .wa-nav-badge + .nav-chevron-toggle,
-.nav-link .wa-nav-badge + .horizontal-end-arrow,
-.nav-link .wa-nav-badge + .horizontal-nav-chevron {
-  margin-left: 6px;
-}
-
-// Icon-only sidebar: a green dot on the icon.
-.nav-icon {
-  position: relative;
-}
-
-.wa-nav-dot {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #25d366;
-  box-shadow: 0 0 0 2px #fff;
-}
-
-@keyframes wa-nav-pop {
-  from { transform: scale(.4); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
+/* No colour wash behind "Main Modules" at the top of the expanded sidebar: the top stays the plain sidebar surface. */
+.side-navbar.expanded::after {
+  display: none;
 }

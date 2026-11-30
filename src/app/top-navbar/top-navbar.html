@@ -9,12 +9,8 @@
       <i class="bi bi-list"></i>
     </button>
 
-    <button type="button" class="brand-button" (click)="goToDashboard()" aria-label="Renew Group dashboard">
-      <img src="assets/02_Renew%20Group%20-Logo%20png.png" alt="Renew Group" class="brand-logo">
-      <span class="brand-copy">
-        <strong><span class="rg-renew">Renew</span> <span class="rg-group"> Groups</span></strong>
-        <small>ERP Management</small>
-      </span>
+    <button type="button" class="brand-button" (click)="goToDashboard()" aria-label="Renew Plus dashboard">
+      <img src="assets/Renew-plus-logo-title.png" alt="Renew Plus Hair and Skin Care" class="brand-title">
     </button>
   </div>
 
@@ -155,6 +151,56 @@
       </button>
     }
 
+    <!-- Buy a Product cart: shown while the cart holds products -->
+    @if (productCart.totalCount() > 0) {
+      <div class="cart-menu-wrapper">
+        <button type="button" class="icon-btn bell-btn has-unread" [class.active]="cartMenuOpen()" [attr.aria-expanded]="cartMenuOpen()" (click)="toggleCartMenu()" aria-label="Product carts" title="Product carts">
+          <i class="bi bi-cart3"></i>
+          <span class="notification-count-badge">{{ productCart.totalCount() }}</span>
+        </button>
+
+        @if (cartMenuOpen()) {
+          <div class="notification-dropdown" role="dialog" aria-label="Product carts">
+            <div class="notification-header">
+              <div>
+                <strong>Product carts</strong>
+                <small>{{ productCart.filled().length }} customer{{ productCart.filled().length === 1 ? '' : 's' }} waiting to check out</small>
+              </div>
+              <span class="notification-count">{{ productCart.totalCount() }} item{{ productCart.totalCount() === 1 ? '' : 's' }}</span>
+            </div>
+            <div class="notification-list">
+              @if (productCart.filled().length > 1) {
+                <button type="button" class="cart-payall" (click)="payAll()"><i class="bi bi-credit-card-2-front"></i> Pay all {{ productCart.filled().length }} customers one by one</button>
+              }
+              @for (cart of productCart.filled(); track cart.key) {
+                <div class="cart-card">
+                  <div class="cart-card-head">
+                    <span class="cart-avatar">{{ cart.customer.name.charAt(0) }}</span>
+                    <div class="cart-who">
+                      <strong>{{ cart.customer.name }}</strong>
+                      <small><i class="bi bi-telephone"></i> {{ cart.customer.phone || '-' }} · <i class="bi bi-geo-alt-fill"></i> {{ cart.customer.branch || '-' }}</small>
+                    </div>
+                    <button type="button" class="cart-remove" aria-label="Remove this cart" title="Remove this cart" (click)="removeCart(cart, $event)"><i class="bi bi-trash3"></i></button>
+                  </div>
+                  <ul class="cart-items">
+                    @for (l of cart.lines; track l.product.code) {
+                      <li><span>{{ l.product.name }} <em>× {{ l.qty }}</em></span><b>₹{{ lineTotal(l) | number:'1.0-2' }}</b></li>
+                    }
+                  </ul>
+                  <div class="cart-card-foot">
+                    <span>{{ cartTotal(cart) }} item{{ cartTotal(cart) === 1 ? '' : 's' }} · <b>₹{{ cartAmount(cart) | number:'1.0-0' }}</b></span>
+                    <span class="cart-actions">
+                      <button type="button" class="cart-btn" (click)="openProductCart(cart, 'cart')"><i class="bi bi-cart3"></i> View cart</button>
+                    </span>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+
     <div class="notification-menu-wrapper">
       <button
         type="button"
@@ -216,7 +262,7 @@
         <span class="profile-name">{{ currentUser()?.name || 'User' }}</span>
         <span class="profile-role">{{ currentUserRole() }}</span>
       </div>
-      <i class="bi bi-chevron-down profile-chevron d-none d-sm-block"></i>
+      <!-- <i class="bi bi-chevron-down profile-chevron d-none d-sm-block"></i> -->
     </div>
 
     <div class="settings-menu-wrapper">

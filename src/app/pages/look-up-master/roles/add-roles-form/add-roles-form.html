@@ -66,6 +66,22 @@
         </div>
 
         <div class="form-field full-width">
+          <label for="role-type">Type <span>*</span></label>
+          <div class="input-wrap select-wrap">
+            <i class="bi bi-diagram-3"></i>
+            <select id="role-type" formControlName="type" [class.is-invalid]="isInvalid('type')">
+              <option value="" disabled>Select type</option>
+              <option value="management">Management (User Management logins)</option>
+              <option value="staff">Staff (HR employee designation)</option>
+            </select>
+            <i class="bi bi-chevron-down select-arrow"></i>
+          </div>
+          @if (isInvalid('type')) {
+            <small class="error-text">Choose whether this role is for management users or staff.</small>
+          }
+        </div>
+
+        <div class="form-field full-width">
           <label for="role-description">Description</label>
           <div class="textarea-wrap">
             <i class="bi bi-card-text"></i>

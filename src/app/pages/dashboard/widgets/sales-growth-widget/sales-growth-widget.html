@@ -1,0 +1,68 @@
+<app-dash-card title="Sales growth" [subtitle]="'Treatments and consultations collected · by ' + (data()?.granularity ?? 'month')" icon="bi-bar-chart-line" tone="purple"
+               [link]="canOpen('accounts-management') ? '/app/accounts/day-book' : null" linkLabel="View all"
+               [loading]="loading()" [refreshing]="refreshing()" [error]="error()" (retry)="retry()"
+               [empty]="!loading() && !hasData()" emptyText="No sales recorded yet. Collections will show here." emptyIcon="bi-bar-chart-line">
+  @if (hasData()) {
+    <div class="sg-stats">
+      @for (s of stats(); track s.label) {
+        <div class="sg-stat" [style.--c]="s.color">
+          <span class="sg-stat-label">{{ s.label }}</span>
+          <strong>{{ inrShort(s.value) }}</strong>
+          @if (s.note) { <small>{{ s.note }}</small> }
+        </div>
+      }
+    </div>
+
+    <div class="sg-panel">
+      <div class="sg-head">
+        <span class="sg-title">Collections by {{ data()?.granularity ?? 'month' }}</span>
+        <ul class="sg-chips" aria-label="Show or hide a part">
+          @for (p of parts; track p.key) {
+            <li>
+              <button type="button" [class.is-off]="hidden().has(p.key)" [style.--c]="p.color" [attr.aria-pressed]="!hidden().has(p.key)" (click)="toggle(p.key)">
+                <span class="sg-check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>{{ p.label }}
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+
+      @let c = chart();
+      <div class="sg-plot" #plot>
+        <svg class="sg-svg" [attr.width]="width()" [attr.height]="height()" [attr.viewBox]="'0 0 ' + width() + ' ' + height()" role="img" aria-label="Treatment and consultation collections for the selected range">
+          @for (g of c.grid; track g.v) {
+            <line class="sg-grid" [attr.x1]="plotLeft" [attr.x2]="plotRight()" [attr.y1]="g.y" [attr.y2]="g.y" />
+            <text class="sg-ytick" [attr.x]="plotLeft - 10" [attr.y]="g.y" text-anchor="end" dominant-baseline="central">{{ g.label }}</text>
+          }
+
+          @for (b of c.bars; track $index; let i = $index) {
+            <g class="sg-bar" [class.is-dim]="tip() && tip()!.i !== i">
+              @for (s of b.segs; track s.key) {
+                <path [attr.d]="segPath(b.x, s.y, s.h, b.w, s.round)" [style.fill]="s.color" />
+              }
+            </g>
+            @if (showTick(i, c.bars.length)) {
+              <text class="sg-xtick" [class.is-on]="tip()?.i === i" [attr.x]="b.cx" [attr.y]="baseline() + 20" text-anchor="middle" dominant-baseline="central">{{ b.label }}</text>
+            }
+          }
+
+          @for (b of c.bars; track $index; let i = $index) {
+            <rect class="sg-hit" [attr.x]="b.cx - c.step / 2" [attr.y]="plotTop" [attr.width]="c.step" [attr.height]="c.ih" (mouseenter)="setHover(i)" (mouseleave)="setHover(null)" />
+          }
+        </svg>
+
+        @if (tip(); as t) {
+          <div class="sg-tip" [style.left.px]="t.left" [style.width.px]="tipWidth">
+            <strong>{{ t.month }}</strong>
+            <ul>
+              @for (it of t.items; track it.label) {
+                <li [class.is-off]="it.hidden"><span class="sg-tip-dot" [style.background]="it.color"></span><span>{{ it.label }}</span><b>{{ inrShort(it.value) }}</b></li>
+              }
+            </ul>
+            <small>{{ inrShort(t.total) }} collected</small>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</app-dash-card>

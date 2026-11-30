@@ -1,12 +1,12 @@
-<app-dash-card title="Appointments and treatment" [subtitle]="'Today\'s visits by hour · ' + (data()?.today?.length ?? 0) + ' booked'" icon="bi-calendar2-check" tone="green"
+<app-dash-card title="Appointments and treatment" [subtitle]="'Visits by ' + unit() + ' · ' + total() + ' booked'" icon="bi-calendar2-check" tone="green"
                [link]="canOpen('appoinment') ? '/app/appointments' : null" linkLabel="View all"
                [loading]="loading()" [refreshing]="refreshing()" [error]="error()" (retry)="retry()"
-               [empty]="!total()" emptyText="No visits booked for today. New bookings will show here." emptyIcon="bi-calendar2-x">
+               [empty]="!total()" emptyText="No visits booked in this period. New bookings will show here." emptyIcon="bi-calendar2-x">
   @if (total()) {
     <div class="apt">
       <div class="fin-chart apt-chart">
         <div class="fin-chart-head">
-          <span class="fin-chart-title">Visits by hour</span>
+          <span class="fin-chart-title">Visits by {{ unit() }}</span>
           <span class="apt-badge"><i class="bi bi-calendar2-check" aria-hidden="true"></i> {{ total() }} booked</span>
         </div>
 
@@ -33,8 +33,8 @@
               }
             }
 
-            @for (h of hours(); track h.hour; let i = $index) {
-              <text class="fin-xtick" [class.is-last]="tip()?.i === i" [attr.x]="c.xs[i]" [attr.y]="baseline + 18" text-anchor="middle" dominant-baseline="central">{{ h.label }}</text>
+            @for (h of hours(); track h.key; let i = $index) {
+              @if (h.show) { <text class="fin-xtick" [class.is-last]="tip()?.i === i" [attr.x]="c.xs[i]" [attr.y]="baseline + 18" text-anchor="middle" dominant-baseline="central">{{ h.label }}</text> }
             }
 
             @for (x of c.xs; track $index; let i = $index) {
@@ -50,7 +50,7 @@
                   <li [class.is-off]="it.hidden"><span class="apt-tip-dot" [style.background]="it.color"></span><span>{{ it.label }}</span><b>{{ it.value }}</b></li>
                 }
               </ul>
-              <small>{{ t.total }} {{ t.total === 1 ? 'visit' : 'visits' }} this hour</small>
+              <small>{{ t.total }} {{ t.total === 1 ? 'visit' : 'visits' }} this {{ unit() }}</small>
             </div>
           }
         </div>
@@ -70,8 +70,8 @@
         <div class="fin-insight" role="note">
           <span class="fin-insight-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
           <div>
-            <strong>Busiest hour</strong>
-            <p>{{ k.hour }} is the busiest hour today with <b>{{ k.visits }} {{ k.visits === 1 ? 'visit' : 'visits' }}</b>.</p>
+            <strong>Busiest {{ unit() }}</strong>
+            <p>{{ k.hour }} is the busiest {{ unit() }}{{ unit() === 'hour' ? ' today' : ' in this period' }} with <b>{{ k.visits }} {{ k.visits === 1 ? 'visit' : 'visits' }}</b>.</p>
           </div>
         </div>
       }

@@ -24,6 +24,7 @@ const H = 210;
 const PAD = { l: 34, r: 16, t: 18, b: 34 };
 const TIP_W = 168;
 
+interface Col { key: string; label: string; long: string; show: boolean }
 interface Point { x: number; y: number; v: number }
 interface StatusLine { key: string; label: string; color: string; total: number; values: number[]; pts: Point[]; line: string; area: string }
 
@@ -68,35 +69,47 @@ export class AppointmentsWidget extends DashWidget<AppointmentsData> {
     });
   }
 
-  /** Today's visits per hour per status (opening hours at least 9 am - 7 pm). */
+  /** The visits of the selected range per column (hour of day for a single day, else day or month) per status. */
   private readonly grid = computed(() => {
-    const counts = new Map<string, Map<number, number>>();
+    const v = this.data()?.visits;
+    const unit = v?.granularity ?? 'hour';
+    const counts = new Map<string, Map<string, number>>();
     const seen: number[] = [];
-    for (const v of this.data()?.today ?? []) {
-      const h = Number(/^(\d{1,2}):/.exec(v.time ?? '')?.[1]);
-      if (Number.isNaN(h)) continue;
-      const status = statusKey(v.status);
+    for (const r of v?.rows ?? []) {
+      const status = statusKey(r.status);
       if (SKIPPED.has(status)) continue;
-      const perHour = counts.get(status) ?? new Map<number, number>();
-      perHour.set(h, (perHour.get(h) ?? 0) + 1);
-      counts.set(status, perHour);
-      seen.push(h);
+      const perCol = counts.get(status) ?? new Map<string, number>();
+      perCol.set(r.key, (perCol.get(r.key) ?? 0) + r.count);
+      counts.set(status, perCol);
+      if (unit === 'hour') seen.push(Number(r.key));
     }
-    if (!seen.length) return { hours: [] as number[], counts };
-    const from = Math.min(9, ...seen);
-    const to = Math.max(19, ...seen);
-    return { hours: Array.from({ length: to - from + 1 }, (_, i) => from + i), counts };
+    if (!counts.size) return { unit, cols: [] as Col[], counts };
+
+    let cols: Col[];
+    if (unit === 'hour') {
+      const from = Math.min(9, ...seen);
+      const to = Math.max(19, ...seen);
+      cols = Array.from({ length: to - from + 1 }, (_, i) => from + i).map(h => ({ key: String(h), label: hourLabel(h), long: longHour(h), show: true }));
+    } else {
+      const buckets = v?.buckets ?? [];
+      const every = Math.max(1, Math.ceil(buckets.length / 10));
+      cols = buckets.map((b, i) => ({ key: b.key, label: b.label, long: b.label, show: i % every === 0 || i === buckets.length - 1 }));
+    }
+    return { unit, cols, counts };
   });
 
-  readonly hours = computed(() => this.grid().hours.map(h => ({ hour: h, label: hourLabel(h) })));
+  /** What one column stands for: "hour", "day" or "month". */
+  readonly unit = computed(() => this.grid().unit);
+
+  readonly hours = computed(() => this.grid().cols);
 
   /** Every visit status, in workflow order (plus any other status seen today), with its count per hour; zero when it has no visits. */
   readonly series = computed(() => {
-    const { hours, counts } = this.grid();
+    const { cols, counts } = this.grid();
     const known = STATUSES.map(s => s.key);
     const extra = [...counts.keys()].filter(k => !known.includes(k)).map(k => ({ key: k, label: titleCase(k), color: OTHER_COLOR }));
     return [...STATUSES, ...extra].map(s => {
-      const values = hours.map(h => counts.get(s.key)?.get(h) ?? 0);
+      const values = cols.map(c => counts.get(s.key)?.get(c.key) ?? 0);
       return { ...s, values, total: values.reduce((a, b) => a + b, 0) };
     });
   });
@@ -104,7 +117,7 @@ export class AppointmentsWidget extends DashWidget<AppointmentsData> {
   readonly total = computed(() => this.series().reduce((sum, s) => sum + s.total, 0));
 
   readonly chart = computed(() => {
-    const hours = this.grid().hours;
+    const hours = this.grid().cols;
     const lines = this.series().filter(s => !this.hidden().has(s.key));
     const { top, ticks } = niceScale(Math.max(0, ...lines.flatMap(s => s.values)), true);
     const iw = this.width() - PAD.l - PAD.r;
@@ -136,18 +149,18 @@ export class AppointmentsWidget extends DashWidget<AppointmentsData> {
     const items = this.series().filter(s => s.values[i] > 0).map(s => ({ label: s.label, color: s.color, value: s.values[i], hidden: this.hidden().has(s.key) }));
     const total = items.reduce((sum, it) => sum + it.value, 0);
     return {
-      i, x: c.xs[i], hour: longHour(this.grid().hours[i]), items, total,
+      i, x: c.xs[i], hour: this.grid().cols[i].long, items, total,
       // The card sits beside the guide line, flipping to its left near the right edge.
       left: c.xs[i] + TIP_W + 14 > this.width() ? Math.max(c.xs[i] - TIP_W - 10, 0) : c.xs[i] + 10,
     };
   });
 
   readonly insight = computed(() => {
-    const { hours, counts } = this.grid();
-    if (!hours.length) return null;
-    const perHour = hours.map((_, i) => [...counts.values()].reduce((sum, m) => sum + (m.get(hours[i]) ?? 0), 0));
-    const max = Math.max(...perHour);
-    return max > 0 ? { hour: longHour(hours[perHour.indexOf(max)]), visits: max } : null;
+    const { cols, counts } = this.grid();
+    if (!cols.length) return null;
+    const perCol = cols.map(c => [...counts.values()].reduce((sum, m) => sum + (m.get(c.key) ?? 0), 0));
+    const max = Math.max(...perCol);
+    return max > 0 ? { hour: cols[perCol.indexOf(max)].long, visits: max } : null;
   });
 
   readonly summary = computed(() => 'Today\'s visits by status: ' + this.series().filter(s => s.total).map(s => `${s.label} ${s.total}`).join(', '));

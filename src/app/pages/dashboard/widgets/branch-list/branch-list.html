@@ -1,0 +1,16 @@
+<app-dash-card title="Branches list" subtitle="Collections this period" icon="bi-shop" tone="green"
+               [link]="canOpen('branch-management') ? '/app/branches' : null" linkLabel="View all"
+               [loading]="loading()" [refreshing]="refreshing()" [error]="error()" (retry)="retry()"
+               [empty]="!rows().length" emptyText="No active branches or franchises." emptyIcon="bi-shop-window">
+  <ul class="bl-list">
+    @for (r of rows(); track r.key) {
+      <li [style.--c]="r.color">
+        <span class="bl-thumb">
+          @if (r.photo && !broken().has(r.key)) { <img [src]="r.photo" [alt]="r.name" loading="lazy" (error)="photoFailed(r.key)" /> } @else { <i class="bi bi-shop" aria-hidden="true"></i> }
+        </span>
+        <span class="bl-text"><strong [title]="r.name">{{ r.name }}</strong><small>{{ r.sub }}</small></span>
+        <b class="bl-pill">{{ inrShort(r.revenue) }}</b>
+      </li>
+    }
+  </ul>
+</app-dash-card>

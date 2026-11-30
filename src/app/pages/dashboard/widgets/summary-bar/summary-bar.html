@@ -1,0 +1,17 @@
+@if (data()) {
+  <section class="sb" [class.is-refreshing]="refreshing()" aria-label="Summary">
+    <ul class="sb-items">
+      @for (i of items(); track i.label) {
+        <li [style.--c]="i.color">
+          <span class="sb-icon"><i class="bi" [class]="i.icon" aria-hidden="true"></i></span>
+          <span class="sb-text"><small>{{ i.label }}</small><strong>{{ i.value }}</strong></span>
+        </li>
+      }
+    </ul>
+    <div class="sb-status">
+      <span class="sb-live"><i aria-hidden="true"></i> Live data</span>
+      <small>Last updated {{ updated() }}</small>
+    </div>
+    <button type="button" class="sb-refresh" (click)="refresh.emit()" aria-label="Refresh dashboard" title="Refresh"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+  </section>
+}

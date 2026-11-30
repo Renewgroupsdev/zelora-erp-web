@@ -98,7 +98,7 @@ export class AlertStackService {
     card.style.setProperty('--as-duration', `${duration}ms`);
     if (item.key) card.dataset['key'] = item.key;
     card.innerHTML = `
-      <span class="as-badge"><span class="as-ring"></span><span class="as-ring as-ring-2"></span><i class="bi ${this.esc(item.icon ?? TONE_ICON[tone])}"></i></span>
+      <span class="as-badge"><span class="as-ring"></span><span class="as-ring as-ring-2"></span><span class="as-spark"></span><span class="as-spark"></span><span class="as-spark"></span><span class="as-spark"></span><i class="bi ${this.esc(item.icon ?? TONE_ICON[tone])}"></i></span>
       <div class="as-body">
         <div class="as-title">${this.esc(item.title)}</div>
         ${item.text ? `<div class="as-text">${this.boldText(item.text, item.strong)}</div>` : ''}
@@ -128,6 +128,8 @@ export class AlertStackService {
       // freeze the height so the card can collapse smoothly and the cards below glide up
       card.style.maxHeight = `${card.offsetHeight}px`;
       void card.offsetHeight;
+      card.style.transform = '';
+      card.style.opacity = '';
       card.classList.add('as-leaving');
       card.style.maxHeight = '0px';
       setTimeout(() => { card.remove(); this.visible--; }, EXIT_MS);
@@ -144,6 +146,32 @@ export class AlertStackService {
       card.classList.remove('as-paused');
       arm();
     });
+    // Flick a card sideways to dismiss it: it follows the pointer and goes if it was dragged far enough.
+    let dragX = 0;
+    let dragFrom: number | null = null;
+    card.addEventListener('pointerdown', e => {
+      if (closed || (e.target as HTMLElement).closest('button')) return;
+      dragFrom = e.clientX;
+      card.setPointerCapture(e.pointerId);
+      card.classList.add('as-dragging');
+    });
+    card.addEventListener('pointermove', e => {
+      if (dragFrom === null) return;
+      dragX = Math.max(0, e.clientX - dragFrom);
+      card.style.transform = `translateX(${dragX}px) rotate(${dragX / 40}deg)`;
+      card.style.opacity = String(Math.max(0.3, 1 - dragX / 260));
+    });
+    const endDrag = () => {
+      if (dragFrom === null) return;
+      dragFrom = null;
+      card.classList.remove('as-dragging');
+      if (dragX > 90) { close(); return; }
+      dragX = 0;
+      card.style.transform = '';
+      card.style.opacity = '';
+    };
+    card.addEventListener('pointerup', endDrag);
+    card.addEventListener('pointercancel', endDrag);
     card.addEventListener('as-close', close);
     card.querySelector('.as-close')!.addEventListener('click', e => { e.stopPropagation(); close(); });
     card.querySelector('.as-action')?.addEventListener('click', e => {
@@ -171,7 +199,7 @@ export class AlertStackService {
   private boldText(text: string, strong?: string): string {
     const i = strong ? text.indexOf(strong) : -1;
     if (!strong || i < 0) return this.esc(text);
-    return `${this.esc(text.slice(0, i))}<b style="color:#111827">${this.esc(strong)}</b>${this.esc(text.slice(i + strong.length))}`;
+    return `${this.esc(text.slice(0, i))}<b class="as-strong">${this.esc(strong)}</b>${this.esc(text.slice(i + strong.length))}`;
   }
 
   private esc(v: unknown): string {

@@ -365,6 +365,35 @@
 
 .slot-selected { margin-top: 2px; }
 
+/* Branch / Franchise toggle beside the label. The row keeps the plain label height (the toggle overhangs it a little), so
+   the dropdown lines up with the Date input next to it. The dropdown lists only the picked kind. */
+.unit-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 14px; margin: 0 0 5px;
+  label { margin: 0; line-height: 14px; }
+}
+.unit-toggle {
+  position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 2px; border-radius: 8px;
+  background: #eef2f6; border: 1px solid #dfe6ee;
+  /* the sliding thumb behind the active option */
+  &::before {
+    content: ''; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: 6px;
+    background: #0f4c81; box-shadow: 0 2px 6px -2px rgba(15, 76, 129, .55); transition: transform .2s ease;
+  }
+  &.is-franchise::before { transform: translateX(100%); }
+  button {
+    position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    height: 22px; min-width: 78px; padding: 0 10px; border: 0; border-radius: 6px; cursor: pointer;
+    background: transparent; color: #5b6b7b; font: inherit; font-size: 11.5px; font-weight: 600; line-height: 1;
+    transition: color .2s ease;
+    i { font-size: 11px; }
+    &:hover:not(:disabled):not(.on) { color: #0f4c81; }
+    &.on { color: #fff; }
+    &:disabled { opacity: .45; cursor: not-allowed; }
+    &:focus-visible { outline: 2px solid #0f4c81; outline-offset: 1px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .unit-toggle::before, .unit-toggle button { transition: none; } }
+
 @media (max-width: 560px) {
   .slot-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

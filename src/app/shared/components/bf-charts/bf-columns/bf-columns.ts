@@ -77,7 +77,7 @@ export class BfColumns implements OnDestroy {
     const muted = cssVar('--text-muted', '#64748b');
     const dark = cssVar('--text-dark', '#0f172a');
     const grid = cssVar('--border-soft', '#e2e8f0');
-    const accent = cssVar('--primary-dark', '#0d5c4b');
+    const accent = cssVar('--primary-dark', '#0870b8');
     const last = this.cols.length - 1;
     const datasets = [{ label: this.aName, data: this.cols.map(c => c.a) }, ...(this.bName ? [{ label: this.bName, data: this.cols.map(c => c.b) }] : [])];
 

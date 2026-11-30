@@ -123,19 +123,19 @@ export interface LeadViewData {
 
     /* ---- banner ---- */
     .lv-head { position: relative; display: flex; align-items: center; gap: 16px; padding: 22px 56px 22px 22px; color: #fff;
-      background: radial-gradient(120% 140% at 100% 0%, rgba(255,255,255,.22), transparent 55%), linear-gradient(135deg, #0d5c4b 0%, #14917a 100%); }
+      background: radial-gradient(120% 140% at 100% 0%, rgba(255,255,255,.22), transparent 55%), linear-gradient(135deg, #0870b8 0%, #2386c8 100%); }
     .lv-close { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border: 0; border-radius: 50%; cursor: pointer;
       background: rgba(255,255,255,.18); color: #fff; font-size: 13px; transition: background .15s, transform .2s;
       &:hover { background: rgba(255,255,255,.32); transform: rotate(90deg); } }
     .lv-avatar { position: relative; flex: 0 0 auto; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%;
-      font-size: 22px; font-weight: 800; letter-spacing: .02em; background: #fff; color: #0d5c4b; box-shadow: 0 10px 24px -10px rgba(0,0,0,.45); }
+      font-size: 22px; font-weight: 800; letter-spacing: .02em; background: #fff; color: #0870b8; box-shadow: 0 10px 24px -10px rgba(0,0,0,.45); }
     .lv-ring { position: absolute; inset: -5px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); animation: lv-ring 2.4s ease-out infinite; }
     .lv-who { min-width: 0; display: flex; flex-direction: column; gap: 6px;
       h2 { margin: 0; font-size: 21px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; } }
     .lv-tags { display: flex; flex-wrap: wrap; gap: 6px; }
     .lv-code, .lv-status { display: inline-flex; align-items: center; gap: 2px; padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
     .lv-code { background: rgba(255,255,255,.18); }
-    .lv-status { background: #fff; color: #0d5c4b; }
+    .lv-status { background: #fff; color: #0870b8; }
     .lv-badge { background: #fff3d6; color: #8a5a10; gap: 4px; }
     .lv-phone { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; border: 0; border-radius: 999px;
       font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; color: #fff; background: rgba(255,255,255,.16); transition: background .15s;
@@ -146,26 +146,26 @@ export interface LeadViewData {
     .lv-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; padding: 14px 20px 0; margin-top: -1px; background: var(--app-surface-solid, #fff); }
     .lv-stat { display: grid; justify-items: start; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--bg-light-green-soft, #f4faf8); border: 1px solid var(--border-soft, rgba(17,95,78,.12));
       opacity: 0; animation: lv-up .4s ease-out forwards;
-      i { font-size: 15px; color: #14917a; } strong { font-size: 15px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; } span { font-size: 11px; color: var(--text-muted, #6a837d); } }
+      i { font-size: 15px; color: #2386c8; } strong { font-size: 15px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; } span { font-size: 11px; color: var(--text-muted, #6a837d); } }
 
-    .lv-body { overflow-y: auto; padding: 14px 20px 20px; scrollbar-width: thin; scrollbar-color: rgba(13, 92, 75, .35) transparent;
+    .lv-body { overflow-y: auto; padding: 14px 20px 20px; scrollbar-width: thin; scrollbar-color: rgba(8, 112, 184, .35) transparent;
       &::-webkit-scrollbar { width: 6px; } &::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }
-      &::-webkit-scrollbar-thumb { border-radius: 99px; background: rgba(13, 92, 75, .35); } &::-webkit-scrollbar-thumb:hover { background: rgba(13, 92, 75, .55); } }
-    .lv-more { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0 46px; padding: 6px 14px; border: 1px solid rgba(13, 92, 75, .22);
-      border-radius: 999px; background: #fff; color: #0d5c4b; font-size: 12px; font-weight: 700; cursor: pointer;
-      &:hover { background: rgba(13, 92, 75, .07); } }
+      &::-webkit-scrollbar-thumb { border-radius: 99px; background: rgba(8, 112, 184, .35); } &::-webkit-scrollbar-thumb:hover { background: rgba(8, 112, 184, .55); } }
+    .lv-more { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0 46px; padding: 6px 14px; border: 1px solid rgba(8, 112, 184, .22);
+      border-radius: 999px; background: #fff; color: #0870b8; font-size: 12px; font-weight: 700; cursor: pointer;
+      &:hover { background: rgba(8, 112, 184, .07); } }
     .lv-lock { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; font-size: 12.5px; font-weight: 600;
       background: #fff4e0; color: #a05a00; border: 1px solid #f6d493; }
 
     .lv-sec { margin-top: 16px; opacity: 0; animation: lv-up .45s ease-out forwards;
-      h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #0d5c4b;
-        i { font-size: 14px; } em { margin-left: 2px; padding: 0 8px; border-radius: 999px; font-style: normal; font-size: 11px; background: #e3f3ee; } } }
+      h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #0870b8;
+        i { font-size: 14px; } em { margin-left: 2px; padding: 0 8px; border-radius: 999px; font-style: normal; font-size: 11px; background: #e1eff9; } } }
 
     .lv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
     .lv-field { display: flex; align-items: center; gap: 10px; padding: 9px 12px; min-width: 0; border-radius: 14px; border: 1px solid var(--border-soft, rgba(17,95,78,.12));
       background: var(--app-surface-solid, #fff); transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
-      &:hover { transform: translateY(-2px); border-color: #14917a; box-shadow: 0 10px 20px -14px rgba(13,92,75,.7); }
-      dt { flex: 0 0 auto; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; font-size: 14px; background: #e3f3ee; color: #0d5c4b; }
+      &:hover { transform: translateY(-2px); border-color: #2386c8; box-shadow: 0 10px 20px -14px rgba(8, 112, 184, .7); }
+      dt { flex: 0 0 auto; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; font-size: 14px; background: #e1eff9; color: #0870b8; }
       dd { margin: 0; min-width: 0; display: flex; flex-direction: column;
         small { font-size: 11px; color: var(--text-muted, #6a837d); }
         b { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; } } }
@@ -175,7 +175,7 @@ export interface LeadViewData {
       &::before { content: ''; position: absolute; left: 21px; top: 8px; bottom: 8px; width: 2px; background: linear-gradient(#bfe3d8, transparent); } }
     .lv-note { position: relative; display: flex; gap: 12px; margin-bottom: 10px; opacity: 0; animation: lv-up .4s ease-out forwards; }
     .lv-dot { z-index: 1; flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font-size: 11px; font-weight: 800;
-      background: #0d5c4b; color: #fff; box-shadow: 0 0 0 4px var(--app-surface-solid, #fff); }
+      background: #0870b8; color: #fff; box-shadow: 0 0 0 4px var(--app-surface-solid, #fff); }
     .lv-card { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 14px; border: 1px solid var(--border-soft, rgba(17,95,78,.12)); background: var(--bg-light-green-soft, #f7fbfa);
       p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; } }
     .lv-note-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12.5px;
@@ -183,7 +183,7 @@ export interface LeadViewData {
     .lv-empty { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px; border-radius: 14px; border: 1px dashed var(--border-soft, rgba(17,95,78,.2));
       font-size: 12.5px; color: var(--text-muted, #6a837d); }
 
-    .lv-slot { font-weight: 600; color: #0d5c4b; } .lv-reminder b { color: var(--text-muted, #6a837d); font-weight: 700; margin-right: 4px; }
+    .lv-slot { font-weight: 600; color: #0870b8; } .lv-reminder b { color: var(--text-muted, #6a837d); font-weight: 700; margin-right: 4px; }
 
     @keyframes lv-pop { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
     @keyframes lv-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

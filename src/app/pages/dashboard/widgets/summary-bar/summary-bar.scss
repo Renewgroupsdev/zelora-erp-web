@@ -1,0 +1,30 @@
+/* SummaryBar: styles used only by this widget. Scoped under .dash-page. */
+
+.dash-page {
+  .sb {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 12px 18px;
+    border-radius: var(--dash-radius); border: 1px solid var(--dash-line); background: var(--dash-surface); box-shadow: var(--dash-shadow);
+    &.is-refreshing { opacity: .75; transition: opacity .2s ease; }
+  }
+  .sb-items { flex: 1 1 auto; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 0; }
+  .sb-items li {
+    flex: 1 1 170px; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 4px 16px;
+    &:not(:first-child) { border-left: 1px solid var(--dash-line); }
+  }
+  .sb-icon { flex: 0 0 auto; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; font-size: 18px; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
+  .sb-text { min-width: 0; display: flex; flex-direction: column; gap: 1px;
+    small { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+    strong { font-size: 19px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--text-dark); } }
+  .sb-status { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding-left: 16px; border-left: 1px solid var(--dash-line);
+    small { font-size: 11px; color: var(--text-muted); white-space: nowrap; } }
+  .sb-live { display: inline-flex; align-items: center; gap: 7px; padding: 3px 12px 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--status-green-text); background: var(--status-green-bg);
+    i { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; } }
+  .sb-refresh {
+    flex: 0 0 auto; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; font-size: 18px;
+    border: 1px solid var(--dash-line); background: var(--dash-surface); color: #2563eb; transition: background .15s ease, border-color .15s ease;
+    &:hover { background: color-mix(in srgb, #2563eb 8%, transparent); border-color: #2563eb; }
+    &:active i { transform: rotate(180deg); }
+    i { transition: transform .3s ease; }
+  }
+  @media (max-width: 720px) { .sb-items li { flex-basis: 45%; border-left: 0 !important; padding: 4px 6px; } .sb-status { border-left: 0; padding-left: 0; } }
+}

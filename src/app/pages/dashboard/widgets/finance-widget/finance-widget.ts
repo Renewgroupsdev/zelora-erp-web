@@ -110,12 +110,18 @@ export class FinanceWidget extends DashWidget<FinanceData> {
     const c = this.chart();
     if (c.peak < 0 || c.pts.length < 2) return null;
     const row = this.trend()[c.peak];
-    const month = this.monthName(row.key, row.label);
+    const month = row.key.length === 7 ? this.monthName(row.key, row.label) : row.label;
     const amount = this.inrShort(c.pts[c.peak].v);
     return this.active() === 'income'
-      ? { month, amount, text: `reached a peak of`, tail: 'the highest of the last ' + c.pts.length + ' months.', what: 'collections' }
-      : { month, amount, text: `peaked at`, tail: 'the highest of the last ' + c.pts.length + ' months.', what: 'expenses' };
+      ? { month, amount, text: `reached a peak of`, tail: 'the highest of the last ' + c.pts.length + (row.key.length === 7 ? ' months.' : ' days.'), what: 'collections' }
+      : { month, amount, text: `peaked at`, tail: 'the highest of the last ' + c.pts.length + (row.key.length === 7 ? ' months.' : ' days.'), what: 'expenses' };
   });
+
+  /** Long ranges have many points: label about 8 of them (always the last one). */
+  showTick(i: number, n: number): boolean {
+    const every = Math.max(1, Math.ceil(n / 8));
+    return i % every === 0 || i === n - 1;
+  }
 
   setHover(i: number | null): void {
     this.hover.set(i);

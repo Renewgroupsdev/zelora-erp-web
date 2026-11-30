@@ -2,7 +2,7 @@
 // The PNG is only a stencil: the ink is the theme's primary colour (--primary, changed in Settings), cut out with a mask.
 :host {
   display: inline-block; height: 62px; line-height: 0;
-  background-color: var(--hair-grade-ink, var(--primary, #0d5c4b));
+  background-color: var(--hair-grade-ink, var(--primary, #0870b8));
   -webkit-mask: var(--hg-src) center / contain no-repeat;
   mask: var(--hg-src) center / contain no-repeat;
 }

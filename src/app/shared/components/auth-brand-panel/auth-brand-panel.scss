@@ -17,7 +17,7 @@
   width: 340px;
   padding-bottom: 0;
   text-align: center;
-  color: #0b4637;
+  color: #0e4071;
 }
 
 .brand__mark-wrap {
@@ -32,7 +32,7 @@
     inset: -18%;
     z-index: -1;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(63, 154, 31, .22) 0%, rgba(227, 201, 143, .12) 45%, transparent 70%);
+    background: radial-gradient(circle, rgba(33, 175, 198, .22) 0%, rgba(227, 201, 143, .12) 45%, transparent 70%);
     animation: brand-glow 4.5s ease-in-out infinite;
   }
 
@@ -54,7 +54,7 @@
   display: block;
   width: 170px;
   height: auto;
-  filter: drop-shadow(0 10px 16px rgba(11, 68, 52, .22));
+  filter: drop-shadow(0 10px 16px rgba(14, 64, 111, .22));
 }
 
 .brand__name {
@@ -65,7 +65,7 @@
   letter-spacing: .12em;
   line-height: 1;
   text-transform: uppercase;
-  color: #0a3d31;
+  color: #0870b8; /* the logo's own blue */
 }
 
 .brand__group {
@@ -103,14 +103,14 @@
   font-style: italic;
   font-weight: 500;
   font-size: 40px;
-  color: #0b4637;
+  color: #0e4071;
 }
 
 .brand__tagline-main {
   font-size: 46px;
   font-weight: 700;
   font-style: italic;
-  background: linear-gradient(90deg, #0b4637 0%, #3f9a1f 35%, #8fd14f 50%, #3f9a1f 65%, #0b4637 100%);
+  background: linear-gradient(90deg, #0e4071 0%, #21afc6 35%, #4aced6 50%, #21afc6 65%, #0e4071 100%);
   background-size: 200% 100%;
   animation: brand-shimmer 6s linear infinite;
   -webkit-background-clip: text;
@@ -124,9 +124,9 @@
   gap: 10px;
   margin: 12px 0 0;
   font-size: 16px;
-  color: #3e665b;
+  color: #3c5368;
 
-  b { width: 4px; height: 4px; border-radius: 50%; background: #3e665b; }
+  b { width: 4px; height: 4px; border-radius: 50%; background: #3c5368; }
 }
 
 @keyframes brand-float {

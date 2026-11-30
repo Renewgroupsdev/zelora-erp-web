@@ -1,0 +1,38 @@
+<app-dash-card title="Income and expense" subtitle="Collections against spending in the selected range" icon="bi-graph-up" tone="blue"
+               [link]="canOpen('accounts-management') ? '/app/accounts/day-book' : null" linkLabel="View all"
+               [loading]="loading()" [refreshing]="refreshing()" [error]="error()" (retry)="retry()"
+               [empty]="!hasData()" emptyText="No income or expense recorded in the last 6 months." emptyIcon="bi-graph-up">
+  <ul class="tc-legend">
+    @for (s of series; track s.key) { <li [style.--c]="s.color"><i aria-hidden="true"></i>{{ s.label }}</li> }
+  </ul>
+
+  <svg class="tc-svg" [attr.viewBox]="'0 0 ' + w + ' ' + h" role="img" aria-label="Income and expense by month" focusable="false" (mouseleave)="hover.set(null)">
+    @for (g of chart().grid; track $index) {
+      <line class="tc-grid" [attr.x1]="pad.l" [attr.x2]="w - pad.r" [attr.y1]="g.y" [attr.y2]="g.y" />
+      <text class="tc-ylabel" [attr.x]="pad.l - 10" [attr.y]="g.y" text-anchor="end" dominant-baseline="central">{{ g.label }}</text>
+    }
+    @for (c of chart().cols; track c.i) {
+      <text class="tc-xlabel" [attr.x]="c.x" [attr.y]="h - 10" text-anchor="middle">{{ c.label }}</text>
+    }
+
+    @if (tip(); as t) { <line class="tc-guide" [attr.x1]="t.x" [attr.x2]="t.x" [attr.y1]="pad.t" [attr.y2]="chart().base" /> }
+
+    @for (l of chart().lines; track l.key) {
+      <path class="tc-line" [attr.d]="l.d" [style.stroke]="l.color" />
+      @for (p of l.pts; track $index) { <circle class="tc-dot" [attr.cx]="p.x" [attr.cy]="p.y" r="4.5" [style.stroke]="l.color" /> }
+    }
+
+    @for (c of chart().cols; track c.i) {
+      <rect class="tc-hit" [attr.x]="c.x - c.w / 2" [attr.y]="pad.t" [attr.width]="c.w" [attr.height]="chart().base - pad.t" (mouseenter)="hover.set(c.i)" (click)="hover.set(c.i)" />
+    }
+
+    @if (tip(); as t) {
+      <g class="tc-tip" [attr.transform]="'translate(' + t.bx + ' ' + pad.t + ')'">
+        <rect [attr.width]="t.bw" height="62" rx="6" />
+        <text x="10" y="18" class="tc-tip-title">{{ t.label }}</text>
+        <circle cx="14" cy="34" r="4" fill="#2563eb" /><text x="24" y="38" class="tc-tip-row">Income {{ t.income }}</text>
+        <circle cx="14" cy="51" r="4" fill="#f59e0b" /><text x="24" y="55" class="tc-tip-row">Expense {{ t.expense }}</text>
+      </g>
+    }
+  </svg>
+</app-dash-card>

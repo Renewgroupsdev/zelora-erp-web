@@ -7,6 +7,8 @@ import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { Observable, Subscription, finalize } from 'rxjs';
 import { ApiDataService } from '../../../core/http/api.service';
+import { offerWhatsAppLink } from '../../../shared/utils/whatsapp-link.util';
+import { AuthService } from '../../../core/auth/auth.service';
 import { ApiRoutesConstants } from '../../../shared/common-services/api-route-constants';
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { HEARD_FROM, TreatmentHistory, inr } from '../../../shared/models/appointment-flow.model';
@@ -86,6 +88,7 @@ interface FreeDoctor {
 export class NewAppointmentDialog implements OnInit {
   private readonly branchOptions = inject(BranchOptionsService);
   private readonly api = inject(ApiDataService);
+  private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly dialogRef = inject(MatDialogRef<NewAppointmentDialog, NewAppointmentResult | undefined>);
   private readonly preset = inject<NewAppointmentPreset | null>(MAT_DIALOG_DATA, { optional: true });
@@ -94,7 +97,18 @@ export class NewAppointmentDialog implements OnInit {
   readonly heardFrom = HEARD_FROM;
   readonly today = toIsoDate(new Date());
 
-  readonly branches = signal<{ key: string; name: string }[]>([]);
+  readonly branches = signal<{ key: string; name: string; type: string }[]>([]);
+  /** Branch / Franchise toggle: the dropdown lists only units of this kind. */
+  readonly unitType = signal<'branch' | 'franchise'>('branch');
+  readonly hasBranches = computed(() => this.branches().some(b => b.type === 'branch'));
+  readonly hasFranchises = computed(() => this.branches().some(b => b.type === 'franchise'));
+  readonly unitList = computed(() => this.branches().filter(b => b.type === this.unitType()));
+
+  /** The login's own branch / franchise ('' = none, e.g. a super admin): picked by default. */
+  readonly ownUnitKey = computed(() => {
+    const u = this.auth.currentUser()?.scope?.unit;
+    return u ? unitKey(u.type as string, u.id) : '';
+  });
   readonly looking = signal(false);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
@@ -115,7 +129,20 @@ export class NewAppointmentDialog implements OnInit {
     this.form.appointment_date = date;
     this.form.appointment_time = time;
     this.loadSlots();
-    this.branchOptions.load().subscribe(list => this.branches.set(list.map(b => ({ key: b.key, name: b.name }))));
+    this.branchOptions.load().subscribe(list => {
+      this.branches.set(list.map(b => ({ key: b.key, name: b.name, type: b.type })));
+      // Start on the login's own unit; with only one unit on offer, that one. Its slots and doctors load right away.
+      if (!this.form.branch_key) {
+        const own = this.ownUnitKey();
+        const key = own && list.some(b => b.key === own) ? own : list.length === 1 ? list[0].key : '';
+        if (key) {
+          this.form.branch_key = key;
+          this.onUnitChange();
+        }
+      }
+      // the toggle starts on the kind of the picked unit, or on whichever kind exists
+      this.syncUnitType();
+    });
   }
 
   // ---------------------------------------------------------------- lookup
@@ -149,6 +176,7 @@ export class NewAppointmentDialog implements OnInit {
       location: r.location ?? '', pincode: r.pincode ?? '', heard_from: r.heard_from ?? '',
       branch_key: unitKey(r.branch_type, r.branch_id) || this.form.branch_key,
     };
+    this.syncUnitType();
     this.onUnitChange();
   }
 
@@ -172,6 +200,7 @@ export class NewAppointmentDialog implements OnInit {
     if (this.mobile.length !== 10) return void this.alert('Enter a 10 digit mobile number.');
     if (!this.form.name.trim()) return void this.alert('Name is required.');
     if (this.form.pincode && !/^\d{6}$/.test(this.form.pincode)) return void this.alert('Pincode must be 6 digits.');
+    if (this.branches().length && !this.form.branch_key && !this.ownUnitKey()) return void this.alert(`Select the ${this.unitType()} for the visit.`);
     if (!this.form.appointment_date || !this.form.appointment_time) return void this.alert('Pick the appointment date and time.');
     if (this.slotsLoading || this.doctorsLoading) return void this.alert('Checking availability. Please wait a moment.');
     if (this.doctorsTotal !== 0 && !this.form.doctor_id) return void this.alert(this.doctors.length ? 'Select an available doctor.' : 'No doctor is available at this time. Pick another time.');
@@ -196,6 +225,7 @@ export class NewAppointmentDialog implements OnInit {
     }).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (res: any) => {
         this.toast.success(res?.message || 'Appointment created.');
+        offerWhatsAppLink(res?.whatsapp_link);
         this.dialogRef.close({ appointmentId: Number(res.data.id), changed: true });
       },
       error: (err: any) => this.showError(err, 'Could not create the appointment.'),
@@ -230,6 +260,23 @@ export class NewAppointmentDialog implements OnInit {
   }
 
   /** Branch / franchise picked: its doctors and bookings decide the slots. */
+  /** Toggle switched: list the other kind; a unit of the old kind is no longer valid, so the slots reload for "none". */
+  setUnitType(type: 'branch' | 'franchise'): void {
+    if (this.unitType() === type) return;
+    this.unitType.set(type);
+    if (this.form.branch_key && !this.form.branch_key.startsWith(type + ':')) {
+      this.form.branch_key = '';
+      this.onUnitChange();
+    }
+  }
+
+  /** Points the toggle at the kind of the picked unit (or at the only kind on offer). */
+  private syncUnitType(): void {
+    const picked = parseUnitKey(this.form.branch_key);
+    if (picked) this.unitType.set(picked.type);
+    else if (!this.hasBranches() && this.hasFranchises()) this.unitType.set('franchise');
+  }
+
   onUnitChange(): void {
     this.loadSlots();
   }

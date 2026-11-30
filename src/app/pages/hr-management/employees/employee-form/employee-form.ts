@@ -11,6 +11,15 @@ import { HrService, NewEmployeeInput } from '../../../../shared/common-services/
 import { EMPLOYEE_TYPES, Employee, KYC_ACCEPT, KYC_DOC_TYPES, KYC_MAX_BYTES, KycDocType, KycDocument, REFERRAL_SOURCES, kycNumberLabel, salaryBreakup, structureFromGross } from '../../../../shared/models/hr.model';
 import { isoDate, uid } from '../../../../shared/utils/format.util';
 
+/** Role slugs never offered as an employee's designation (system logins, not jobs). */
+const HIDDEN_DESIGNATION_SLUGS = ['super_admin', 'admin'];
+
+/**
+ * The staff roles from the last load, kept for the session: the next time the form opens the Designation list is
+ * filled at once (and refreshed in the background), instead of staying empty while the request runs.
+ */
+let designationCache: { name: string; slug?: string }[] | null = null;
+
 /** Add / edit an employee: personal, job, statutory + bank and salary structure. */
 @Component({
   selector: 'app-employee-form',
@@ -69,6 +78,18 @@ export class EmployeeForm implements OnInit {
   readonly employeeTypes = EMPLOYEE_TYPES;
   /** Designation options are the login roles. */
   readonly roles = signal<string[]>([]);
+  /** True until the first role list is in (the dropdown says "Loading…" meanwhile). */
+  readonly rolesLoading = signal(true);
+
+  private applyRoles(roles: { name: string; slug?: string }[]): void {
+    // Super Admin / Admin are system logins, not job designations: they are not offered for an employee.
+    const names = roles.filter(r => !HIDDEN_DESIGNATION_SLUGS.includes(r.slug ?? '')).map(r => r.name);
+    this.telecallerRoles.set(roles.filter(r => r.slug === 'telecaller').map(r => r.name));
+    // Keep a saved designation that is no longer a role selectable instead of blanking it.
+    const current = this.model.designation;
+    this.roles.set(current && !names.includes(current) ? [current, ...names] : names);
+    this.rolesLoading.set(false);
+  }
   /** Names of the telecaller-group roles - choosing one as the designation asks for a telephony extension. */
   private readonly telecallerRoles = signal<string[]>([]);
   isTelecaller(): boolean {
@@ -150,12 +171,16 @@ export class EmployeeForm implements OnInit {
         }
       }
     });
-    this.api.GetAllPages(ApiRoutesConstants.ROLES_GET_List).pipe(catchError(() => of([]))).subscribe((roles: { name: string; slug?: string }[]) => {
-      const names = roles.map(r => r.name);
-      this.telecallerRoles.set(roles.filter(r => r.slug === 'telecaller').map(r => r.name));
-      // Keep a saved designation that is no longer a role selectable instead of blanking it.
-      const current = this.model.designation;
-      this.roles.set(current && !names.includes(current) ? [current, ...names] : names);
+    // Designations are the staff roles (Settings -> Roles, Type = Staff). Shown at once: the saved designation right
+    // away, then the cached list from the last open, then the fresh list when the request answers.
+    if (this.model.designation) this.roles.set([this.model.designation]);
+    if (designationCache) this.applyRoles(designationCache);
+    this.api.GetAllPages(`${ApiRoutesConstants.ROLES_GET_List}?type=staff`).pipe(catchError(() => of(null))).subscribe((roles: { name: string; slug?: string }[] | null) => {
+      if (roles) {
+        designationCache = roles;
+        this.applyRoles(roles);
+      }
+      this.rolesLoading.set(false);
     });
   }
 
