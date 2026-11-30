@@ -16,8 +16,10 @@
     <div class="notice bad"><i class="bi bi-exclamation-octagon-fill"></i><span>{{ loadError() }}</span></div>
   }
 
+  <!-- while the page loads: the layout stays in place, blurred, with the loader over it -->
+  @if (loading()) { <app-page-loader [content]="true" /> }
   @if (loading() && !overview()) {
-    <div class="card empty"><app-page-loader [inline]="true" /></div>
+    <div class="card empty ml-loading-space"></div>
   }
 
   @if (overview(); as o) {

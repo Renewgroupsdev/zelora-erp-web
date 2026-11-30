@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { PageLoader } from '../../../shared/components/page-loader/page-loader';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiDataService } from '../../../core/http/api.service';
@@ -28,7 +29,7 @@ const API = 'google-connection';
 @Component({
   selector: 'app-google-meet',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, AutoModuleTabs],
+  imports: [PageLoader, CommonModule, FormsModule, RouterLink, AutoModuleTabs],
   templateUrl: './google-meet.html',
   styleUrl: './google-meet.scss',
 })
@@ -39,6 +40,8 @@ export class GoogleMeet implements OnInit {
   private readonly router = inject(Router);
 
   readonly connection = signal<GoogleConnection | null>(null);
+  /** First load of the connection: the page is blurred with the loader until it answers. */
+  readonly pageLoading = signal(true);
   readonly editing = signal(false);
   readonly saving = signal(false);
   readonly busy = signal<Record<string, boolean>>({});
@@ -64,12 +67,13 @@ export class GoogleMeet implements OnInit {
   load(): void {
     this.api.GET(API).subscribe({
       next: (res: any) => {
+        this.pageLoading.set(false);
         const c = res?.data as GoogleConnection;
         this.connection.set(c);
         this.editing.set(!c?.client_id);
         if (c?.client_id) this.form = { client_id: c.client_id, client_secret: '', calendar_id: c.calendar_id, refresh_token: '' };
       },
-      error: () => this.editing.set(true),
+      error: () => { this.pageLoading.set(false); this.editing.set(true); },
     });
   }
 

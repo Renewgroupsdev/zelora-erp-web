@@ -120,7 +120,9 @@ export class FinanceWidget extends DashWidget<FinanceData> {
   /** Long ranges have many points: label about 8 of them (always the last one). */
   showTick(i: number, n: number): boolean {
     const every = Math.max(1, Math.ceil(n / 8));
-    return i % every === 0 || i === n - 1;
+    if (i === n - 1) return true;
+    // a regular label too close to the last one would overlap it ("29 Nov" over "30 Nov"): leave it out
+    return i % every === 0 && n - 1 - i >= Math.ceil(every * 0.75);
   }
 
   setHover(i: number | null): void {

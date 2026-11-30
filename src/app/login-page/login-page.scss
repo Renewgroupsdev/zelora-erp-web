@@ -646,3 +646,94 @@
     &:disabled { opacity: .55; cursor: default; }
   }
 }
+
+/* =====================================================================================================================
+   Finishing touches on the same design: a gold-ringed logo with a soft glow, a gold accent under "Welcome", fields that
+   light up when used, a light sweep across the Log In button and a small "secure sign-in" line.
+   ===================================================================================================================== */
+.logo-circle {
+  border: 3px solid #fff;
+  box-shadow:
+    0 0 0 3px #d9b567,
+    0 0 0 9px rgba(217, 181, 103, .16),
+    inset 0 -8px 16px rgba(17, 77, 134, .07),
+    0 20px 40px rgba(16, 67, 117, .22);
+  /* a slow halo pulsing behind the logo */
+  &::after {
+    content: ''; position: absolute; inset: -14px; z-index: -1; border-radius: 50%;
+    background: rgba(8, 112, 184, .14);
+    animation: logo-halo 3.2s ease-in-out infinite;
+  }
+}
+@keyframes logo-halo { 0%, 100% { transform: scale(.92); opacity: .9; } 50% { transform: scale(1.06); opacity: .35; } }
+.auth-logo { transition: transform .4s ease; }
+.auth-card:hover .auth-logo { transform: rotate(-4deg) scale(1.03); }
+
+/* the card: a gold hairline along the top edge */
+.auth-card::before {
+  content: ''; position: absolute; top: -1px; left: 22%; right: 22%; height: 2px; border-radius: 2px;
+  background: #d9b567; opacity: .75;
+}
+
+/* "Welcome" with a short gold underline */
+.welcome-text {
+  letter-spacing: -.3px;
+  &::after { content: ''; display: block; width: 44px; height: 3px; margin: 8px auto 0; border-radius: 3px; background: #d9b567; }
+}
+
+/* fields: the icon turns blue and the field lifts slightly while it is in use */
+.input-group {
+  transition: transform .18s ease;
+  &:focus-within { transform: translateY(-1px); }
+  &:focus-within .input-icon { color: #0870b8; }
+}
+.input-icon { transition: color .18s ease; }
+.form-control:focus { box-shadow: 0 0 0 4px rgba(36, 102, 163, .12), 0 8px 18px -10px rgba(16, 67, 117, .35); }
+
+/* Log In: a light sweep crosses the button on hover */
+.btn-primary {
+  position: relative; overflow: hidden;
+  &::after {
+    content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%;
+    background: rgba(255, 255, 255, .28); transform: skewX(-20deg); pointer-events: none;
+    transition: left .6s ease;
+  }
+  &:hover:not(:disabled)::after { left: 120%; }
+  &:focus-visible { outline: 3px solid rgba(217, 181, 103, .8); outline-offset: 3px; }
+}
+
+.forgot-password-link { transition: color .15s ease; &:hover { color: #0a4f86; text-decoration: underline; } }
+
+.auth-secure {
+  display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px 0 0;
+  font-size: 12px; color: var(--auth-muted);
+  i { color: #16a34a; font-size: 13px; }
+}
+.auth-secure + .auth-footer { margin-top: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-circle::after { animation: none; }
+  .auth-card:hover .auth-logo, .input-group:focus-within { transform: none; }
+  .btn-primary::after { transition: none; }
+}
+
+/* While an error / info message shows, the fixed-height card tightens up so everything still fits inside it: the
+   "secure sign-in" line and the gold underline step aside and the spacing between fields shrinks. */
+.auth-card:has(.alert-error, .alert-info-box) {
+  .auth-secure { display: none; }
+  .welcome-text { margin-bottom: 2px; &::after { display: none; } }
+  .welcome-subtext { margin-bottom: 10px; }
+  .alert-error, .alert-info-box { margin-bottom: 10px; padding-top: 7px; padding-bottom: 7px; }
+  .form-check-row { margin-top: 0; margin-bottom: 12px; }
+  .auth-footer { margin-top: 10px; }
+}
+/* the page layout sets 18px between fields on large screens: less while a message shows */
+.auth-stage .auth-card:has(.alert-error, .alert-info-box) .login-form .form-group { margin-bottom: 12px; }
+
+/* Signing in: the loading dots float in the gap above the first field instead of pushing the form (and the copyright)
+   down - the fixed-height card has no room for an extra row. */
+.login-form { position: relative; }
+.login-form app-preloader {
+  position: absolute; top: -12px; left: 0; right: 0; z-index: 1; pointer-events: none;
+  ::ng-deep #preloader { padding: 0; }
+}

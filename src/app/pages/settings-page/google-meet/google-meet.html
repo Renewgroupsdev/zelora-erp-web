@@ -8,6 +8,10 @@
 
   <app-auto-module-tabs></app-auto-module-tabs>
 
+  <!-- while the page loads: the layout stays in place, blurred, with the loader over it -->
+  @if (pageLoading()) { <app-page-loader [content]="true" /> }
+
+
   <section class="card">
     <h2 class="card-title"><span class="title-main"><i class="bi bi-camera-video"></i> Interview video calls</span>
       @if (connection(); as c) {

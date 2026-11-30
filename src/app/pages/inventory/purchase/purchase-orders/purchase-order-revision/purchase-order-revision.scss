@@ -20,7 +20,9 @@
 /* fixed header / footer, only the body scrolls */
 .lead-modal { display: flex; flex-direction: column; max-height: 92vh; overflow: hidden; }
 .modal-header-custom, .modal-footer-custom { flex: 0 0 auto; }
-.modal-body-custom { flex: 1 1 auto; min-height: 0; max-height: none; display: flex; flex-direction: column; gap: 12px; }
+.modal-body-custom { flex: 1 1 auto; min-height: 0; max-height: none; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+/* the body scrolls instead of squeezing its sections: the vendor strip and the cards keep their full height */
+.modal-body-custom > * { flex: 0 0 auto; }
 
 @keyframes rv-in {
   from { opacity: 0; transform: translateY(8px); }

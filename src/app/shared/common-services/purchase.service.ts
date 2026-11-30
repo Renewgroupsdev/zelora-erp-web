@@ -535,9 +535,46 @@ export class PurchaseService {
   /** "Invoice sent to the vendor" summary after an approval / re-send. */
   announceDeliveries(poNo: string, vendor: string, deliveries: VendorDelivery[]): void {
     if (!deliveries.length) return;
-    const line = (d: VendorDelivery) => `${d.channel === 'mail' ? 'E-mail' : 'WhatsApp'}: ${d.status === 'sent' ? `sent to ${d.recipient}` : `not sent (${d.error ?? 'failed'})`}`;
+    const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
     const ok = deliveries.every(d => d.status === 'sent');
-    Swal.fire({ icon: ok ? 'success' : 'warning', title: ok ? `${poNo} sent to ${vendor}` : `${poNo} raised - check the vendor delivery`, html: deliveries.map(line).join('<br>'), confirmButtonColor: '#6C63FF' });
+    const sentCount = deliveries.filter(d => d.status === 'sent').length;
+
+    // One row per channel: what it is, where it went, and - when it did not go - why, in a plain sentence.
+    const row = (d: VendorDelivery) => {
+      const sent = d.status === 'sent';
+      const channel = d.channel === 'mail' ? 'E-mail' : 'WhatsApp';
+      const icon = d.channel === 'mail' ? 'bi-envelope-fill' : 'bi-whatsapp';
+      const detail = sent
+        ? `Delivered to <b>${esc(d.recipient)}</b>`
+        : esc((d.error || 'The message could not be sent.').replace(/^(Not sent:\s*|WhatsApp send failed:\s*)/i, ''));
+      return `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;text-align:left;
+                background:${sent ? '#f0fdf4' : '#fff7ed'};border:1px solid ${sent ? '#bbf7d0' : '#fed7aa'}">
+          <i class="bi ${icon}" style="font-size:18px;line-height:1.2;color:${d.channel === 'mail' ? '#2563eb' : '#16a34a'}"></i>
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;justify-content:space-between;gap:8px;font-weight:700;color:#1f2937">${channel}
+              <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;
+                background:${sent ? '#dcfce7' : '#ffedd5'};color:${sent ? '#15803d' : '#c2410c'}">${sent ? 'Sent' : 'Not sent'}</span></div>
+            <div style="margin-top:3px;font-size:13px;line-height:1.45;color:#4b5563">${detail}</div>
+          </div>
+        </div>`;
+    };
+    const waFailed = deliveries.some(d => d.channel === 'whatsapp' && d.status !== 'sent');
+    const next = waFailed
+      ? `<p style="margin:12px 0 0;font-size:12.5px;line-height:1.5;color:#6b7280;text-align:left">
+           <b>Next step:</b> once Meta approves the WhatsApp template (Settings &rarr; Meta Connection &rarr; WhatsApp Templates),
+           open this purchase order and click <b>Send again</b> to deliver it on WhatsApp.</p>`
+      : '';
+
+    Swal.fire({
+      icon: ok ? 'success' : 'info',
+      title: ok ? 'Purchase order sent' : 'Purchase order created',
+      html: `<p style="margin:0 0 12px;font-size:14px;color:#374151"><b>${esc(poNo)}</b> for <b>${esc(vendor)}</b>
+               ${ok ? 'has been sent to the vendor.' : `was sent on ${sentCount} of ${deliveries.length} channels.`}</p>
+             <div style="display:flex;flex-direction:column;gap:8px">${deliveries.map(row).join('')}</div>${next}`,
+      confirmButtonText: 'OK',
+      confirmButtonColor: '#0f4c81',
+      width: 520,
+    });
   }
 
   async rejectRequest(id: string, remarks: string): Promise<boolean> {

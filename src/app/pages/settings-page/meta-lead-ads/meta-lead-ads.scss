@@ -113,3 +113,6 @@
   .pick-name { grid-column: 1 / -1; }
   .setup-grid { grid-template-columns: 1fr; }
 }
+
+/* empty space kept while the page loads (the blurred layout keeps its shape under the loader) */
+.ml-loading-space { min-height: 220px; }
