@@ -58,7 +58,7 @@ const QUICK_LINKS: { label: string; hint: string; icon: string; link: string; mo
   standalone: true,
   imports: [
     NgTemplateOutlet, RouterLink, KpiStrip, TodayWidget, LeadSourceWidget, FinanceWidget, SalesGrowthWidget, LeadsWidget, AppointmentsWidget, UnitsWidget, TeamWidget, StockWidget, ApprovalsWidget,
-    TelecallingWidget, MyDayWidget, DoctorDayWidget, FrontDeskWidget, MyWorkWidget, CustomerWidget,
+    TelecallingWidget, MyDayWidget, DoctorDayWidget, FrontDeskWidget, MyWorkWidget, CustomerWidget, WhatsAppWidget,
   ],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
