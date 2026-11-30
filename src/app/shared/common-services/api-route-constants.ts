@@ -43,6 +43,12 @@ export class ApiRoutesConstants {
    public static DEPARTMENTS = "departments";
    public static DEPARTMENT_OPTIONS = "departments/options";
 
+   //Settings -> Task Type Module (group = parent, task type = child, per department)
+   public static TASK_TYPE_LIST = "task-types?per_page=500";
+   public static TASK_TYPES = "task-types";
+   public static TASK_TYPE_OPTIONS = "task-types/options";
+   public static TASK_TYPE_PARENTS = "task-types/parents";
+
    //Lead Status (CURD)
    public static LEAD_STATUS_GET_List = "lead-statuses";
    public static LEAD_STATUS_ADD = "lead-statuses";
@@ -176,6 +182,21 @@ export class ApiRoutesConstants {
    public static META_CONNECTIONS = "meta/connections";
    public static META_EVENTS = "meta/events";
    public static META_LOGS = "meta/logs";
+
+   //WhatsApp Business module (sidebar "WhatsApp Business")
+   public static WA_SWITCHER = "whatsapp/switcher";
+   public static WA_ACCOUNTS = "whatsapp/accounts";
+   public static WA_CONNECT_CONFIG = "whatsapp/accounts/connect/config";
+   public static WA_CONNECT_EMBEDDED = "whatsapp/accounts/connect/embedded";
+   public static WA_CONNECT_TOKEN = "whatsapp/accounts/connect/token";
+   public static WA_CONNECT_FINISH = "whatsapp/accounts/connect/finish";
+   public static WA_PHONE_NUMBERS = "whatsapp/phone-numbers";
+   public static WA_TEMPLATES = "whatsapp/templates";
+   public static WA_SEND_TEMPLATE = "whatsapp/messages/template";
+   public static WA_MESSAGES = "whatsapp/messages";
+   public static WA_RECIPIENTS = "whatsapp/recipients";
+   public static WA_CONVERSATIONS = "whatsapp/conversations";
+   public static WA_AUTOMATIONS = "whatsapp/automations";
 
    //Branch / franchise QR landing page (public, no auth): public/units/{type}/{id}
    public static PUBLIC_UNIT_SHOW = "public/units";

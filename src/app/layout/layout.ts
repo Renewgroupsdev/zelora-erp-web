@@ -5,11 +5,13 @@ import { LeftSideNavbar } from '../left-side-navbar/left-side-navbar';
 import { NavLayoutService } from '../services/nav-layout.service';
 import { BranchContextService } from '../shared/common-services/branch-context.service';
 import { TelephonyDock } from '../features/call-center/telephony-dock/telephony-dock';
+import { WaIncomingAlerts } from '../features/whatsapp/wa-incoming-alerts';
+import { WhatsAppUnreadService } from '../features/whatsapp/whatsapp-unread.service';
 
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [RouterOutlet, TopNavbar, LeftSideNavbar, TelephonyDock],
+  imports: [RouterOutlet, TopNavbar, LeftSideNavbar, TelephonyDock, WaIncomingAlerts],
   templateUrl: './layout.html',
   styleUrl: './layout.scss',
 })
@@ -20,6 +22,9 @@ export class Layout {
   readonly showPage = signal(true);
 
   constructor(public navLayout: NavLayoutService) {
+    // Unread WhatsApp chats: sidebar badge + new-message pop-up on every page.
+    inject(WhatsAppUnreadService).start();
+
     let last: string | null = null;
     effect(() => {
       const key = this.branchContext.key();

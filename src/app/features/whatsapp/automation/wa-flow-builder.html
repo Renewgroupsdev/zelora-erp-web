@@ -1,0 +1,488 @@
+@if (loading()) {
+  <div class="wa-card pad"><div class="wa-skeleton" style="height: 520px"></div></div>
+} @else if (flow(); as f) {
+<div class="builder">
+  <!-- ================= top bar ================= -->
+  <header class="topbar wa-card">
+    <button type="button" class="wa-btn sm ghost" (click)="back()" title="All automations"><i class="bi bi-arrow-left"></i></button>
+    <div class="title">
+      <h1>{{ f.name }}</h1>
+      <span class="sub">
+        <span class="wa-pill" [class.green]="f.status === 'active'" [class.orange]="f.status === 'paused'">{{ f.status === 'active' ? 'Live' : (f.status | titlecase) }}</span>
+        {{ f.version ? 'Version ' + f.version : 'Not published' }}
+        @if (f.version && f.draft_changed) { <span class="changed">· unpublished changes</span> }
+        <span class="save" [class.err]="saveState() === 'error'">
+          @switch (saveState()) {
+            @case ('saving') { <i class="bi bi-arrow-repeat spin"></i> Saving… }
+            @case ('dirty') { <i class="bi bi-dot"></i> Unsaved }
+            @case ('error') { <i class="bi bi-exclamation-circle"></i> Not saved }
+            @default { <i class="bi bi-cloud-check"></i> Draft saved }
+          }
+        </span>
+      </span>
+    </div>
+    <div class="tools">
+      @if (canEdit()) {
+        <button type="button" class="wa-btn sm ghost" (click)="undo()" [disabled]="!canUndo" title="Undo (Ctrl+Z)"><i class="bi bi-arrow-counterclockwise"></i></button>
+        <button type="button" class="wa-btn sm ghost" (click)="redo()" [disabled]="!canRedo" title="Redo (Ctrl+Y)"><i class="bi bi-arrow-clockwise"></i></button>
+        <button type="button" class="wa-btn sm" (click)="openSettings()"><i class="bi bi-sliders"></i> Settings</button>
+      }
+      <button type="button" class="wa-btn sm" (click)="toggleVersions()" [class.on]="versions()"><i class="bi bi-clock-history"></i> Versions</button>
+      @if (f.version) {
+        <a class="wa-btn sm" routerLink="/whatsapp/automation/journeys" [queryParams]="{ flow: f.id }" title="Customer journeys"><i class="bi bi-people"></i> Journeys</a>
+        <a class="wa-btn sm" [routerLink]="['/whatsapp/automation', f.id, 'analytics']" title="Results"><i class="bi bi-bar-chart-line"></i> Results</a>
+      }
+      @if (canEdit()) {
+        <button type="button" class="wa-btn sm" (click)="validate()"><i class="bi bi-check2-circle"></i> Check</button>
+        <button type="button" class="wa-btn sm" (click)="openSend()" [disabled]="f.status !== 'active'"
+          [title]="f.status === 'active' ? 'Send the first template to customers; each gets a journey' : 'Publish and turn the automation on first'"><i class="bi bi-people-fill"></i> Send to customers</button>
+        <button type="button" class="wa-btn sm" (click)="testOpen.set(true)" [disabled]="!f.version"
+          [title]="f.version ? 'Send the published version to your own number' : 'Publish first'"><i class="bi bi-send"></i> Test</button>
+        @if (f.status === 'active') {
+          <button type="button" class="wa-btn sm" (click)="setStatus('paused')"><i class="bi bi-pause-fill"></i> Pause</button>
+        } @else if (f.version && !f.draft_changed) {
+          <button type="button" class="wa-btn sm" (click)="setStatus('active')"><i class="bi bi-play-fill"></i> Turn on</button>
+        }
+        <button type="button" class="wa-btn sm primary" (click)="publish(f.status !== 'paused')" [disabled]="publishing() || (!f.draft_changed && !!f.version)"
+          [title]="f.status === 'paused' ? 'Publish; the automation stays paused' : 'Publish and make it live'">
+          <i class="bi bi-rocket-takeoff"></i> {{ publishing() ? 'Publishing…' : f.status === 'paused' ? 'Publish' : 'Publish & go live' }}
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (versions(); as vs) {
+    <div class="wa-card versions">
+      <strong>Versions</strong>
+      @for (v of vs; track v.id) {
+        <span class="ver" [class.current]="v.current">v{{ v.version }} · {{ v.published_at | date: 'd MMM, h:mm a' }}{{ v.published_by ? ' · ' + v.published_by : '' }} · {{ v.journeys }} journey(s){{ v.current ? ' · current' : '' }}</span>
+      } @empty { <span class="wa-muted">Not published yet.</span> }
+      <small class="wa-muted">Customers stay on the version their journey started on.</small>
+    </div>
+  }
+
+  <div class="workspace">
+    <!-- ================= palette ================= -->
+    @if (canEdit()) {
+      <aside class="palette wa-card" aria-label="Steps">
+        <h2>Steps</h2>
+        <button type="button" class="pal-item" draggable="true" [disabled]="hasStart()" (click)="addNode('start')" (dragstart)="onPaletteDrag($event, 'start')"
+          [title]="hasStart() ? 'The flow already has its Start' : META.start.hint">
+          <span class="ico" [style.background]="META.start.color"><i class="bi" [class]="'bi ' + META.start.icon"></i></span> Start
+        </button>
+        @for (t of ACTIONS; track t) {
+          <button type="button" class="pal-item" draggable="true" (click)="addNode(t)" (dragstart)="onPaletteDrag($event, t)" [title]="META[t].hint">
+            <span class="ico" [style.background]="META[t].color"><i [class]="'bi ' + META[t].icon"></i></span> {{ META[t].label }}
+          </button>
+        }
+        <h2>Templates</h2>
+        <input class="wa-input sm" type="search" placeholder="Search templates" [ngModel]="paletteQuery()" (ngModelChange)="paletteQuery.set($event)" aria-label="Search templates" />
+        <div class="pal-templates">
+          @for (t of paletteTemplates(); track t.id) {
+            <button type="button" class="pal-item tpl" draggable="true" [class.off]="!t.approved" (click)="addNode('template', t.id)" (dragstart)="onPaletteDrag($event, 'template', t.id)"
+              [title]="t.approved ? 'Drag onto the canvas or click to add' : t.status + ': not approved by Meta yet'">
+              <span class="ico" [style.background]="META.template.color"><i class="bi bi-chat-square-text-fill"></i></span>
+              <span class="tpl-name">{{ t.name }}<small>{{ t.language }} · {{ t.ports.length }} button(s){{ t.approved ? '' : ' · ' + t.status }}</small></span>
+            </button>
+          } @empty {
+            <p class="wa-muted small">No template in this account yet. Create one under Message Templates; it can be used once Meta approves it.</p>
+          }
+        </div>
+      </aside>
+    }
+
+    <!-- ================= canvas ================= -->
+    <section class="canvas wa-card" #viewport (pointerdown)="onViewportDown($event)" (wheel)="onWheel($event)" (dragover)="onDragOver($event)" (drop)="onDrop($event)"
+      [style.--zoom]="view().zoom" aria-label="Flow canvas">
+      <div class="world" [style.transform]="'translate(' + view().x + 'px,' + view().y + 'px) scale(' + view().zoom + ')'">
+        <svg class="edges" aria-hidden="true">
+          <defs>
+            <marker id="wa-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#128c7e"/></marker>
+            <marker id="wa-arrow-off" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#adb5bd"/></marker>
+            <marker id="wa-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0d6efd"/></marker>
+          </defs>
+          @for (p of paths(); track p.index) {
+            <g class="edge" [class.off]="!p.enabled" [class.sel]="selectedEdge() && selection()?.kind === 'edge' && $any(selection()).index === p.index" [class.err]="errorsByEdge().has(p.index)">
+              <path class="hit" [attr.d]="p.d" (pointerdown)="onEdgeDown($event, p.index)"></path>
+              <path class="line" [attr.d]="p.d"
+                [attr.marker-end]="(selection()?.kind === 'edge' && $any(selection()).index === p.index) ? 'url(#wa-arrow-sel)' : p.enabled ? 'url(#wa-arrow)' : 'url(#wa-arrow-off)'"></path>
+            </g>
+          }
+          @if (connectPath(); as d) { <path class="line temp" [attr.d]="d"></path> }
+        </svg>
+
+        @for (n of nodes(); track n.key) {
+          <div class="node" [attr.data-node]="n.key" [class.sel]="selectedNode()?.key === n.key" [class.err]="errorsByNode().has(n.key)"
+            [class.drop]="connecting() && n.type !== 'start'" [style.left.px]="n.x" [style.top.px]="n.y" [style.width.px]="NODE_W"
+            [style.--accent]="META[n.type].color" (pointerdown)="onNodeDown($event, n)">
+            @if (n.type !== 'start') { <span class="in" aria-hidden="true"></span> }
+            <div class="nhead" [style.height.px]="HEADER_H">
+              <span class="ico"><i [class]="'bi ' + META[n.type].icon"></i></span>
+              <strong>{{ n.label || META[n.type].label }}</strong>
+              @if (errorsByNode().get(n.key); as errs) { <span class="badge" [title]="errs.join('\n')">{{ errs.length }}</span> }
+            </div>
+            <div class="ninfo" [style.height.px]="INFO_H" [class.muted]="(n.type === 'template' && !n.template_id) || (n.type === 'payment' && !n.config?.amount)">{{ nodeInfo(n) }}</div>
+            <div class="nports">
+              @for (p of ports().get(n.key) ?? []; track p.port) {
+                <div class="port" [style.height.px]="PORT_H" [class.linked]="p.target" [class.disabled]="p.target && !p.enabled">
+                  <span class="plabel">{{ p.label }}</span>
+                  @if (p.target) { <span class="ptarget">→ {{ nodeLabel(p.target) }}</span> }
+                  <span class="out" [class.linked]="p.target" (pointerdown)="onPortDown($event, n, p.port)"
+                    [title]="canEdit() ? 'Drag onto a step to connect “' + p.label + '”' : ''" aria-hidden="true"></span>
+                </div>
+              } @empty {
+                <div class="port empty" [style.height.px]="PORT_H">
+                  {{ n.type === 'end' ? 'Journey ends here' : n.type === 'template' ? (n.template_id ? 'No quick-reply buttons' : '-') : '-' }}
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      @if (nodes().length <= 1 && canEdit()) {
+        <div class="hint wa-card">
+          <i class="bi bi-hand-index-thumb"></i>
+          <div><b>Drag a template from the left onto the canvas</b>, then drag from <em>Start</em>'s dot onto it. Each button's dot connects to the step it leads to.</div>
+        </div>
+      }
+
+      <div class="zoom" (pointerdown)="$event.stopPropagation()">
+        <button type="button" (click)="zoomBy(1.2)" title="Zoom in"><i class="bi bi-plus-lg"></i></button>
+        <span>{{ (view().zoom * 100).toFixed(0) }}%</span>
+        <button type="button" (click)="zoomBy(1 / 1.2)" title="Zoom out"><i class="bi bi-dash-lg"></i></button>
+        <button type="button" (click)="fit()" title="Fit to screen"><i class="bi bi-arrows-fullscreen"></i></button>
+      </div>
+    </section>
+
+    <!-- ================= properties ================= -->
+    <aside class="props wa-card" aria-label="Properties">
+      @if (selectedNode(); as n) {
+        <div class="props-head" [style.--accent]="META[n.type].color">
+          <span class="ico"><i [class]="'bi ' + META[n.type].icon"></i></span>
+          <div><strong>{{ META[n.type].label }}</strong><small>{{ META[n.type].hint }}</small></div>
+        </div>
+
+        @for (e of errorsByNode().get(n.key) ?? []; track $index) { <div class="wa-alert red"><i class="bi bi-x-octagon"></i><span>{{ e }}</span></div> }
+
+        <fieldset [disabled]="!canEdit()">
+          @if (n.type !== 'start') {
+            <label class="wa-field"><span>Step name</span>
+              <input class="wa-input" [ngModel]="n.label" (ngModelChange)="patchNode({ label: $event })" maxlength="150" />
+            </label>
+          }
+
+          @switch (n.type) {
+            @case ('start') {
+              <p class="note">{{ nodeInfo(n) }}. Change how journeys start under <button type="button" class="link" (click)="openSettings()">Settings</button>.</p>
+            }
+
+            @case ('template') {
+              <label class="wa-field"><span>Template</span>
+                <select class="wa-input" [ngModel]="n.template_id" (ngModelChange)="setTemplate($event)">
+                  <option [ngValue]="null" disabled>Choose an approved template</option>
+                  @for (t of catalog()?.templates ?? []; track t.id) {
+                    <option [ngValue]="t.id" [disabled]="!t.approved">{{ t.name }} ({{ t.language }}){{ t.approved ? '' : ' - ' + t.status }}</option>
+                  }
+                </select>
+              </label>
+            }
+
+            @case ('payment') {
+              <div class="row2">
+                <label class="wa-field"><span>Amount (₹)</span>
+                  <input class="wa-input" type="number" min="1" step="1" [ngModel]="n.config?.amount" (ngModelChange)="patchConfig({ amount: $event })" />
+                </label>
+                <label class="wa-field"><span>Link valid for (hours)</span>
+                  <input class="wa-input" type="number" min="1" max="720" [ngModel]="(n.config?.expire_minutes ?? 1440) / 60" (ngModelChange)="patchConfig({ expire_minutes: Math.round(($event || 24) * 60) })" />
+                </label>
+              </div>
+              <label class="wa-field"><span>What it is for</span>
+                <input class="wa-input" [ngModel]="n.config?.description" (ngModelChange)="patchConfig({ description: $event })" maxlength="255" placeholder="Booking fee for {context.treatment}" />
+                <small>Shown on the Razorpay payment page.</small>
+              </label>
+              <label class="wa-field"><span>Take the amount from the journey (optional)</span>
+                <input class="wa-input mono" [ngModel]="n.config?.amount_from" (ngModelChange)="patchConfig({ amount_from: $event })" placeholder="e.g. booking_fee" />
+                <small>A journey value set when it starts (overrides the amount above).</small>
+              </label>
+              <label class="wa-field"><span>Message with the link (optional)</span>
+                <textarea class="wa-input" rows="3" maxlength="1000" [ngModel]="n.config?.message" (ngModelChange)="patchConfig({ message: $event })"
+                  placeholder="Please complete your payment of {amount} for {description}: {link}"></textarea>
+                <small>Must contain <span class="wa-mono">&#123;link&#125;</span>. Also: <span class="wa-mono">&#123;amount&#125; &#123;description&#125; &#123;expires&#125; &#123;name&#125;</span>. Empty: a standard message.</small>
+              </label>
+              <div class="wa-alert info"><i class="bi bi-info-circle"></i><span>The customer gets a Razorpay payment link in the chat. The journey waits here and continues on <b>Paid</b>, <b>Payment failed</b> (an attempt failed; the link still works) or <b>Link expired</b>. Put this step right after a button, while the customer's 24-hour window is open.</span></div>
+            }
+
+            @case ('appointment') {
+              <label class="wa-field"><span>Branch</span>
+                <select class="wa-input" [ngModel]="branchKey(n)" (ngModelChange)="setBranch($event)">
+                  <option value="" disabled>Choose a branch</option>
+                  @for (b of branches.options(); track b.key) { <option [value]="b.key">{{ b.name }}</option> }
+                </select>
+              </label>
+              <label class="wa-field"><span>Dates to offer</span>
+                <input class="wa-input" type="number" min="1" max="9" [ngModel]="n.config?.days_ahead ?? 7" (ngModelChange)="patchConfig({ days_ahead: $event })" />
+                <small>The next open days that still have a free slot (at most 9, plus “None of these”).</small>
+              </label>
+              <label class="wa-field"><span>Message above the dates (optional)</span>
+                <textarea class="wa-input" rows="2" maxlength="900" [ngModel]="n.config?.message" (ngModelChange)="patchConfig({ message: $event })"
+                  placeholder="Choose a date for your visit to {branch}."></textarea>
+                <small>Also <span class="wa-mono">&#123;name&#125; &#123;context.…&#125;</span>.</small>
+              </label>
+              <div class="wa-alert info"><i class="bi bi-info-circle"></i><span>In the chat the customer picks a date, then a time (8 at a time, “Later times” for more), from the branch's working hours and free slots. The appointment is created as Scheduled (type WhatsApp), and the journey continues on <b>Booked</b> - with <span class="wa-mono">&#123;context.appointment_date&#125;</span>, <span class="wa-mono">&#123;context.appointment_time&#125;</span> and <span class="wa-mono">&#123;context.branch&#125;</span> for the next templates - or on <b>Did not book</b>. Put this step right after a button, while the 24-hour window is open.</span></div>
+            }
+
+            @case ('delay') {
+              <div class="row2">
+                <label class="wa-field"><span>Wait</span>
+                  <input class="wa-input" type="number" min="1" [ngModel]="delayValue(n).amount" (ngModelChange)="setDelay($event, delayValue(n).unit)" />
+                </label>
+                <label class="wa-field"><span>Unit</span>
+                  <select class="wa-input" [ngModel]="delayValue(n).unit" (ngModelChange)="setDelay(delayValue(n).amount, $event)">
+                    <option [ngValue]="1">minutes</option><option [ngValue]="60">hours</option><option [ngValue]="1440">days</option>
+                  </select>
+                </label>
+              </div>
+            }
+
+            @case ('condition') {
+              <label class="wa-field"><span>Take “Yes” when</span>
+                <select class="wa-input" [ngModel]="n.config?.match ?? 'all'" (ngModelChange)="patchConfig({ match: $event })">
+                  <option value="all">all rules match</option><option value="any">any rule matches</option>
+                </select>
+              </label>
+              @for (r of n.config?.rules ?? []; track $index; let i = $index) {
+                <div class="rule">
+                  <select class="wa-input sm" [ngModel]="r.field" (ngModelChange)="setRule(i, { field: $event })" aria-label="Field">
+                    @for (f of CONDITION_FIELDS; track f.value) { <option [value]="f.value">{{ f.label }}</option> }
+                  </select>
+                  @if (r.field === 'context') { <input class="wa-input sm mono" [ngModel]="r.key" (ngModelChange)="setRule(i, { key: $event })" placeholder="key" aria-label="Journey value name" /> }
+                  <select class="wa-input sm" [ngModel]="r.op" (ngModelChange)="setRule(i, { op: $event })" aria-label="Comparison">
+                    @for (o of CONDITION_OPS; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+                  </select>
+                  @if (r.op === 'eq' || r.op === 'neq') { <input class="wa-input sm" [ngModel]="r.value" (ngModelChange)="setRule(i, { value: $event })" placeholder="value" aria-label="Value" /> }
+                  <button type="button" class="wa-btn sm ghost danger" (click)="removeRule(i)" title="Remove rule"><i class="bi bi-x-lg"></i></button>
+                </div>
+              }
+              <button type="button" class="wa-btn sm" (click)="addRule()"><i class="bi bi-plus"></i> Rule</button>
+              <small class="wa-muted">Payment status values: paid, failed, expired. Appointment booked / Existing customer: “has a value”.</small>
+            }
+
+            @case ('end') {
+              <label class="wa-field"><span>Final template (optional)</span>
+                <select class="wa-input" [ngModel]="n.config?.template_id ?? null" (ngModelChange)="patchConfig({ template_id: $event, values: { body: [], header: {}, buttons: {} } })">
+                  <option [ngValue]="null">None - just complete the journey</option>
+                  @for (t of approvedTemplates(); track t.id) { <option [ngValue]="t.id">{{ t.name }} ({{ t.language }})</option> }
+                </select>
+              </label>
+            }
+          }
+
+          <!-- template values (template steps and an End step's final template) -->
+          @if (templateOf(n); as t) {
+            @if (t.parameters.header?.type === 'text') {
+              <label class="wa-field"><span>Header value</span>
+                <input class="wa-input" [ngModel]="n.config?.values?.header?.text" (ngModelChange)="setValue('header', 'text', $event)" maxlength="60" [placeholder]="t.parameters.header?.example || ''" />
+              </label>
+            } @else if (t.parameters.header) {
+              <label class="wa-field"><span>Header {{ t.parameters.header.type }} (https link)</span>
+                <input class="wa-input" [ngModel]="n.config?.values?.header?.link" (ngModelChange)="setValue('header', 'link', $event)" placeholder="https://…" />
+              </label>
+            }
+            @for (i of range(t.parameters.body); track i) {
+              <div class="wa-field">
+                <span>Body {{ varLabel(i) }}</span>
+                <input class="wa-input" [ngModel]="n.config?.values?.body?.[i]" (ngModelChange)="setValue('body', i, $event)" maxlength="1024"
+                  [placeholder]="t.parameters.body_examples?.[i] || ''" />
+                <span class="chips">
+                  @for (p of PLACEHOLDERS; track p) { <button type="button" class="chip" (click)="insertPlaceholder(i, p)">{{ p }}</button> }
+                </span>
+              </div>
+            }
+            @for (b of t.parameters.buttons; track b.index) {
+              <label class="wa-field"><span>{{ b.type === 'copy_code' ? 'Coupon code' : 'Website button ' + (b.index + 1) + ' - end of the address' }}</span>
+                <input class="wa-input" [ngModel]="n.config?.values?.buttons?.[b.index]" (ngModelChange)="setValue('buttons', b.index, $event)" [placeholder]="b.example || ''" />
+              </label>
+            }
+          }
+
+          <!-- where each button / outcome leads -->
+          @if ((ports().get(n.key) ?? []).length) {
+            <h3>{{ n.type === 'template' ? 'Buttons' : 'Next steps' }}</h3>
+            @for (p of ports().get(n.key) ?? []; track p.port) {
+              <div class="dest">
+                <span class="dest-label"><i class="bi" [class.bi-hand-index]="n.type === 'template'" [class.bi-arrow-return-right]="n.type !== 'template'"></i> {{ p.label }}</span>
+                <select class="wa-input sm" [ngModel]="p.target" (ngModelChange)="connect(n.key, p.port, $event)" [attr.aria-label]="'Next step after ' + p.label">
+                  <option [ngValue]="null">Nothing (journey waits)</option>
+                  @for (t of targets(); track t.key) { <option [ngValue]="t.key">{{ t.label || META[t.type].label }}{{ t.key === n.key ? ' (this step again)' : '' }}</option> }
+                </select>
+                @if (p.edgeIndex >= 0) {
+                  <label class="wa-check small" title="Switch this connection off without removing it"><input type="checkbox" [checked]="p.enabled" (change)="toggleEdge(p.edgeIndex)" /> on</label>
+                }
+              </div>
+            }
+            @if (n.type === 'template' && templateOf(n)?.buttons?.length) {
+              <small class="wa-muted">Website and call buttons open a page or dial, so WhatsApp never tells us about them; only quick-reply buttons can lead to a next step.</small>
+            }
+          }
+        </fieldset>
+
+        @if (preview(); as pm) {
+          <h3>Preview</h3>
+          <div class="preview"><app-wa-template-preview [model]="pm" /></div>
+        }
+
+        @if (canEdit() && n.type !== 'start') {
+          <div class="props-actions">
+            <button type="button" class="wa-btn sm" (click)="duplicateSelected()"><i class="bi bi-copy"></i> Duplicate</button>
+            <button type="button" class="wa-btn sm danger" (click)="deleteSelected()"><i class="bi bi-trash3"></i> Delete step</button>
+          </div>
+        }
+      } @else if (selectedEdge(); as e) {
+        <div class="props-head"><span class="ico edge-ico"><i class="bi bi-bezier"></i></span><div><strong>Connection</strong><small>{{ nodeLabel(e.from) }} → {{ nodeLabel(e.to) }}</small></div></div>
+        @if (errorsByEdge().get($any(selection()).index); as err) { <div class="wa-alert red"><i class="bi bi-x-octagon"></i><span>{{ err }}</span></div> }
+        @if (canEdit()) {
+          <label class="wa-check"><input type="checkbox" [checked]="e.enabled !== false" (change)="toggleEdge($any(selection()).index)" /> Connection is on</label>
+          <button type="button" class="wa-btn sm danger" (click)="deleteSelected()"><i class="bi bi-trash3"></i> Delete connection</button>
+        }
+      } @else {
+        <div class="props-head"><span class="ico edge-ico"><i class="bi bi-diagram-3"></i></span><div><strong>Flow check</strong><small>Select a step to edit it.</small></div></div>
+        @if (validation(); as v) {
+          @if (v.publishable) { <div class="wa-alert info"><i class="bi bi-check-circle"></i><span>No problems: ready to publish.</span></div> }
+          @for (e of generalErrors(); track $index) { <div class="wa-alert red"><i class="bi bi-x-octagon"></i><span>{{ e }}</span></div> }
+          @if (errorCount()) {
+            <ul class="issues">
+              @for (entry of errorsByNode() | keyvalue; track entry.key) {
+                <li><button type="button" class="link" (click)="selectNode(entry.key)">{{ nodeLabel(entry.key) }}</button>: {{ entry.value[0] }}</li>
+              }
+            </ul>
+          }
+          @for (w of v.warnings; track $index) { <div class="wa-alert"><i class="bi bi-exclamation-triangle"></i><span>{{ w }}</span></div> }
+        } @else {
+          <p class="note">Press <b>Check</b> to see what still blocks publishing. Problems are marked on the steps in red.</p>
+          @if (f.warnings.length) {
+            <h3>Notes on the live version</h3>
+            @for (w of f.warnings; track $index) { <div class="wa-alert"><i class="bi bi-exclamation-triangle"></i><span>{{ w }}</span></div> }
+          }
+        }
+        <h3>Shortcuts</h3>
+        <ul class="keys">
+          <li><kbd>Delete</kbd> remove the selected step / connection</li>
+          <li><kbd>Ctrl</kbd>+<kbd>D</kbd> duplicate · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Esc</kbd> deselect</li>
+          <li>Mouse wheel zooms; drag the background to move around.</li>
+        </ul>
+      }
+    </aside>
+  </div>
+</div>
+
+<!-- ================= settings dialog ================= -->
+@if (settingsOpen()) {
+  <div class="dialog-backdrop" (click)="settingsOpen.set(false)"></div>
+  <div class="dialog wa-card" role="dialog" aria-modal="true" aria-labelledby="auto-settings-title">
+    <h2 id="auto-settings-title">Automation settings</h2>
+    <label class="wa-field"><span>Name</span><input class="wa-input" [(ngModel)]="settingsDraft.name" maxlength="150" /></label>
+    <label class="wa-field"><span>Description</span><textarea class="wa-input" [(ngModel)]="settingsDraft.description" rows="2" maxlength="2000"></textarea></label>
+    <label class="wa-field"><span>WhatsApp number</span>
+      <select class="wa-input" [(ngModel)]="settingsDraft.phone_number_id">
+        <option [ngValue]="null">Any number of the account</option>
+        @for (p of catalog()?.numbers ?? []; track p.id) { <option [ngValue]="p.id">{{ p.label }}</option> }
+      </select>
+    </label>
+    <label class="wa-field"><span>Starts when</span>
+      <select class="wa-input" [(ngModel)]="settingsDraft.trigger_type">
+        <option value="manual">Staff send the first template (Send to customers / test)</option>
+        <option value="new_conversation">A new customer writes for the first time</option>
+        <option value="keyword">A customer writes a keyword</option>
+      </select>
+    </label>
+    @if (settingsDraft.trigger_type === 'keyword') {
+      <label class="wa-field"><span>Keywords (comma separated)</span><input class="wa-input" [(ngModel)]="settingsDraft.keywords" placeholder="PRP offer, hair treatment" /></label>
+    }
+    <label class="wa-check"><input type="checkbox" [(ngModel)]="settingsDraft.start_on_template_click" />
+      <span>Also start when a customer taps a button of the first template sent from the inbox or a campaign</span></label>
+    <label class="wa-field"><span>A customer can go through it again</span>
+      <select class="wa-input" [(ngModel)]="settingsDraft.restart_policy">
+        <option value="after_completion">After finishing (never twice at the same time)</option>
+        <option value="anytime">Any time (a new start replaces the current journey)</option>
+        <option value="never">Never - once per customer</option>
+      </select>
+    </label>
+    <div class="dialog-actions">
+      <button type="button" class="wa-btn" (click)="settingsOpen.set(false)">Cancel</button>
+      <button type="button" class="wa-btn primary" (click)="saveSettings()"><i class="bi bi-check2"></i> Save settings</button>
+    </div>
+  </div>
+}
+
+<!-- ================= test dialog ================= -->
+@if (testOpen()) {
+  <div class="dialog-backdrop" (click)="testOpen.set(false)"></div>
+  <div class="dialog wa-card" role="dialog" aria-modal="true" aria-labelledby="auto-test-title">
+    <h2 id="auto-test-title">Test the automation</h2>
+    <p class="note">Sends version {{ f.version }} to a WhatsApp number (your own). Tap its buttons on that phone to walk through the flow. Works while the automation is paused.</p>
+    <label class="wa-field"><span>WhatsApp number</span><input class="wa-input" [(ngModel)]="testPhone" placeholder="+91 98400 11111" inputmode="tel" /></label>
+    <div class="wa-field"><span>Journey values (for &#123;context.…&#125; placeholders)</span>
+      @for (c of testContext; track $index; let i = $index) {
+        <div class="ctx">
+          <input class="wa-input sm mono" [(ngModel)]="c.key" placeholder="key" aria-label="Value name" />
+          <input class="wa-input sm" [(ngModel)]="c.value" placeholder="value" aria-label="Value" />
+          <button type="button" class="wa-btn sm ghost" (click)="testContext.splice(i, 1)" title="Remove"><i class="bi bi-x-lg"></i></button>
+        </div>
+      }
+      <button type="button" class="wa-btn sm" (click)="testContext.push({ key: '', value: '' })"><i class="bi bi-plus"></i> Value</button>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="wa-btn" (click)="testOpen.set(false)">Cancel</button>
+      <button type="button" class="wa-btn primary" [disabled]="!testPhone.trim()" (click)="sendTest()"><i class="bi bi-send"></i> Send test</button>
+    </div>
+  </div>
+}
+
+<!-- ================= send to customers ================= -->
+@if (sendOpen()) {
+  <div class="dialog-backdrop" (click)="sendOpen.set(false)"></div>
+  <div class="dialog wa-card" role="dialog" aria-modal="true" aria-labelledby="auto-send-title">
+    <h2 id="auto-send-title">Send to customers</h2>
+    <p class="note">Each customer gets the first template of version {{ f.version }} and starts their own journey; their button clicks move it on.
+      A customer already in this automation is skipped (see the restart rule in Settings).</p>
+    @if (!sendResults()) {
+      <label class="wa-field"><span>Customers - one per line: number, name</span>
+        <textarea class="wa-input mono" rows="6" [(ngModel)]="sendList" placeholder="+91 98400 11111, Priya&#10;+91 98400 22222"></textarea>
+        <small>Up to 100. The name fills &#123;name&#125; for customers not yet known to WhatsApp.</small>
+      </label>
+      <div class="wa-field"><span>Journey values (for &#123;context.…&#125; placeholders)</span>
+        @for (c of sendContext; track $index; let i = $index) {
+          <div class="ctx">
+            <input class="wa-input sm mono" [(ngModel)]="c.key" placeholder="key" aria-label="Value name" />
+            <input class="wa-input sm" [(ngModel)]="c.value" placeholder="value" aria-label="Value" />
+            <button type="button" class="wa-btn sm ghost" (click)="sendContext.splice(i, 1)" title="Remove"><i class="bi bi-x-lg"></i></button>
+          </div>
+        }
+        <button type="button" class="wa-btn sm" (click)="sendContext.push({ key: '', value: '' })"><i class="bi bi-plus"></i> Value</button>
+      </div>
+      <label class="wa-check"><input type="checkbox" [(ngModel)]="sendOptIn" />
+        <span>These customers agreed to receive WhatsApp messages from us (needed for marketing templates).</span></label>
+      <div class="dialog-actions">
+        <button type="button" class="wa-btn" (click)="sendOpen.set(false)">Cancel</button>
+        <button type="button" class="wa-btn primary" [disabled]="!sendList.trim() || sending()" (click)="sendToCustomers()">
+          <i class="bi bi-send"></i> {{ sending() ? 'Sending…' : 'Send' }}</button>
+      </div>
+    } @else {
+      <ul class="results">
+        @for (r of sendResults() ?? []; track $index) {
+          <li [class.bad]="!r.started || r.error">
+            <i class="bi" [class.bi-check-circle-fill]="r.started && !r.error" [class.bi-x-circle-fill]="!r.started || r.error"></i>
+            <b>{{ r.customer }}</b>
+            <span>{{ r.error ?? 'Journey #' + r.journey_id + ' started' }}</span>
+          </li>
+        }
+      </ul>
+      <div class="dialog-actions">
+        <a class="wa-btn" routerLink="/whatsapp/automation/journeys" [queryParams]="{ flow: f.id }"><i class="bi bi-people"></i> See journeys</a>
+        <button type="button" class="wa-btn primary" (click)="sendOpen.set(false)">Done</button>
+      </div>
+    }
+  </div>
+}
+}
