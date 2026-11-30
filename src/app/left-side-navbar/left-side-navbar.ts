@@ -6,6 +6,7 @@ import { NavTabGroupService } from '../services/nav-tab-group.service';
 import { NavLayoutService } from '../services/nav-layout.service';
 import { AuthService } from '../core/auth/auth.service';
 import { SidebarModule, normalizeModulePath } from '../shared/models/permission.model';
+import { WhatsAppUnreadService } from '../features/whatsapp/whatsapp-unread.service';
 
 interface NavLink {
   label: string;
@@ -13,6 +14,7 @@ interface NavLink {
   path: string;
   children?: NavLink[];
   groupOnly?: boolean;
+  slug?: string;
 }
 
 @Component({
@@ -44,8 +46,25 @@ export class LeftSideNavbar {
       label: menu.module_name,
       icon:  menu.icon || this.DEFAULT_ICON,
       path: normalizeModulePath(menu.url) ?? `#${menu.slug_name}`,
+      slug: menu.slug_name,
       ...(children.length ? { children } : {}),
     };
+  }
+
+  private readonly waUnread = inject(WhatsAppUnreadService);
+
+  private isWhatsApp(link: NavLink): boolean {
+    return link.slug === 'whatsapp-business' || link.path === '/whatsapp' || link.path.startsWith('/whatsapp/');
+  }
+
+  /**
+   * Green unread count, like WhatsApp: on the WhatsApp Business link, and on the group that holds it (Settings) so it is
+   * seen while the group is closed. Null when nothing is unread or the link has nothing to do with WhatsApp.
+   */
+  waBadge(link: NavLink): string | null {
+    if (!this.waUnread.unreadChats()) return null;
+    const holds = (l: NavLink): boolean => this.isWhatsApp(l) || (l.children ?? []).some(holds);
+    return holds(link) ? this.waUnread.badge() : null;
   }
 
   private readonly tabGroups = inject(NavTabGroupService);

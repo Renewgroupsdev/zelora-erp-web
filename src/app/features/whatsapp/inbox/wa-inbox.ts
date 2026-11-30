@@ -10,6 +10,7 @@ import { templatePreview } from '../templates/wa-templates';
 import { WaPreviewModel, WaTemplatePreview } from '../templates/wa-template-preview';
 import { WhatsAppApiService } from '../whatsapp-api.service';
 import { WhatsAppContextService } from '../whatsapp-context.service';
+import { WhatsAppUnreadService } from '../whatsapp-unread.service';
 import { WaConversation, WaConversationDetails, WaMessage, WaTemplate } from '../whatsapp.models';
 import { WaEmojiPicker } from './wa-emoji-picker';
 
@@ -42,6 +43,7 @@ export class WaInbox implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly ctx = inject(WhatsAppContextService);
+  private readonly unread = inject(WhatsAppUnreadService);
 
   @ViewChild('thread') thread?: ElementRef<HTMLDivElement>;
   @ViewChild('composer') composer?: ElementRef<HTMLTextAreaElement>;
@@ -258,11 +260,15 @@ export class WaInbox implements OnInit, OnDestroy {
     this.subs.add(interval(8000).subscribe(() => this.loadList(true)));
     this.subs.add(interval(30000).subscribe(() => this.now.set(Date.now())));
 
-    const id = Number(this.route.snapshot.queryParamMap.get('c'));
-    if (id) this.open(id);
+    // ?c=<id> opens that chat - on load, and when a new-message pop-up is clicked while the inbox is already open.
+    this.subs.add(this.route.queryParamMap.subscribe(p => {
+      const id = Number(p.get('c'));
+      if (id) this.open(id);
+    }));
   }
 
   ngOnDestroy(): void {
+    this.unread.viewingConversationId.set(null);
     this.subs.unsubscribe();
     this.objectUrls.forEach(u => URL.revokeObjectURL(u));
     this.pending().forEach(p => p.url && URL.revokeObjectURL(p.url));
@@ -317,6 +323,7 @@ export class WaInbox implements OnInit, OnDestroy {
   open(id: number): void {
     if (this.activeId() === id) return;
     this.activeId.set(id);
+    this.unread.viewingConversationId.set(id);
     this.messages.set([]);
     this.replyTo = null;
     this.text = '';
@@ -346,7 +353,7 @@ export class WaInbox implements OnInit, OnDestroy {
   }
 
   private markRead(id: number): void {
-    this.api.markRead(id).subscribe();
+    this.api.markRead(id).subscribe({ next: () => this.unread.markedRead(id) });
     this.conversations.update(list => list.map(c => (c.id === id ? { ...c, unread_count: 0 } : c)));
   }
 

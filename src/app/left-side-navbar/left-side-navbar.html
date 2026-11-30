@@ -39,10 +39,14 @@
 
             <span class="nav-icon">
               <i [class]="'bi ' + link.icon"></i>
+              @if (!navLayout.sidebarVisible() && waBadge(link)) { <span class="wa-nav-dot" aria-hidden="true"></span> }
             </span>
 
             @if (navLayout.sidebarVisible()) {
               <span class="nav-label">{{ link.label }}</span>
+              @if (waBadge(link) && !(link.children?.length && childrenExpanded(link.path))) {
+                <span class="wa-nav-badge" [attr.title]="waBadge(link) + ' unread WhatsApp chat(s)'">{{ waBadge(link) }}</span>
+              }
 
               @if (link.children?.length) {
                 <span class="nav-chevron-toggle"
@@ -96,6 +100,7 @@
                       <strong>{{ child.label }}</strong>
                       <small>Open {{ child.label }}</small>
                     </span>
+                    @if (waBadge(child)) { <span class="wa-nav-badge">{{ waBadge(child) }}</span> }
                     <i class="bi bi-arrow-right-short"></i>
                   </a>
                 }
@@ -106,6 +111,9 @@
                       <a class="subnav-link" [routerLink]="child.path" [class.active]="isGroupActive(child.path)" (click)="closeCompactSubmenu()">
                         <span class="subnav-icon"><i [class]="'bi ' + child.icon"></i></span>
                         <span class="subnav-label">{{ child.label }}</span>
+                        @if (waBadge(child)) {
+                          <span class="wa-nav-badge" [attr.title]="waBadge(child) + ' unread WhatsApp chat(s)'">{{ waBadge(child) }}</span>
+                        }
                       </a>
                     </li>
                   }
@@ -157,6 +165,7 @@
               (keydown.space)="$event.preventDefault(); toggleHorizontalSubmenu(link, $event)">
               <span class="nav-icon"><i [class]="'bi ' + link.icon"></i></span>
               <span class="nav-label">{{ link.label }}</span>
+              @if (waBadge(link)) { <span class="wa-nav-badge">{{ waBadge(link) }}</span> }
 
               @if (link.children?.length) {
                 <i class="bi bi-chevron-down horizontal-nav-chevron"></i>
@@ -191,6 +200,7 @@
                       <strong>{{ child.label }}</strong>
                       <small>Open {{ child.label }}</small>
                     </span>
+                    @if (waBadge(child)) { <span class="wa-nav-badge">{{ waBadge(child) }}</span> }
                     <i class="bi bi-arrow-right-short"></i>
                   </a>
                 }
