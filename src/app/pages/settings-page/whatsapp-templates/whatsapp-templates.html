@@ -12,6 +12,10 @@
 
   <app-auto-module-tabs></app-auto-module-tabs>
 
+  <!-- while the page loads: the layout stays in place, blurred, with the loader over it -->
+  @if (pageLoading()) { <app-page-loader [content]="true" /> }
+
+
   <!-- WhatsApp Business account -->
   <section class="card wt-conn">
     <h2 class="card-title"><span class="title-main"><i class="bi bi-link-45deg"></i> WhatsApp Business account</span>
@@ -112,123 +116,309 @@
     <div class="notice warn"><i class="bi bi-exclamation-triangle-fill"></i><span>Connect the WhatsApp Business account above to create and review templates.</span></div>
   }
 
-  <div class="notice" [class.ok]="active()" [class.warn]="!active()">
-    <i class="bi" [ngClass]="active() ? 'bi-check-circle-fill' : 'bi-info-circle-fill'"></i>
-    <span>
-      @if (active(); as a) { New appointments send the WhatsApp message from the active template <strong>{{ a.name }}</strong>. }
-      @else { No template is active, so <strong>no WhatsApp message is sent</strong> for new appointments. Submit a template, wait for Meta to approve it, then switch it on. }
-    </span>
+  <div class="wt-tabs" role="tablist" aria-label="WhatsApp templates">
+    <button type="button" role="tab" [class.on]="tab() === 'templates'" [attr.aria-selected]="tab() === 'templates'" (click)="tab.set('templates')">
+      <i class="bi bi-collection"></i> Templates <span class="wt-tab-count">{{ templates().length }}</span>
+    </button>
+    <button type="button" role="tab" [class.on]="tab() === 'types'" [attr.aria-selected]="tab() === 'types'" (click)="tab.set('types')">
+      <i class="bi bi-diagram-3"></i> Template types <span class="wt-tab-count">{{ purposes().length }}</span>
+    </button>
+    <button type="button" role="tab" [class.on]="tab() === 'notifications'" [attr.aria-selected]="tab() === 'notifications'" (click)="openNotifications()">
+      <i class="bi bi-bell"></i> Notifications
+    </button>
   </div>
 
-  @if (showForm()) {
-    <section class="card">
-      <h2 class="card-title"><span class="title-main"><i class="bi bi-chat-square-text"></i> New appointment template</span>
-        <button type="button" class="btn-secondary" (click)="showForm.set(false)">Cancel</button></h2>
+  @if (tab() === 'templates') {
+    <div class="notice" [class.ok]="active()" [class.warn]="!active()">
+      <i class="bi" [ngClass]="active() ? 'bi-check-circle-fill' : 'bi-info-circle-fill'"></i>
+      <span>
+        @if (active(); as a) { New appointments send the WhatsApp message from the active template <strong>{{ a.name }}</strong>. }
+        @else { No template is active, so <strong>no WhatsApp message is sent</strong> for new appointments. Submit a template, wait for Meta to approve it, then switch it on. }
+      </span>
+    </div>
 
-      <div class="field-grid">
-        <label class="field">Template name
-          <input class="input" [(ngModel)]="form.name" name="wt-name" placeholder="appointment_confirmation" maxlength="100" />
-          <small class="muted">Lowercase letters, numbers and underscores. Meta does not allow renaming later.</small>
-        </label>
-        <label class="field">Language
-          <select class="input" [(ngModel)]="form.language" name="wt-lang">
-            @for (l of languages; track l.code) { <option [value]="l.code">{{ l.label }}</option> }
-          </select>
-        </label>
-        <label class="field">Category
-          <select class="input" [(ngModel)]="form.category" name="wt-cat">
-            <option value="UTILITY">Utility (confirmations, reminders)</option>
-            <option value="MARKETING">Marketing</option>
-          </select>
-        </label>
-      </div>
+    @if (showForm()) {
+      <section class="card">
+        <h2 class="card-title"><span class="title-main"><i class="bi bi-chat-square-text"></i> New WhatsApp template</span>
+          <button type="button" class="btn-secondary" (click)="showForm.set(false)">Cancel</button></h2>
 
-      <div class="wt-editor">
-        <div class="wt-col">
-          <label class="field">Message
-            <textarea class="input" rows="6" maxlength="1024" [(ngModel)]="form.body" name="wt-body" (ngModelChange)="onBodyChange()"></textarea>
+        <label class="field wt-type">Template type
+          <select class="input" [ngModel]="form.purpose" (ngModelChange)="onPurposeChange($event)" name="wt-purpose">
+            @for (p of purposes(); track p.key) { <option [value]="p.key">{{ p.label }}{{ p.auto ? ' (sent automatically on booking)' : '' }}</option> }
+          </select>
+          <small class="muted">
+            @if (isAutoSent(form.purpose)) { Sent to the customer when an appointment is booked, once Meta approves it and it is switched on. }
+            @else { Kept approved and ready. It is not sent automatically yet. The message below is a starting point: change it as you like. }
+          </small>
+        </label>
+
+        <div class="field-grid">
+          <label class="field">Template name
+            <input class="input" [(ngModel)]="form.name" name="wt-name" placeholder="appointment_confirmation" maxlength="100" />
+            <small class="muted">Lowercase letters, numbers and underscores. Meta does not allow renaming later.</small>
           </label>
-          <div class="wt-hint">
-            <button type="button" class="btn-secondary" (click)="addPlaceholder()" [disabled]="placeholderCount >= 10"><i class="bi bi-braces"></i> Add placeholder</button>
-            <span class="muted">{{ form.body.length }} / 1024 · write <code>{{ '{{1}}' }}</code>, <code>{{ '{{2}}' }}</code> ... where the data goes. Do not start or end the message with one.</span>
+          <label class="field">Language
+            <select class="input" [(ngModel)]="form.language" name="wt-lang">
+              @for (l of languages; track l.code) { <option [value]="l.code">{{ l.label }}</option> }
+            </select>
+          </label>
+          <label class="field">Category
+            <select class="input" [(ngModel)]="form.category" name="wt-cat">
+              <option value="UTILITY">Utility (confirmations, reminders)</option>
+              <option value="MARKETING">Marketing</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="wt-editor">
+          <div class="wt-col">
+            <label class="field">Message
+              <textarea class="input" rows="6" maxlength="1024" [(ngModel)]="form.body" name="wt-body" (ngModelChange)="onBodyChange()"></textarea>
+            </label>
+            <div class="wt-hint">
+              <button type="button" class="btn-secondary" (click)="addPlaceholder()" [disabled]="placeholderCount >= 10"><i class="bi bi-braces"></i> Add placeholder</button>
+              <span class="muted">{{ form.body.length }} / 1024 · write <code>{{ '{{1}}' }}</code>, <code>{{ '{{2}}' }}</code> ... where the data goes. Do not start or end the message with one.</span>
+            </div>
+
+            @if (placeholderCount) {
+              <div class="wt-vars">
+                @for (i of slots; track i) {
+                  <label class="field">{{ '{{' + (i + 1) + '}}' }} is filled with
+                    <select class="input" [(ngModel)]="form.variables[i]" [name]="'wt-var-' + i">
+                      @for (f of typeFields; track f.key) { <option [value]="f.key">{{ f.label }}</option> }
+                    </select>
+                  </label>
+                }
+              </div>
+            }
           </div>
 
-          @if (placeholderCount) {
-            <div class="wt-vars">
-              @for (i of slots; track i) {
-                <label class="field">{{ '{{' + (i + 1) + '}}' }} is filled with
-                  <select class="input" [(ngModel)]="form.variables[i]" [name]="'wt-var-' + i">
-                    @for (f of fields(); track f.key) { <option [value]="f.key">{{ f.label }}</option> }
-                  </select>
+          <div class="wt-col">
+            <span class="wt-preview-label">Preview</span>
+            <div class="wt-phone"><div class="wt-bubble">{{ preview }}</div></div>
+          </div>
+        </div>
+
+        @if (error(); as e) { <div class="notice bad"><i class="bi bi-exclamation-octagon-fill"></i><span>{{ e }}</span></div> }
+
+        <div class="wt-actions">
+          <span class="muted">Meta reviews the template, usually within minutes (sometimes up to 24 hours).</span>
+          <button type="button" class="btn-primary" (click)="submit()" [disabled]="saving() || !form.name.trim() || !form.body.trim()">
+            <i class="bi bi-send"></i> {{ saving() ? 'Submitting…' : 'Submit to Meta for review' }}
+          </button>
+        </div>
+      </section>
+    }
+
+    <section class="card">
+      <h2 class="card-title"><span class="title-main"><i class="bi bi-collection"></i> Templates</span><small class="muted">{{ templates().length }} total</small></h2>
+
+      @if (loading() && !templates().length) {
+        <div class="empty wt-loading-space"></div>
+      } @else if (!templates().length) {
+        <div class="empty">No template yet. Click <strong>New template</strong> to write one and send it to Meta for review.</div>
+      }
+
+      <div class="wt-list">
+        @for (t of templates(); track t.id) {
+          <article class="wt-item" [class.active]="t.is_active">
+            <header>
+              <div class="wt-name">
+                <strong>{{ t.name }}</strong>
+                <small class="muted">{{ purposeLabel(t.purpose) }} · {{ t.language }} · {{ t.category === 'UTILITY' ? 'Utility' : 'Marketing' }}</small>
+              </div>
+              <span class="chip" [ngClass]="statusClass(t.status)">{{ statusLabel(t.status) }}</span>
+              @if (t.is_active) { <span class="chip ok"><i class="bi bi-lightning-charge-fill"></i> Active</span> }
+            </header>
+
+            <p class="wt-body">{{ render(t) }}</p>
+
+            @if (t.status === 'REJECTED' && t.rejected_reason) {
+              <div class="notice bad"><i class="bi bi-x-octagon-fill"></i><span>Rejected by Meta: {{ t.rejected_reason }}. Delete it and submit a corrected template.</span></div>
+            } @else if (t.status === 'PENDING') {
+              <div class="notice warn"><i class="bi bi-hourglass-split"></i><span>Meta is reviewing this template. Click <strong>Check status</strong> in a few minutes.</span></div>
+            }
+
+            <footer>
+              <span class="muted">Checked {{ formatDateTime(t.last_synced_at) }}</span>
+              <div class="wt-buttons">
+                <button type="button" class="btn-secondary" (click)="checkStatus(t)" [disabled]="isBusy('sync-' + t.id)">
+                  <i class="bi bi-arrow-clockwise" [class.spin]="isBusy('sync-' + t.id)"></i> Check status
+                </button>
+                <button type="button" class="btn-secondary danger" (click)="remove(t)" [disabled]="t.is_active || isBusy('del-' + t.id)" [title]="t.is_active ? 'Switch it off before deleting' : 'Delete'">
+                  <i class="bi bi-trash3"></i> Delete
+                </button>
+                <label class="wt-toggle" [class.off]="t.status !== 'APPROVED'" [title]="t.status === 'APPROVED' ? 'Use this template for new appointments' : 'Only an approved template can be switched on'">
+                  <button type="button" class="switch" [class.on]="t.is_active" (click)="toggleActive(t)" [disabled]="(t.status !== 'APPROVED' && !t.is_active) || isBusy('act-' + t.id)" role="switch" [attr.aria-checked]="t.is_active"><span></span></button>
+                  <em>{{ t.is_active ? 'Active' : 'Set active' }}</em>
                 </label>
+              </div>
+            </footer>
+          </article>
+        }
+      </div>
+    </section>
+  } @else if (tab() === 'notifications') {
+    <section class="card">
+      <h2 class="card-title"><span class="title-main"><i class="bi bi-bell"></i> WhatsApp appointment notifications</span>
+        <button type="button" class="btn-secondary" (click)="loadNotifications()" [disabled]="notificationsLoading()"><i class="bi bi-arrow-clockwise" [class.spin]="notificationsLoading()"></i> Refresh</button></h2>
+      <p class="muted wt-types-intro">What is sent to the customer and when. Each message uses the template switched on for its type, and goes out only
+        after Meta confirms that template's name is approved. Timed messages are sent by the server's scheduler every minute.</p>
+
+      <div class="wt-ntf-wrap">
+        <table class="wt-ntf">
+          <thead><tr><th>#</th><th>Notification</th><th>Trigger time</th><th>Template</th><th>Sent</th><th class="right">Status</th></tr></thead>
+          <tbody>
+            @for (n of notifications(); track n.id; let i = $index) {
+              <tr [class.off]="!n.enabled">
+                <td class="muted">{{ i + 1 }}</td>
+                <td><strong>{{ n.label }}</strong><small class="muted">{{ n.purpose_label }}</small></td>
+                <td>
+                  @if (n.timed) {
+                    <span class="wt-ntf-when">
+                      <select class="input" [ngModel]="n.offset_minutes" (ngModelChange)="setNotificationOffset(n, $event)" [name]="'ntf-off-' + n.id" [disabled]="isBusy('ntf-' + n.id)">
+                        @for (o of offsetChoices; track o.v) { <option [ngValue]="o.v">{{ o.l }}</option> }
+                        @if (isCustomOffset(n)) { <option [ngValue]="n.offset_minutes">{{ n.offset_minutes }} minutes</option> }
+                      </select>
+                      <span>{{ offsetSuffix(n) }}</span>
+                    </span>
+                  } @else { {{ n.trigger_text }} }
+                </td>
+                <td>
+                  @if (n.template) {
+                    <span class="mono">{{ n.template }}</span>
+                    <span class="chip" [ngClass]="n.template_active ? 'ok' : statusClass(n.template_status || '')">{{ n.template_active ? 'Active' : statusLabel(n.template_status || '') }}</span>
+                  } @else {
+                    <button type="button" class="wt-link" (click)="newTemplateForNotification(n)" [disabled]="!configured()"><i class="bi bi-plus-circle"></i> Create template</button>
+                  }
+                </td>
+                <td class="muted">{{ n.sent_total }}</td>
+                <td class="right">
+                  <span class="wt-ntf-toggle">
+                  <button type="button" class="switch" [class.on]="n.enabled" role="switch" [attr.aria-checked]="n.enabled" [attr.aria-label]="n.label"
+                          (click)="toggleNotification(n)" [disabled]="isBusy('ntf-' + n.id)"><span></span></button>
+                  <span class="wt-ntf-state" [class.on]="n.enabled">{{ n.enabled ? 'ON' : 'OFF' }}</span>
+                  </span>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="muted center">{{ notificationsLoading() ? 'Loading…' : 'No notifications.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="muted wt-ntf-note"><i class="bi bi-info-circle"></i> A notification that is ON but has no approved template is not sent. Create its template here,
+        wait for Meta to approve it, and it starts going out.</p>
+    </section>
+  } @else {
+    <section class="card">
+      <h2 class="card-title"><span class="title-main"><i class="bi bi-diagram-3"></i> Template types</span>
+        <button type="button" class="btn-primary" (click)="newType()"><i class="bi bi-plus-lg"></i> Add type</button></h2>
+      <p class="muted wt-types-intro">A type says what a template is for. Each sender uses the template switched on for its type, and sends it only after
+        checking with Meta that a template with that name exists in your WhatsApp account and is approved.</p>
+
+      @if (typeForm; as f) {
+        <div class="wt-type-form">
+          <div class="field-grid">
+            <label class="field">Type name
+              <input class="input" [(ngModel)]="f.label" name="tt-label" maxlength="100" placeholder="e.g. Birthday wishes" />
+            </label>
+            <label class="field">Key
+              <input class="input" [(ngModel)]="f.key" name="tt-key" maxlength="60" placeholder="birthday_wishes (from the name if empty)" [disabled]="!!f.id" />
+            </label>
+            <label class="field">Description
+              <input class="input" [(ngModel)]="f.description" name="tt-desc" maxlength="255" placeholder="When it is used" />
+            </label>
+          </div>
+          <div class="field">Placeholders can be filled with
+            <div class="wt-ms" [class.open]="fieldMenuOpen()">
+              <button type="button" class="wt-ms-box input" (click)="fieldMenuOpen.set(!fieldMenuOpen())" [attr.aria-expanded]="fieldMenuOpen()" aria-haspopup="listbox">
+                @for (sf of selectedFieldLabels(); track sf.key) { <span class="wt-ms-chip">{{ sf.label }}</span> }
+                @empty { <span class="muted">Choose the data placeholders can use</span> }
+                <i class="bi bi-chevron-down wt-ms-arrow"></i>
+              </button>
+
+              @if (fieldMenuOpen()) {
+                <div class="wt-ms-backdrop" (click)="fieldMenuOpen.set(false)"></div>
+                <div class="wt-ms-panel" role="listbox" aria-multiselectable="true">
+                  <div class="wt-ms-search">
+                    <i class="bi bi-search"></i>
+                    <input type="text" [(ngModel)]="fieldSearch" name="tt-field-search" placeholder="Search placeholder options" autocomplete="off" />
+                  </div>
+                  <div class="wt-ms-bulk">
+                    <button type="button" (click)="setAllFields(true)">Select all</button>
+                    <button type="button" (click)="setAllFields(false)">Clear</button>
+                    <span class="muted">{{ f.fields.length }} selected</span>
+                  </div>
+                  <ul>
+                    @for (fd of filteredFields; track fd.key) {
+                      <li>
+                        <label [class.on]="f.fields.includes(fd.key)">
+                          <input type="checkbox" [checked]="f.fields.includes(fd.key)" (change)="toggleTypeField(fd.key)" />
+                          <span class="wt-ms-label">{{ fd.label }}<small>{{ fd.sample }}</small></span>
+                          @if (!fd.is_system) { <button type="button" class="wt-ms-del" title="Delete this option" (click)="removeField(fd, $event)"><i class="bi bi-trash"></i></button> }
+                        </label>
+                      </li>
+                    } @empty { <li class="wt-ms-empty muted">No option matches "{{ fieldSearch }}".</li> }
+                  </ul>
+                  <div class="wt-ms-foot">
+                    @if (!addFieldOpen()) {
+                      <button type="button" class="wt-ms-add-toggle" (click)="addFieldOpen.set(true)"><i class="bi bi-plus-circle"></i> Add a placeholder option</button>
+                    } @else {
+                      <div class="wt-ms-add">
+                        <div class="wt-ms-add-head">
+                          <span><i class="bi bi-plus-circle"></i> New placeholder option</span>
+                          <button type="button" class="wt-ms-add-close" aria-label="Close" (click)="addFieldOpen.set(false)"><i class="bi bi-x-lg"></i></button>
+                        </div>
+                        <label>Name<input type="text" [(ngModel)]="newField.label" name="tt-field-label" maxlength="100" placeholder="e.g. Treatment name" /></label>
+                        <label>Sample value<input type="text" [(ngModel)]="newField.sample" name="tt-field-sample" maxlength="255" placeholder="e.g. Hair PRP" /></label>
+                        <button type="button" class="btn-primary" (click)="addField()" [disabled]="fieldSaving() || !newField.label.trim() || !newField.sample.trim()">{{ fieldSaving() ? 'Adding…' : 'Add option' }}</button>
+                      </div>
+                    }
+                  </div>
+                </div>
               }
             </div>
-          }
+          </div>
+          @if (typeError()) { <div class="notice bad"><i class="bi bi-x-octagon-fill"></i><span>{{ typeError() }}</span></div> }
+          <div class="wt-buttons">
+            <button type="button" class="btn-secondary" (click)="typeForm = null">Cancel</button>
+            <button type="button" class="btn-primary" (click)="saveType()" [disabled]="typeSaving() || !f.label.trim()">{{ typeSaving() ? 'Saving…' : (f.id ? 'Save type' : 'Add type') }}</button>
+          </div>
         </div>
+      }
 
-        <div class="wt-col">
-          <span class="wt-preview-label">Preview</span>
-          <div class="wt-phone"><div class="wt-bubble">{{ preview }}</div></div>
-        </div>
-      </div>
-
-      @if (error(); as e) { <div class="notice bad"><i class="bi bi-exclamation-octagon-fill"></i><span>{{ e }}</span></div> }
-
-      <div class="wt-actions">
-        <span class="muted">Meta reviews the template, usually within minutes (sometimes up to 24 hours).</span>
-        <button type="button" class="btn-primary" (click)="submit()" [disabled]="saving() || !form.name.trim() || !form.body.trim()">
-          <i class="bi bi-send"></i> {{ saving() ? 'Submitting…' : 'Submit to Meta for review' }}
-        </button>
+      <div class="wt-types">
+        @for (t of purposes(); track t.key) {
+          <article class="wt-type-card" [class.auto]="t.auto">
+            <header>
+              <div>
+                <strong>{{ t.label }}</strong>
+                <small class="muted mono">{{ t.key }}</small>
+              </div>
+              @if (t.auto) { <span class="chip ok"><i class="bi bi-send-check"></i> Sent automatically</span> }
+              @else { <span class="chip info">Not sent automatically</span> }
+            </header>
+            @if (t.description) { <p class="muted">{{ t.description }}</p> }
+            <dl>
+              <div><dt>Sent from</dt><dd>{{ t.sent_from || 'Not wired to a sender yet' }}</dd></div>
+              <div><dt>Active template</dt><dd>
+                @if (t.active_template) { <span class="mono">{{ t.active_template }}</span> }
+                @else { <span class="txt-warn">None switched on</span> }
+              </dd></div>
+              <div><dt>Templates</dt><dd>{{ t.templates }}</dd></div>
+              <div><dt>Placeholders</dt><dd>@for (k of t.fields; track k; let last = $last) { {{ fieldLabel(k) }}@if (!last) {, } }</dd></div>
+            </dl>
+            <footer>
+              <button type="button" class="btn-secondary" (click)="newTemplateOf(t)" [disabled]="!configured()"><i class="bi bi-plus-lg"></i> New template</button>
+              <button type="button" class="btn-secondary" (click)="editType(t)"><i class="bi bi-pencil-square"></i> Edit</button>
+              @if (!t.is_system) {
+                <button type="button" class="btn-secondary danger" (click)="removeType(t)" [disabled]="t.templates > 0 || isBusy('type-del-' + t.id)" [title]="t.templates ? 'Delete its templates first' : 'Delete'"><i class="bi bi-trash"></i></button>
+              }
+            </footer>
+          </article>
+        }
       </div>
     </section>
   }
-
-  <section class="card">
-    <h2 class="card-title"><span class="title-main"><i class="bi bi-collection"></i> Templates</span><small class="muted">{{ templates().length }} total</small></h2>
-
-    @if (loading() && !templates().length) {
-      <div class="empty"><app-page-loader [inline]="true" /></div>
-    } @else if (!templates().length) {
-      <div class="empty">No template yet. Click <strong>New template</strong> to write one and send it to Meta for review.</div>
-    }
-
-    <div class="wt-list">
-      @for (t of templates(); track t.id) {
-        <article class="wt-item" [class.active]="t.is_active">
-          <header>
-            <div class="wt-name">
-              <strong>{{ t.name }}</strong>
-              <small class="muted">{{ t.language }} · {{ t.category === 'UTILITY' ? 'Utility' : 'Marketing' }}</small>
-            </div>
-            <span class="chip" [ngClass]="statusClass(t.status)">{{ statusLabel(t.status) }}</span>
-            @if (t.is_active) { <span class="chip ok"><i class="bi bi-lightning-charge-fill"></i> Active</span> }
-          </header>
-
-          <p class="wt-body">{{ render(t) }}</p>
-
-          @if (t.status === 'REJECTED' && t.rejected_reason) {
-            <div class="notice bad"><i class="bi bi-x-octagon-fill"></i><span>Rejected by Meta: {{ t.rejected_reason }}. Delete it and submit a corrected template.</span></div>
-          } @else if (t.status === 'PENDING') {
-            <div class="notice warn"><i class="bi bi-hourglass-split"></i><span>Meta is reviewing this template. Click <strong>Check status</strong> in a few minutes.</span></div>
-          }
-
-          <footer>
-            <span class="muted">Checked {{ formatDateTime(t.last_synced_at) }}</span>
-            <div class="wt-buttons">
-              <button type="button" class="btn-secondary" (click)="checkStatus(t)" [disabled]="isBusy('sync-' + t.id)">
-                <i class="bi bi-arrow-clockwise" [class.spin]="isBusy('sync-' + t.id)"></i> Check status
-              </button>
-              <button type="button" class="btn-secondary danger" (click)="remove(t)" [disabled]="t.is_active || isBusy('del-' + t.id)" [title]="t.is_active ? 'Switch it off before deleting' : 'Delete'">
-                <i class="bi bi-trash3"></i> Delete
-              </button>
-              <label class="wt-toggle" [class.off]="t.status !== 'APPROVED'" [title]="t.status === 'APPROVED' ? 'Use this template for new appointments' : 'Only an approved template can be switched on'">
-                <button type="button" class="switch" [class.on]="t.is_active" (click)="toggleActive(t)" [disabled]="(t.status !== 'APPROVED' && !t.is_active) || isBusy('act-' + t.id)" role="switch" [attr.aria-checked]="t.is_active"><span></span></button>
-                <em>{{ t.is_active ? 'Active' : 'Set active' }}</em>
-              </label>
-            </div>
-          </footer>
-        </article>
-      }
-    </div>
-  </section>
 </div>

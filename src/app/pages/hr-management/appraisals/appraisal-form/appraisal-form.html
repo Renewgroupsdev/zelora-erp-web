@@ -2,7 +2,7 @@
   <div class="modal-header-custom">
     <div class="modal-title-wrap">
       <div class="title-icon"><i class="bi bi-award-fill"></i></div>
-      <div class="title-content"><h2>New Appraisal</h2><p>Rate performance, set the increment and an optional bonus. Released appraisals revise the salary.</p></div>
+      <div class="title-content"><h2>New Appraisal</h2><p>The financial year's tasks are read for you. Submit it: the admin reviews and approves, then HR releases it to revise the salary.</p></div>
     </div>
     <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
   </div>
@@ -12,7 +12,7 @@
       <div class="form-field">
         <label for="ap-emp">Employee <span>*</span></label>
         <div class="input-wrap"><i class="bi bi-person"></i>
-          <select id="ap-emp" [ngModel]="empId()" (ngModelChange)="empId.set($event)">
+          <select id="ap-emp" [ngModel]="empId()" (ngModelChange)="onEmployee($event)">
             @for (e of hr.activeEmployees(); track e.id) { <option [value]="e.id">{{ e.empCode }} · {{ e.name }} - {{ e.designation }}</option> }
           </select>
           <i class="bi bi-chevron-down select-arrow"></i>
@@ -21,15 +21,33 @@
       <div class="form-field">
         <label for="ap-cycle">Cycle</label>
         <div class="input-wrap"><i class="bi bi-arrow-repeat"></i>
-          <select id="ap-cycle" [(ngModel)]="cycle">
+          <select id="ap-cycle" [ngModel]="cycle" (ngModelChange)="onCycle($event)">
             @for (c of [year - 1, year]; track c) { <option [value]="'FY ' + (c - 1) + '-' + (c + '').slice(2)">FY {{ c - 1 }}-{{ (c + '').slice(2) }}</option> }
             <option [value]="'H1 ' + year">H1 {{ year }}</option>
           </select>
           <i class="bi bi-chevron-down select-arrow"></i>
         </div>
       </div>
+      <div class="form-field perf-wide">
+        <!-- tasks of the cycle, read from Task & Tracker: the suggested (self) rating comes from these -->
+        <div class="perf-card" [class.empty]="!perf()?.summary?.total">
+          <div class="perf-head">
+            <span class="perf-title"><i class="bi bi-clipboard2-data"></i> Performance from tasks <small>{{ perf()?.range_label ? cycle + ' · ' + perf()!.range_label : cycle }}</small></span>
+            @if (perf()?.suggested_rating; as sr) {
+              <button type="button" class="perf-use" (click)="useSuggested()"><i class="bi bi-magic"></i> Use suggested {{ sr }}★ · KPI {{ perf()!.kpi }}%</button>
+            }
+          </div>
+          @if (perfLoading()) {
+            <p class="perf-note"><i class="bi bi-arrow-repeat"></i> Reading the employee's tasks…</p>
+          } @else if (perfError(); as e) {
+            <p class="perf-note bad" role="alert"><i class="bi bi-exclamation-triangle"></i> {{ e }}</p>
+          } @else if (perf(); as p) {
+            <app-performance-scorecard [perf]="p" [compact]="true" />
+          }
+        </div>
+      </div>
       <div class="form-field">
-        <label>Rating</label>
+        <label>Rating <span class="muted" style="font-weight: 500">(your review)</span></label>
         <div class="rating-pick">
           @for (s of [1, 2, 3, 4, 5]; track s) {
             <button type="button" [attr.aria-label]="s + ' stars'" (click)="setRating(s)"><i class="bi" [class.bi-star-fill]="s <= rating" [class.bi-star]="s > rating"></i></button>
@@ -39,7 +57,7 @@
       </div>
       <div class="form-field">
         <label for="ap-kpi">KPI Score (%)</label>
-        <div class="input-wrap"><i class="bi bi-speedometer2"></i><input id="ap-kpi" type="number" min="0" max="100" [(ngModel)]="kpiScore" /></div>
+        <div class="input-wrap"><i class="bi bi-speedometer2"></i><input id="ap-kpi" type="number" min="0" max="100" [(ngModel)]="kpiScore" (ngModelChange)="markEdited()" /></div>
       </div>
       <div class="form-field">
         <label for="ap-inc">Increment (%)</label>
@@ -99,6 +117,6 @@
 
   <div class="modal-footer-custom">
     <button type="button" class="cancel-btn" (click)="close()">Cancel</button>
-    <button type="button" class="save-btn" (click)="save()"><i class="bi bi-floppy"></i> Save as Draft</button>
+    <button type="button" class="save-btn" (click)="save()"><i class="bi bi-send"></i> Submit for approval</button>
   </div>
 </div>

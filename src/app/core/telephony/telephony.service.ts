@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { Observable, Subject, Subscription, auditTime, catchError, distinctUntilChanged, exhaustMap, map, merge, of, switchMap, tap, timer } from 'rxjs';
+import { EMPTY, Observable, Subject, Subscription, auditTime, catchError, distinctUntilChanged, exhaustMap, map, merge, of, startWith, switchMap, tap, timer } from 'rxjs';
+import { SOCKET_ONLY } from '../../shared/common-services/realtime-mode';
 import { AuthService } from '../auth/auth.service';
 import { ApiDataService } from '../http/api.service';
 import { TelephonySocketEvent, TelephonySocketService } from './telephony-socket.service';
@@ -262,14 +263,18 @@ export class TelephonyService {
     // Poll interval follows the socket: 30 s heartbeat while live, 3 s while down. timer(0, ...) also re-reads at
     // once whenever the socket (re)connects, so nothing missed during a drop stays stale.
     this.poll = merge(
-      this.socketLive$.pipe(switchMap(live => timer(0, live ? LIVE_HEARTBEAT_MS : POLL_MS))),
+      SOCKET_ONLY
+        ? this.socketLive$.pipe(switchMap(live => (live ? of(0) : EMPTY)), startWith(0)) // once now + once per (re)connect
+        : this.socketLive$.pipe(switchMap(live => timer(0, live ? LIVE_HEARTBEAT_MS : POLL_MS))),
       this.stateKick$.pipe(auditTime(150)),
     )
       .pipe(exhaustMap(() => this.fetchState()))
       .subscribe();
 
     this.alertPoll = merge(
-      this.socketLive$.pipe(switchMap(live => timer(0, live ? LIVE_ALERT_POLL_MS : ALERT_POLL_MS))),
+      SOCKET_ONLY
+        ? this.socketLive$.pipe(switchMap(live => (live ? of(0) : EMPTY)), startWith(0))
+        : this.socketLive$.pipe(switchMap(live => timer(0, live ? LIVE_ALERT_POLL_MS : ALERT_POLL_MS))),
       this.alertKick$.pipe(auditTime(150)),
     )
       .pipe(exhaustMap(() => this.fetchAlerts()))

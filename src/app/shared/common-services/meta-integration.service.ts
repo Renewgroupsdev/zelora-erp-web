@@ -26,6 +26,8 @@ export interface MetaConnection {
   page_name: string;
   page_category: string | null;
   ad_account_id: string | null;
+  /** The Meta app this Page was connected with (null = the server .env app). */
+  meta_app: { id: number; label: string | null; app_id: string } | null;
   status: 'connected' | 'disconnected';
   health: MetaHealth;
   import_enabled: boolean;
@@ -48,10 +50,26 @@ export interface MetaConnection {
   forms: MetaForm[];
 }
 
+/** A Meta app saved from the screen. The App Secret is never sent back. */
+export interface MetaApp { id: number; label: string | null; app_id: string; login_config_id: string | null; pages: number; }
+
+/** What the administrator types to connect with a Meta app: a saved one (id), or an App ID + secret (+ Configuration ID). */
+export interface MetaAppCredentials {
+  meta_app_id?: number | null;
+  app_id?: string;
+  app_secret?: string | null;
+  login_config_id?: string | null;
+  label?: string | null;
+}
+
 export interface MetaOverview {
   configured: boolean;
   missing_config: string[];
   authorized: boolean;
+  authorized_app_id: number | null;
+  /** The app set in the server .env, if any (used when no saved app is chosen). */
+  env_app: { app_id: string } | null;
+  apps: MetaApp[];
   webhook_url: string;
   oauth_redirect_uri: string | null;
   graph_version: string;
@@ -61,7 +79,23 @@ export interface MetaOverview {
   connections: MetaConnection[];
 }
 
+/** An ad account the signed-in Facebook login can see (id is "act_<number>"). */
+export interface MetaAdAccount { id: string; name: string; status: 'Active' | 'Inactive'; currency: string | null; }
+
 export interface MetaAvailablePage { page_id: string; name: string; category: string | null; connected: boolean; can_connect: boolean; }
+
+/** One ad (with its campaign) that brought leads to a Page, counted from the leads already imported. */
+export interface MetaAdRow {
+  campaign_id: string | null;
+  campaign_name: string | null;
+  ad_id: string | null;
+  ad_name: string | null;
+  adset_name: string | null;
+  leads: number;
+  last_at: string | null;
+}
+
+export interface MetaPageAds { ad_account_id: string | null; total_leads: number; ads: MetaAdRow[]; }
 
 export interface MetaTestResult {
   ok: boolean;
@@ -158,8 +192,13 @@ export class MetaIntegrationService {
   }
 
   /** The facebook.com URL to send the browser to. */
-  startAuthorization(): Observable<string> {
-    return this.api.POST(ApiRoutesConstants.META_OAUTH_START, {}).pipe(map((r: any) => r.data.url));
+  startAuthorization(credentials: MetaAppCredentials = {}): Observable<string> {
+    return this.api.POST(ApiRoutesConstants.META_OAUTH_START, credentials).pipe(map((r: any) => r.data.url));
+  }
+
+  /** Removes a saved Meta app (refused by the server while Pages are connected through it). */
+  deleteApp(id: number): Observable<void> {
+    return this.api.Delete(`${ApiRoutesConstants.META_APPS}/${id}`, {}).pipe(map(() => undefined));
   }
 
   /** Forgets the stored sign-in and Meta's saved grant, so the next sign-in shows the Page picker again. */
@@ -167,12 +206,17 @@ export class MetaIntegrationService {
     return this.api.POST(ApiRoutesConstants.META_OAUTH_RESET, {}).pipe(map(() => undefined));
   }
 
-  availablePages(): Observable<{ account: string | null; pages: MetaAvailablePage[] }> {
+  availablePages(): Observable<{ account: string | null; pages: MetaAvailablePage[]; ad_accounts: MetaAdAccount[]; ad_accounts_note: string | null }> {
     return this.api.GET(ApiRoutesConstants.META_OAUTH_PAGES).pipe(map((r: any) => r.data));
   }
 
   connect(pageId: string, mapping: MetaMapping): Observable<{ connection: MetaConnection; warnings: string[] }> {
     return this.api.POST(ApiRoutesConstants.META_CONNECTIONS, { page_id: pageId, ...mapping }).pipe(map((r: any) => ({ connection: r.data, warnings: r.warnings ?? [] })));
+  }
+
+  /** The ads / campaigns behind a Page's leads. */
+  pageAds(id: number): Observable<MetaPageAds> {
+    return this.api.GET(`${ApiRoutesConstants.META_CONNECTIONS}/${id}/ads`).pipe(map((r: any) => r.data));
   }
 
   update(id: number, mapping: MetaMapping): Observable<MetaConnection> {

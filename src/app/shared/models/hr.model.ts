@@ -414,6 +414,60 @@ export interface Payslip {
   employee?: { code: string; name: string; branch: string; department: string; designation: string };
 }
 
+/** One task of the employee inside an appraisal cycle (Task & Tracker). */
+export interface PerformanceTask {
+  id: number;
+  title: string;
+  type: string | null;
+  status: string;
+  result: string | null;
+  metric: string | null;
+  due_date: string | null;
+  completed_date: string | null;
+  overdue: boolean;
+  days_late?: number;
+}
+
+export interface PerformanceSummary {
+  total: number;
+  completed: number;
+  in_progress: number;
+  not_started: number;
+  blocked: number;
+  overdue: number;
+  on_time: number;
+  due_so_far?: number;
+  avg_delay_days?: number;
+  completion_rate: number;
+  on_time_rate: number;
+  results: { achieved: number; partial: number; not_achieved: number };
+}
+
+/** GET hr/employees/{id}/performance: the employee's tasks for a cycle and the rating / KPI they suggest. */
+export interface EmployeePerformance {
+  cycle: string;
+  from: string;
+  to: string;
+  range_label: string;
+  summary: PerformanceSummary;
+  /** 0-100 suggested KPI, null when the employee has no task in the cycle. */
+  kpi: number | null;
+  /** 1-5 suggested ("self") rating. */
+  suggested_rating: number | null;
+  grade?: string | null;
+  /** improving | steady | declining, null with fewer than 4 months of work */
+  trend?: 'improving' | 'steady' | 'declining' | null;
+  /** Delivery / Timeliness / Quality / Consistency / Reliability, each 0-100 and weighted into the KPI. */
+  pillars?: PerformancePillar[];
+  monthly?: { month: string; label: string; total: number; completed: number; rate: number | null }[];
+  by_type?: { type: string; total: number; completed: number; rate: number }[];
+  /** Suggested strengths / areas of improvement, in plain sentences. */
+  insights?: { strengths: string[]; improvements: string[] };
+  tasks: PerformanceTask[];
+}
+
+export interface PerformancePillar { key: string; label: string; score: number; weight: number; detail: string; }
+
 export type BonusType = 'Performance' | 'Festival' | 'Retention' | 'Referral' | 'Joining';
 
 export interface Appraisal {
@@ -430,8 +484,17 @@ export interface Appraisal {
   oldMonthlyGross: number;
   newMonthlyGross: number;
   effectiveFrom: string;
-  status: 'Draft' | 'Approved' | 'Released';
+  /** Draft = waiting for the admin; Approved = waiting for HR to release; Released = salary revised. */
+  status: 'Draft' | 'Approved' | 'Released' | 'Rejected';
   createdAt: string;
+  /** What the system read from the employee's tasks for the cycle (suggested rating / KPI) when the request was made. */
+  selfRating?: number | null;
+  selfKpi?: number | null;
+  /** The scorecard as it was when the request was submitted (older requests only have the summary and tasks). */
+  taskSummary?: ({ range: string } & Partial<EmployeePerformance>) | null;
+  approvalRemarks?: string;
+  approvedAt?: string;
+  releasedAt?: string;
   /** Who it is for, as the appraisals API returns it. */
   employee?: { code: string; name: string; department: string; designation: string; branch: string };
 }
@@ -444,7 +507,9 @@ export interface BonusRecord {
   /** Paid with this month's payroll. */
   payMonth: string;
   reason: string;
-  status: 'Approved' | 'Paid';
+  /** Pending = waiting for the admin; Approved = waiting for HR; Released = payroll pays it; Paid = paid. */
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Released' | 'Paid';
+  reviewRemarks?: string;
   appraisalId?: string;
   employee?: { code: string; name: string; department: string; branch: string };
 }

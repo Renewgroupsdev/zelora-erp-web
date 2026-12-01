@@ -1,6 +1,7 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { Subscription, interval, startWith, switchMap } from 'rxjs';
+import { Subscription, interval, of, startWith, switchMap } from 'rxjs';
+import { SOCKET_ONLY } from '../../shared/common-services/realtime-mode';
 import { TelephonyService } from '../../core/telephony/telephony.service';
 import { ApiDataService } from '../../core/http/api.service';
 import { ApiRoutesConstants } from '../../shared/common-services/api-route-constants';
@@ -28,7 +29,7 @@ export class CallCenter implements OnInit, OnDestroy {
     if (!this.isBranchHeadView()) return;
 
     this.subs.add(
-      interval(30000).pipe(
+      (SOCKET_ONLY ? of(0) : interval(30000)).pipe( // socket-only: read once, then on saved outcomes
         startWith(0),
         switchMap(() => this.api.GET(`${ApiRoutesConstants.CALL_ALERT_LIST}?status=unread`))
       ).subscribe({

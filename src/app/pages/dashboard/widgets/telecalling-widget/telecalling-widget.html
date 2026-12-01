@@ -1,4 +1,4 @@
-<app-dash-card title="Call Center" subtitle="Calls, answer rate and telecaller performance" icon="bi-headset" tone="purple"
+<app-dash-card title="Call Center" [subtitle]="'Calls and answer rate · ' + periodLabel()" icon="bi-headset" tone="purple"
                [link]="canOpen('tele-caller') ? '/app/call-center' : null" linkLabel="Call center"
                [loading]="loading()" [refreshing]="refreshing()" [error]="error()" (retry)="retry()">
   @if (data(); as t) {
@@ -76,7 +76,7 @@
                 </svg>
                 <div class="cc-hd-center">
                   <b>{{ v.calls }}</b>
-                  <span>calls &middot; {{ v.active }} day{{ v.active === 1 ? '' : 's' }}</span>
+                  <span>calls &middot; {{ v.active }} day{{ v.active === 1 ? '' : 's' }} with calls</span>
                 </div>
                 <div class="cc-hd-split">
                   <span class="is-ans"><i></i><b>{{ v.answered }}</b> answered <em>{{ h.answeredPct | number: '1.0-0' }}%</em></span>
@@ -102,34 +102,6 @@
         }
       </section>
 
-      <section class="cc-panel">
-        <h3 class="cc-panel-title"><i class="bi bi-trophy-fill" aria-hidden="true"></i> Telecaller leaderboard</h3>
-        @if (board().length) {
-          <ol class="cc-board">
-            @for (r of board(); track $index) {
-              <li [class]="'rank-' + (r.rank <= 3 ? r.rank : 'n')">
-                <span class="cc-rank">@if (r.rank <= 3) { <i class="bi bi-award-fill" aria-hidden="true"></i> }<b>{{ r.rank }}</b></span>
-                <span class="cc-avatar">{{ initials(r.name) }}</span>
-                <div class="cc-agent">
-                  <strong>{{ r.name }}</strong>
-                  <span class="cc-rate" [class]="'tone-' + rateTone(r.rate)"><i [style.width.%]="r.rate"></i></span>
-                  <span class="cc-agent-meta">
-                    <span title="Calls"><i class="bi bi-telephone" aria-hidden="true"></i> {{ r.calls }}</span>
-                    <span title="Answered"><i class="bi bi-telephone-inbound" aria-hidden="true"></i> {{ r.answered }}</span>
-                    <span title="Talk time"><i class="bi bi-clock" aria-hidden="true"></i> {{ duration(r.talk_seconds) }}</span>
-                  </span>
-                </div>
-                <div class="cc-agent-side">
-                  <b [class]="'txt-' + rateTone(r.rate)">{{ r.rate }}%</b>
-                  <small><i class="bi bi-calendar2-check" aria-hidden="true"></i> {{ r.appointments }} booked</small>
-                </div>
-              </li>
-            }
-          </ol>
-        } @else {
-          <p class="dash-muted">No telecaller calls in this period.</p>
-        }
-      </section>
     </div>
   }
 </app-dash-card>

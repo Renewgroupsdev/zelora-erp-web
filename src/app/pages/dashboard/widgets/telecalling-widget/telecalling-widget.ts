@@ -15,7 +15,7 @@ const DAY_COLORS = ['#7b35e6', '#2f6fe5', '#0ea5e9', '#14b8a6', '#1fae5b', '#f59
 /** Order of the states in the bar: working first, then away. */
 const AGENT_ORDER = ['on call', 'ringing', 'available', 'wrap up', 'break', 'offline'];
 
-/** Call center for the period: volume, answer rate, agents online now and the telecaller leaderboard. */
+/** Call center for the dashboard's range: volume, answer rate and agents online now. */
 @Component({
   selector: 'app-telecalling-widget',
   standalone: true,
@@ -45,11 +45,15 @@ export class TelecallingWidget extends DashWidget<TelecallingData> {
   readonly agentTotal = computed(() => this.agents().reduce((s, a) => s + a.count, 0));
   readonly agentsWorking = computed(() => this.agents().filter(a => a.status !== 'offline').reduce((s, a) => s + a.count, 0));
 
-  /** Telecallers, best first (answered, then calls), with their own answer rate. */
-  readonly board = computed(() =>
-    [...(this.data()?.leaderboard ?? [])]
-      .sort((a, b) => b.answered - a.answered || b.calls - a.calls)
-      .map((r, i) => ({ ...r, rank: i + 1, rate: r.calls ? Math.round((r.answered / r.calls) * 100) : 0 })));
+  /** The dashboard range these figures cover, e.g. "1 Nov - 30 Nov 2026" (from the API's period). */
+  readonly periodLabel = computed(() => {
+    const p = this.period();
+    if (!p) return 'selected period';
+    const fmt = (d: string, year: boolean) => new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) });
+    const from = p.from.slice(0, 10);
+    const to = p.to.slice(0, 10);
+    return from === to ? fmt(to, true) : `${fmt(from, false)} - ${fmt(to, true)}`;
+  });
 
   /**
    * Call volume per day: each day is one capsule - its height is the calls (against the busiest day), the green part

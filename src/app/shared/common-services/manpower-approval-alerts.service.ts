@@ -5,6 +5,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { AlertStackService } from './alert-stack.service';
 import { ApiRoutesConstants } from './api-route-constants';
 import { BellRealtimeService } from './bell-realtime.service';
+import { SOCKET_ONLY } from './realtime-mode';
 import { NotificationService } from './notification.service';
 
 const POLL_MS = 30_000;
@@ -24,13 +25,15 @@ export class ManpowerApprovalAlertsService {
   private readonly realtime = inject(BellRealtimeService);
   private timer: ReturnType<typeof setInterval> | null = null;
   private live?: Subscription;
+  private lastReadAt = 0;
 
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => this.refresh(), POLL_MS);
-    // the bell's socket reconnecting re-reads everything once; a request approved / rejected meanwhile drops out on the poll
-    this.live = this.realtime.topic$.subscribe(t => { if (t === 'all') this.refresh(); });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.refresh(); });
+    // WebSocket first: the server says `manpower` the moment a request is raised / decided; the poll is only a safety net
+    // (every 5 min while the socket is live, every 30 s when it is down)
+    this.timer = setInterval(() => { if (!this.realtime.skipPoll(this.lastReadAt)) this.refresh(); }, POLL_MS);
+    this.live = this.realtime.topic$.subscribe(t => { if (t === 'manpower' || t === 'all') this.refresh(); });
+    if (!SOCKET_ONLY) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.refresh(); });
     this.refresh();
     setTimeout(() => this.refresh(), 1500); // the first call can run before the session is ready
   }
@@ -56,6 +59,7 @@ export class ManpowerApprovalAlertsService {
       return;
     }
 
+    this.lastReadAt = Date.now();
     this.api.GET(`${ApiRoutesConstants.HR_MANPOWER}?status[]=Pending&per_page=50`).subscribe({
       next: (res: any) => {
         const rows: any[] = res?.data?.data ?? res?.data ?? [];

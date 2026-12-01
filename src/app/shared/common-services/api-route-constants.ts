@@ -180,6 +180,7 @@ export class ApiRoutesConstants {
    public static META_OAUTH_PAGES = "meta/oauth/pages";
    public static META_OAUTH_RESET = "meta/oauth/reset";
    public static META_CONNECTIONS = "meta/connections";
+   public static META_APPS = "meta/apps";
    public static META_EVENTS = "meta/events";
    public static META_LOGS = "meta/logs";
 

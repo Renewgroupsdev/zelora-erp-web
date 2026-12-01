@@ -1,12 +1,16 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiDataService } from '../../../core/http/api.service';
 import { BranchOptionsService, parseUnitKey } from '../../../shared/common-services/branch-options.service';
 import {
+  MetaApp,
+  MetaAdAccount,
+  MetaAppCredentials,
   MetaAvailablePage,
   MetaConnection,
+  MetaAdRow,
   MetaHealth,
   MetaIntegrationService,
   MetaMapping,
@@ -17,6 +21,10 @@ import { ApiRoutesConstants } from '../../../shared/common-services/api-route-co
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { PageLoader } from '../../../shared/components/page-loader/page-loader';
+
+/** A Page's ads, grouped by campaign for the card. */
+interface AdCampaign { key: string; name: string; leads: number; ads: (MetaAdRow & { key: string })[]; }
+interface PageAdsView { loading: boolean; error: string | null; adAccountId: string | null; total: number; adCount: number; campaigns: AdCampaign[]; }
 
 interface SourceOption { id: number; source_name: string; }
 
@@ -52,10 +60,26 @@ export class MetaLeadAds implements OnInit, OnDestroy {
   readonly pickerAccount = signal<string | null>(null);
   readonly pickerPages = signal<MetaAvailablePage[] | null>(null);
   readonly pickerLoading = signal(false);
+  /** Ad accounts of the signed-in Facebook login (to choose one per Page), and why the list may be empty. */
+  readonly pickerAdAccounts = signal<MetaAdAccount[]>([]);
+  readonly pickerAdNote = signal<string | null>(null);
+
+  /** "Connect Meta account" panel: which Meta app to sign in with ('new' = typed below, 'env' = the server .env app, else a saved app's id). */
+  readonly connectOpen = signal(false);
+  readonly appChoice = signal<string>('new');
+  readonly showSecret = signal(false);
+  readonly appError = signal<string | null>(null);
+  appForm = { label: '', app_id: '', app_secret: '', login_config_id: '' };
+
+  /** Server-level settings that still come from .env (the Meta App ID / Secret are entered in the panel instead). */
+  readonly serverMissing = computed(() => (this.overview()?.missing_config ?? []).filter((n) => n !== 'META_APP_ID' && n !== 'META_APP_SECRET'));
 
   readonly busy = signal<Record<string, boolean>>({});
   readonly testResults = signal<Record<number, MetaTestResult>>({});
   readonly expanded = signal<Record<number, boolean>>({});
+  /** Ads that brought leads, per connected Page (loaded with the overview), and which Pages show every campaign. */
+  readonly pageAds = signal<Record<number, PageAdsView>>({});
+  readonly adsAll = signal<Record<number, boolean>>({});
 
   /** Draft mapping per connection id, and per Page id while picking. */
   readonly drafts: Record<number, MappingDraft> = {};
@@ -96,6 +120,37 @@ export class MetaLeadAds implements OnInit, OnDestroy {
   private setOverview(o: MetaOverview): void {
     this.overview.set(o);
     o.connections.forEach((c) => this.seedDraft(c));
+    o.connections.filter((c) => c.status === 'connected').forEach((c) => this.loadAds(c.id));
+  }
+
+  /** Reads the ads / campaigns behind one Page's leads (from the leads already imported) and groups them by campaign. */
+  loadAds(id: number): void {
+    this.pageAds.update((m) => ({ ...m, [id]: { ...(m[id] ?? { adAccountId: null, total: 0, adCount: 0, campaigns: [] }), loading: true, error: null } }));
+    this.meta.pageAds(id).subscribe({
+      next: (res) => {
+        const groups = new Map<string, AdCampaign>();
+        for (const a of res.ads) {
+          const key = a.campaign_id || a.ad_id || 'none';
+          const name = a.campaign_name || (a.campaign_id ? 'Campaign ' + a.campaign_id : 'Leads without an ad (Page form)');
+          const g = groups.get(key) ?? { key, name, leads: 0, ads: [] };
+          g.leads += a.leads;
+          g.ads.push({ ...a, key: (a.ad_id || 'none') + '|' + (a.adset_name || '') });
+          groups.set(key, g);
+        }
+        const campaigns = [...groups.values()].sort((x, y) => y.leads - x.leads);
+        this.pageAds.update((m) => ({ ...m, [id]: { loading: false, error: null, adAccountId: res.ad_account_id, total: res.total_leads, adCount: res.ads.length, campaigns } }));
+      },
+      error: (err) => this.pageAds.update((m) => ({ ...m, [id]: { loading: false, error: this.errorText(err), adAccountId: null, total: 0, adCount: 0, campaigns: [] } })),
+    });
+  }
+
+  visibleCampaigns(id: number): AdCampaign[] {
+    const all = this.pageAds()[id]?.campaigns ?? [];
+    return this.adsAll()[id] ? all : all.slice(0, 3);
+  }
+
+  toggleAds(id: number): void {
+    this.adsAll.update((a) => ({ ...a, [id]: !a[id] }));
   }
 
   private replaceConnection(updated: MetaConnection): void {
@@ -170,20 +225,74 @@ export class MetaLeadAds implements OnInit, OnDestroy {
 
   // ---- authorisation + Page picker ----
 
+  /** Opens the "Connect a Meta app" panel with the most useful choice preselected (a saved app, else the .env app, else a new one). */
+  openConnect(): void {
+    const o = this.overview();
+    this.appChoice.set(o?.apps.length ? String(o.apps[0].id) : o?.env_app ? 'env' : 'new');
+    this.appError.set(null);
+    this.showSecret.set(false);
+    this.connectOpen.set(true);
+  }
+
+  closeConnect(): void {
+    this.connectOpen.set(false);
+    this.appForm = { label: '', app_id: '', app_secret: '', login_config_id: '' };
+    this.appError.set(null);
+  }
+
+  /** What the panel asks the server to connect with: a saved app, the .env app ({}), or the App ID / Secret / Configuration ID typed here. */
+  private credentials(): MetaAppCredentials | null {
+    const choice = this.appChoice();
+    if (choice === 'env') return {};
+    if (choice !== 'new') return { meta_app_id: Number(choice) };
+
+    const f = this.appForm;
+    const appId = f.app_id.trim();
+    const secret = f.app_secret.trim();
+    if (!/^\d{5,30}$/.test(appId)) { this.appError.set('Enter the App ID: a number from Meta App → Settings → Basic.'); return null; }
+    if (secret.length < 16) { this.appError.set('Enter the App Secret from Meta App → Settings → Basic.'); return null; }
+    const config = f.login_config_id.trim();
+    if (config && !/^\d{5,30}$/.test(config)) { this.appError.set('The Configuration ID is a number (Facebook Login for Business → Configurations). Leave it empty for classic Facebook Login.'); return null; }
+
+    return { app_id: appId, app_secret: secret, login_config_id: config || null, label: f.label.trim() || null };
+  }
+
   connectAccount(): void {
+    this.appError.set(null);
+    const credentials = this.credentials();
+    if (!credentials) return;
+    this.startFacebook(credentials);
+  }
+
+  /** Removes a saved Meta app (the server refuses while Pages are still connected through it). */
+  async deleteApp(app: MetaApp): Promise<void> {
+    const ok = await this.toast.confirm(`Remove ${app.label || 'App ' + app.app_id}?`, 'Its App Secret is deleted from the server. Facebook Pages are not affected.', 'Yes, remove');
+    if (!ok) return;
+    this.setBusy('app:' + app.id, true);
+    this.meta.deleteApp(app.id).subscribe({
+      next: () => { this.setBusy('app:' + app.id, false); this.toast.success('Meta app removed'); if (this.appChoice() === String(app.id)) this.appChoice.set('new'); this.load(); },
+      error: (err) => { this.setBusy('app:' + app.id, false); this.toast.error('Could not remove the app', this.errorText(err)); },
+    });
+  }
+
+  private startFacebook(credentials: MetaAppCredentials): void {
     // Open the tab now (inside the click) so the pop-up blocker allows it; it is pointed at Facebook once the URL arrives.
     const tab = window.open('', '_blank');
     this.setBusy('auth', true);
-    this.meta.startAuthorization().subscribe({
+    this.meta.startAuthorization(credentials).subscribe({
       next: (url) => {
         this.setBusy('auth', false);
+        this.appForm.app_secret = ''; // the secret now lives on the server only
+        this.connectOpen.set(false);
         if (tab) tab.location.href = url;
         else window.location.href = url; // pop-ups blocked: fall back to this tab
       },
       error: (err) => {
         tab?.close();
         this.setBusy('auth', false);
-        this.toast.error('Cannot start Meta sign-in', err?.error?.message || 'Please try again.');
+        const message = this.errorText(err);
+        this.appError.set(message); // shown in the panel next to the fields
+        this.toast.error('Cannot start Meta sign-in', message);
       },
     });
   }
@@ -195,7 +304,9 @@ export class MetaLeadAds implements OnInit, OnDestroy {
       next: () => {
         this.setBusy('auth', false);
         this.closePicker();
-        this.connectAccount();
+        // sign in again with the Meta app this authorisation was made with (no need to type its secret again)
+        const appId = this.overview()?.authorized_app_id;
+        this.startFacebook(appId ? { meta_app_id: appId } : {});
       },
       error: (err) => {
         this.setBusy('auth', false);
@@ -212,6 +323,8 @@ export class MetaLeadAds implements OnInit, OnDestroy {
         this.pickerLoading.set(false);
         this.pickerAccount.set(res.account ?? 'Facebook account');
         this.pickerPages.set(res.pages);
+        this.pickerAdAccounts.set(res.ad_accounts ?? []);
+        this.pickerAdNote.set(res.ad_accounts_note ?? null);
         res.pages.forEach((p) => (this.pickDrafts[p.page_id] ??= { branchKey: '', sourceId: null, adAccountId: '' }));
       },
       error: (err) => {
@@ -224,12 +337,14 @@ export class MetaLeadAds implements OnInit, OnDestroy {
   closePicker(): void {
     this.pickerAccount.set(null);
     this.pickerPages.set(null);
+    this.pickerAdAccounts.set([]);
+    this.pickerAdNote.set(null);
   }
 
   connectPage(page: MetaAvailablePage): void {
     const draft = this.pickDrafts[page.page_id];
     this.setBusy('connect:' + page.page_id, true);
-    this.meta.connect(page.page_id, this.toMapping(draft)).subscribe({
+    this.meta.connect(page.page_id, { ...this.toMapping(draft), ad_account_id: draft.adAccountId.trim() || null }).subscribe({
       next: ({ connection, warnings }) => {
         this.setBusy('connect:' + page.page_id, false);
         warnings.length

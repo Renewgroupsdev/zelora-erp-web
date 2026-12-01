@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import Swal from 'sweetalert2';
 import { environment } from '../../../environments/environment';
+import { SOCKET_ONLY } from './realtime-mode';
 import { AuthService } from '../../core/auth/auth.service';
 import { TabAttentionService } from './tab-attention.service';
 
@@ -33,7 +34,8 @@ export class SupportReminderService {
 
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => this.check(), TICK_MS);
+    // socket-only mode: checked when the page opens, not every minute
+    if (!SOCKET_ONLY) this.timer = setInterval(() => this.check(), TICK_MS);
     setTimeout(() => this.check(), 4000); // let the session and the first page settle
   }
 

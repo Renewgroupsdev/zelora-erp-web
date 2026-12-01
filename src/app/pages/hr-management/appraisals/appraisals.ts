@@ -13,8 +13,10 @@ import { BonusType } from '../../../shared/models/hr.model';
 import { downloadExcel, escapeHtml, fileStamp, printDocument } from '../../../shared/utils/export.util';
 import { displayDate, inr, monthKey, monthLabel } from '../../../shared/utils/format.util';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
+import { reviewPrompt } from '../../../shared/utils/prompt.util';
 import { HrListBase } from '../hr-list-base';
 import { AppraisalForm } from './appraisal-form/appraisal-form';
+import { AppraisalReview } from './appraisal-review/appraisal-review';
 
 type View = 'appraisals' | 'bonus';
 
@@ -62,13 +64,12 @@ export class Appraisals extends HrListBase implements OnInit {
   readonly stats = computed<DetailCardData[]>(() => {
     const list = this.hr.appraisals();
     const released = list.filter(a => a.status === 'Released');
-    const avgInc = released.length ? released.reduce((s, a) => s + a.incrementPercent, 0) / released.length : 0;
     const year = String(new Date().getFullYear());
     return [
       { label: 'Pending Approval', value: list.filter(a => a.status === 'Draft').length, icon: 'bi-hourglass-split', iconVariant: 'orange' },
+      { label: 'Awaiting HR Release', value: list.filter(a => a.status === 'Approved').length, icon: 'bi-send', iconVariant: 'blue' },
       { label: 'Released', value: released.length, icon: 'bi-send-check', iconVariant: 'green' },
-      { label: 'Avg Increment', value: `${avgInc.toFixed(1)}%`, icon: 'bi-graph-up-arrow', iconVariant: 'blue' },
-      { label: `Bonus ${year}`, value: inr(this.hr.bonuses().filter(b => b.payMonth.startsWith(year)).reduce((s, b) => s + b.amount, 0)), icon: 'bi-gift', iconVariant: 'purple' },
+      { label: `Bonus ${year}`, value: inr(this.hr.bonuses().filter(b => b.payMonth.startsWith(year) && ['Released', 'Paid'].includes(b.status)).reduce((s, b) => s + b.amount, 0)), icon: 'bi-gift', iconVariant: 'purple' },
     ];
   });
 
@@ -99,7 +100,7 @@ export class Appraisals extends HrListBase implements OnInit {
 
   private filtersFor(view: View): FilterOption[] {
     return [
-      { key: 'status', label: 'Status', options: view === 'appraisals' ? ['Draft', 'Approved', 'Released'] : ['Approved', 'Paid'] },
+      { key: 'status', label: 'Status', options: view === 'appraisals' ? ['Draft', 'Approved', 'Released', 'Rejected'] : ['Pending', 'Approved', 'Released', 'Paid', 'Rejected'] },
       { key: 'source', label: 'Department', options: this.hr.departments },
       { key: 'branch', label: 'Branch', options: this.hr.branches, multiSelect: true },
     ];
@@ -119,20 +120,26 @@ export class Appraisals extends HrListBase implements OnInit {
     if (this.view() === 'bonus') {
       return this.hr.bonuses().map(b => {
         const e = b.employee;
+        // A bonus raised with an appraisal follows that appraisal; one raised on its own is reviewed here.
+        const actions: QuickAction[] = [];
+        if (!b.appraisalId && b.status === 'Pending' && this.hr.canApproveAppraisal()) actions.push({ key: 'bonus-review', icon: 'bi-check2-square', label: 'Approve / Reject bonus', variant: 'primary' });
+        if (!b.appraisalId && b.status === 'Approved' && this.hr.canReleaseAppraisal()) actions.push({ key: 'bonus-release', icon: 'bi-send-check', label: 'Release bonus for payroll', variant: 'primary' });
         return {
           id: b.id, employee: e?.name || '-', branch: e?.branch || '-', department: e?.department || '-',
           type: b.type, reason: b.reason, payMonth: monthLabel(b.payMonth), __payMonth: b.payMonth,
-          amount: inr(b.amount), __amount: b.amount, status: b.status,
+          amount: inr(b.amount), __amount: b.amount, status: b.status, actions,
         };
       });
     }
 
-    const canApprove = this.hr.canApprove();
+    const canApprove = this.hr.canApproveAppraisal();
+    const canRelease = this.hr.canReleaseAppraisal();
     return this.hr.appraisals().map(a => {
       const e = a.employee;
       const actions: QuickAction[] = [];
-      if (a.status === 'Draft' && canApprove) actions.push({ key: 'approve', icon: 'bi-check2-square', label: 'Approve', variant: 'primary' });
-      if (a.status === 'Approved' && canApprove) actions.push({ key: 'release', icon: 'bi-send-check', label: 'Release & revise salary', variant: 'primary' });
+      if (a.status === 'Draft' && canApprove) actions.push({ key: 'approve', icon: 'bi-check2-square', label: 'Review: approve / reject', variant: 'primary' });
+      if (a.status === 'Approved' && canRelease) actions.push({ key: 'release', icon: 'bi-send-check', label: 'Release & revise salary', variant: 'primary' });
+      actions.push({ key: 'view', icon: 'bi-eye', label: 'View full details' });
       actions.push({ key: 'letter', icon: 'bi-file-earmark-pdf-fill', label: 'Appraisal letter' });
       return {
         id: a.id,
@@ -177,13 +184,29 @@ export class Appraisals extends HrListBase implements OnInit {
         return { empId: v('b-emp'), type: v('b-type') as BonusType, amount: Number(v('b-amt')), payMonth: v('b-month'), reason: v('b-reason').trim() || `${v('b-type')} bonus` };
       },
     });
-    if (result.isConfirmed && result.value) this.done(this.hr.addBonus(result.value), 'Bonus added');
+    if (result.isConfirmed && result.value) this.done(this.hr.addBonus(result.value), 'Bonus submitted for approval');
   }
 
-  onQuickAction(event: { row: TableRow; action: string }): void {
+  async onQuickAction(event: { row: TableRow; action: string }): Promise<void> {
     const id = String(event.row['id']);
-    if (event.action === 'approve') this.done(this.hr.approveAppraisal(id), 'Appraisal approved');
-    if (event.action === 'release') this.done(this.hr.releaseAppraisal(id), 'Appraisal released and salary revised');
+    const who = String(event.row['employee']);
+
+    // review (admin), release (HR) and view all open the full details: the decision buttons there follow the role
+    if (event.action === 'approve' || event.action === 'release' || event.action === 'view') {
+      this.openDialog(AppraisalReview, { id }, '980px');
+      return;
+    }
+    if (event.action === 'bonus-review') {
+      const decision = await reviewPrompt(`Bonus · ${who}`, `${event.row['type']} bonus ${event.row['amount']} with the payroll of ${event.row['payMonth']}. ${event.row['reason']}`);
+      if (decision) this.done(this.hr.reviewBonus(id, decision.approve, decision.remarks), decision.approve ? 'Bonus approved. HR can release it now.' : 'Bonus rejected');
+    }
+    if (event.action === 'bonus-release') {
+      const ask = await Swal.fire({
+        icon: 'question', title: `Release the bonus of ${who}?`, text: `${event.row['amount']} is paid with the payroll of ${event.row['payMonth']}.`,
+        showCancelButton: true, confirmButtonText: 'Release', confirmButtonColor: '#0f9d58',
+      });
+      if (ask.isConfirmed) this.done(this.hr.releaseBonus(id), 'Bonus released for payroll');
+    }
     if (event.action === 'letter') this.hr.openAppraisalLetter(id);
   }
 

@@ -129,6 +129,32 @@ export class NotificationService {
     return fresh.length;
   }
 
+  /**
+   * Leave / permission requests waiting for approval (HR and the branch manager), one notification each (id LVR-<id>). It keeps its
+   * read state while the request is pending and leaves the bell once it is approved, rejected or withdrawn. Returns how many are new.
+   */
+  syncLeaveApprovals(requests: { id: number; requestNo: string; kind: 'Leave' | 'Permission'; leaveType: string; employee: string; branch: string; from: string; to: string; at: Date }[]): number {
+    const known = new Set(this._notifications().filter(n => n.id.startsWith('LVR-')).map(n => n.id));
+    const keep = new Set(requests.map(r => `LVR-${r.id}`));
+    const fresh = requests.filter(r => !known.has(`LVR-${r.id}`));
+
+    this._notifications.update(list => [
+      ...fresh.map((r): AppNotification => ({
+        id: `LVR-${r.id}`,
+        type: 'hr',
+        title: `${r.kind} request ${r.requestNo} needs approval`,
+        message: `${r.employee}${r.branch ? ' (' + r.branch + ')' : ''} applied for ${r.kind === 'Leave' ? r.leaveType || 'leave' : 'permission'}`
+          + `${r.from ? ' on ' + r.from : ''}${r.to && r.to !== r.from ? ' to ' + r.to : ''}. Click to approve or reject.`,
+        timestamp: r.at,
+        read: false,
+        link: '/app/hr/leave-permission',
+      })),
+      ...list.filter(n => !n.id.startsWith('LVR-') || keep.has(n.id)),
+    ].sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()));
+
+    return fresh.length;
+  }
+
   /** Purchase requests waiting for the head office (one notification each, id PRQ-<id>); it leaves the bell once the request is decided. Returns how many are new. */
   syncPurchaseApprovals(requests: { id: string; requestNo: string; branch: string; items: number; by: string; at: Date; urgent?: boolean }[]): { fresh: number; urgent: number } {
     const known = new Set(this._notifications().filter(n => n.id.startsWith('PRQ-')).map(n => n.id));
