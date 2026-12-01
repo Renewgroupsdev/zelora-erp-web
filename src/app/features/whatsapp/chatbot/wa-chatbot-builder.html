@@ -1,0 +1,358 @@
+@if (loading()) {
+  <div class="wa-card pad"><div class="wa-skeleton" style="height: 420px"></div></div>
+} @else if (flow(); as f) {
+  <div class="builder">
+    <!-- ======================= top bar ======================= -->
+    <div class="wa-card topbar">
+      <button type="button" class="wa-btn sm ghost" (click)="back()" aria-label="Back to the chat bot list"><i class="bi bi-arrow-left"></i></button>
+      <div class="title">
+        <h1>{{ flowName() || 'Untitled flow' }}</h1>
+        <div class="sub">
+          <span [class]="'wa-pill ' + STATUS[f.status].pill">{{ STATUS[f.status].label }}</span>
+          <span><i class="bi bi-meta"></i> {{ f.account?.name }}</span>
+          <span>{{ nodes().length }} template(s) · {{ edges().length }} connection(s)</span>
+          @if (dirty()) { <span class="changed"><i class="bi bi-circle-fill"></i> Unsaved changes</span> }
+          @else if (f.updated_at) { <span>Saved {{ f.updated_at | date: 'd MMM, h:mm a' }}</span> }
+        </div>
+      </div>
+      <div class="tools">
+        <button type="button" class="wa-btn sm" (click)="autoArrange()" [disabled]="!canEdit() || !nodes().length" title="Auto arrange"><i class="bi bi-grid-1x2"></i> Arrange</button>
+        <button type="button" class="wa-btn sm" (click)="openSimulator()" [disabled]="!nodes().length"><i class="bi bi-phone"></i> Preview</button>
+        @if (canEdit()) {
+          <button type="button" class="wa-btn sm" (click)="save()" [disabled]="saving()"><i class="bi" [class.bi-floppy]="!saving()" [class.bi-arrow-repeat]="saving()" [class.spin]="saving()"></i> {{ f.status === 'active' ? 'Save' : 'Save as draft' }}</button>
+        }
+        @if (canActivate()) {
+          @if (f.status === 'active') {
+            <button type="button" class="wa-btn sm" (click)="deactivate()" [disabled]="busy()"><i class="bi bi-pause-fill"></i> Deactivate</button>
+          } @else {
+            <button type="button" class="wa-btn sm primary" (click)="activate()" [disabled]="busy() || saving()"><i class="bi bi-play-fill"></i> Activate flow</button>
+          }
+        }
+        @if (canSend() && f.status === 'active') {
+          <button type="button" class="wa-btn sm primary" (click)="openSend()"><i class="bi bi-send-fill"></i> Send to customer</button>
+        }
+      </div>
+    </div>
+
+    <div class="workspace">
+      <!-- ======================= left: templates ======================= -->
+      <aside class="wa-card palette" aria-label="Available templates">
+        <div class="pal-head">
+          <h2>Available templates</h2>
+          @if (canEdit()) {
+            <button type="button" class="wa-btn sm ghost" (click)="syncTemplates()" [disabled]="syncing()" title="Sync from Meta" aria-label="Sync templates from Meta">
+              <i class="bi bi-arrow-repeat" [class.spin]="syncing()"></i>
+            </button>
+          }
+        </div>
+        <input class="wa-input sm" type="search" placeholder="Search templates" [ngModel]="query()" (ngModelChange)="query.set($event)" aria-label="Search templates" />
+        <div class="row2">
+          <select class="wa-input sm" [ngModel]="language()" (ngModelChange)="language.set($event)" aria-label="Language">
+            <option value="">All languages</option>
+            @for (l of languages(); track l) { <option [value]="l">{{ l }}</option> }
+          </select>
+          <select class="wa-input sm" [ngModel]="approval()" (ngModelChange)="approval.set($event)" aria-label="Approval status">
+            <option value="">Any status</option>
+            <option value="APPROVED">Approved</option>
+            <option value="PENDING">In review</option>
+            <option value="REJECTED">Rejected</option>
+          </select>
+        </div>
+        <div class="pal-list">
+          @for (t of sidebar(); track t.id) {
+            <button type="button" class="pal-item" [class.off]="t.status !== 'APPROVED'" [class.used]="onCanvas().has(t.id)" [draggable]="canEdit()"
+              (dragstart)="onTemplateDrag($event, t)" (click)="addTemplate(t.id)" [disabled]="!canEdit()"
+              [title]="onCanvas().has(t.id) ? 'On the canvas - click to find it' : 'Drag onto the canvas, or click to add'">
+              <span class="ico"><i class="bi bi-chat-square-text"></i></span>
+              <span class="tpl-name">
+                <span class="nm">{{ t.name }}</span>
+                <small>{{ t.language }} · {{ t.category | lowercase }} · {{ templateButtonsCount(t) }}</small>
+              </span>
+              @if (onCanvas().has(t.id)) { <i class="bi bi-check2-circle used-ico" aria-label="On the canvas"></i> }
+              @else if (t.status !== 'APPROVED') { <span class="wa-pill plain mini" [class]="'wa-pill plain mini ' + statusPill(t.status)">{{ t.status | lowercase }}</span> }
+            </button>
+          } @empty {
+            <p class="note">No template matches. Create templates on the Message Templates tab, then sync.</p>
+          }
+        </div>
+      </aside>
+
+      <!-- ======================= canvas ======================= -->
+      <div class="wa-card canvas" #viewport (pointerdown)="onViewportDown($event)" (wheel)="onWheel($event)" (dragover)="onDragOver($event)" (drop)="onDrop($event)"
+        role="application" aria-label="Flow canvas">
+        <div class="world" [style.transform]="'translate(' + view().x + 'px,' + view().y + 'px) scale(' + view().zoom + ')'">
+          <svg class="edges" aria-hidden="true">
+            <defs>
+              <marker id="cb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#128c7e" />
+              </marker>
+            </defs>
+            @for (p of paths(); track p.index) {
+              <g class="edge" [class.sel]="selection()?.kind === 'edge' && $any(selection()).index === p.index">
+                <path class="hit" [attr.d]="p.d" (pointerdown)="onEdgeDown($event, p.index)" />
+                <path class="line" [attr.d]="p.d" marker-end="url(#cb-arrow)" />
+              </g>
+            }
+            @if (connectPath(); as d) { <path class="line temp" [attr.d]="d" /> }
+          </svg>
+
+          @for (n of nodes(); track n.key) {
+            @let t = templateOf(n);
+            <div class="node" [attr.data-node]="n.key" [class.sel]="selection()?.kind === 'node' && $any(selection()).key === n.key"
+              [class.err]="errorsByNode().has(n.key)" [class.start]="startKey() === n.key" [class.drop]="!!connecting() && connecting()!.from !== n.key"
+              [style.left.px]="n.x" [style.top.px]="n.y" [style.width.px]="NODE_W" (pointerdown)="onNodeDown($event, n)">
+              <span class="in" aria-hidden="true"></span>
+              <div class="nhead" [style.height.px]="HEADER_H">
+                <span class="ico"><i class="bi" [class.bi-flag-fill]="startKey() === n.key" [class.bi-chat-square-text-fill]="startKey() !== n.key"></i></span>
+                <strong [title]="n.template_name">{{ n.template_name }}</strong>
+                @if (startKey() === n.key) { <span class="start-badge">START</span> }
+                @if (errorsByNode().get(n.key); as errs) { <span class="badge" [title]="errs.join('\n')">{{ errs.length }}</span> }
+                @if (t && t.status !== 'APPROVED') { <span [class]="'wa-pill plain mini ' + statusPill(t.status)">{{ t.status | lowercase }}</span> }
+              </div>
+              <div class="ninfo" [style.height.px]="INFO_H">{{ t?.body || 'Template not found - sync or remove it' }}</div>
+              <div class="nports">
+                @for (p of ports().get(n.key) ?? []; track p.index) {
+                  <div class="port" [class.static]="!p.connectable" [style.height.px]="PORT_H">
+                    <i class="bi" [class]="buttonIcon(p.type)" aria-hidden="true"></i>
+                    <span class="plabel" [title]="p.text">{{ p.text }}</span>
+                    @if (p.connectable) {
+                      <span class="ptarget">{{ p.target ? '→ ' + nodeLabel(p.target) : 'ends' }}</span>
+                      <span class="out" [class.linked]="!!p.target" (pointerdown)="onPortDown($event, n, p.index)" [title]="'Drag to the template that “' + p.text + '” sends'"></span>
+                    } @else {
+                      <span class="ptarget muted">{{ buttonKind(p.type) }}</span>
+                    }
+                  </div>
+                } @empty {
+                  <div class="port empty" [style.height.px]="PORT_H">No buttons · conversation ends</div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        @if (!nodes().length) {
+          <div class="hint wa-card"><i class="bi bi-hand-index-thumb"></i><span>Drag a template from the left onto the canvas. Then drag each button's dot onto the template it should send.</span></div>
+        }
+        <div class="zoom" (pointerdown)="$event.stopPropagation()">
+          <button type="button" (click)="zoomBy(1 / 1.2)" aria-label="Zoom out"><i class="bi bi-dash-lg"></i></button>
+          <span>{{ Math.round(view().zoom * 100) }}%</span>
+          <button type="button" (click)="zoomBy(1.2)" aria-label="Zoom in"><i class="bi bi-plus-lg"></i></button>
+          <button type="button" (click)="fit()" aria-label="Fit to screen" title="Fit"><i class="bi bi-arrows-fullscreen"></i></button>
+        </div>
+      </div>
+
+      <!-- ======================= right: configuration ======================= -->
+      <aside class="wa-card props" aria-label="Configuration">
+        @if (selectedNode(); as n) {
+          @let t = selectedTemplate();
+          <div class="props-head">
+            <span class="ico"><i class="bi bi-chat-square-text-fill"></i></span>
+            <div>
+              <strong>{{ n.template_name }}</strong>
+              <small>{{ n.template_language }} · {{ t?.category ?? '-' }}</small>
+            </div>
+            @if (t) { <span [class]="'wa-pill ' + statusPill(t.status)">{{ t.status }}</span> }
+          </div>
+
+          @if (errorsByNode().get(n.key); as errs) {
+            <div class="wa-alert red"><i class="bi bi-exclamation-octagon-fill"></i><div>@for (e of errs; track $index) { <div>{{ e }}</div> }</div></div>
+          }
+
+          @if (startKey() === n.key) {
+            <div class="wa-alert info"><i class="bi bi-flag-fill"></i><span>Starting template: the first message customers receive.</span></div>
+          } @else if (canEdit()) {
+            <button type="button" class="wa-btn sm" (click)="setStart(n)"><i class="bi bi-flag"></i> Make this the starting template</button>
+          }
+
+          @if (preview(); as pm) {
+            <h3>WhatsApp preview</h3>
+            <div class="preview"><app-wa-template-preview [model]="pm" /></div>
+          }
+
+          @if (headerInfo(t); as h) {
+            <h3>Header</h3>
+            <p class="note">
+              {{ h.format === 'TEXT' ? 'Text: ' + (h.text ?? '') : (h.format | titlecase) + ' header' }}
+              @if (h.format !== 'TEXT' && h.link) { · <a [href]="h.link" target="_blank" rel="noopener">sample media</a> }
+            </p>
+          }
+
+          <!-- send values -->
+          @if (t && (t.parameters.header || t.parameters.body || t.parameters.buttons.length)) {
+            <h3>Values sent with this template</h3>
+            <fieldset [disabled]="!canEdit()">
+              @if (t.parameters.header?.type === 'text') {
+                <label class="wa-field"><span>Header value</span>
+                  <input class="wa-input sm" [ngModel]="n.parameters?.header?.text ?? ''" (ngModelChange)="setParam('header', 'text', $event)" [placeholder]="t.parameters.header?.example ?? ''" />
+                </label>
+              } @else if (t.parameters.header) {
+                <label class="wa-field"><span>{{ t.parameters.header.type | titlecase }} link (https)</span>
+                  <input class="wa-input sm" type="url" [ngModel]="n.parameters?.header?.link ?? ''" (ngModelChange)="setParam('header', 'link', $event)" placeholder="https://..." />
+                  <small>Public link to the {{ t.parameters.header.type }} sent in the header.</small>
+                </label>
+                @if (t.parameters.header.type === 'document') {
+                  <label class="wa-field"><span>File name</span>
+                    <input class="wa-input sm" [ngModel]="n.parameters?.header?.filename ?? ''" (ngModelChange)="setParam('header', 'filename', $event)" placeholder="brochure.pdf" />
+                  </label>
+                }
+              }
+              @for (i of range(t.parameters.body); track i) {
+                <label class="wa-field"><span>Body {{ varLabel(i) }}</span>
+                  <input class="wa-input sm" [ngModel]="n.parameters?.body?.[i] ?? ''" (ngModelChange)="setParam('body', i, $event)" [placeholder]="t.parameters.body_examples?.[i] ?? ''" />
+                </label>
+                <div class="chips">@for (p of PLACEHOLDERS; track p) { <button type="button" class="chip" (click)="addPlaceholder(i, p)">{{ p }}</button> }</div>
+              }
+              @for (b of t.parameters.buttons; track b.index) {
+                <label class="wa-field"><span>Button {{ b.index + 1 }} {{ b.type === 'copy_code' ? 'coupon code' : 'link value' }}</span>
+                  <input class="wa-input sm" [ngModel]="n.parameters?.buttons?.[b.index] ?? ''" (ngModelChange)="setParam('buttons', b.index, $event)" [placeholder]="b.example ?? ''" />
+                </label>
+              }
+              <small class="note">{{ '{name}' }} and {{ '{phone}' }} become each customer's own.</small>
+            </fieldset>
+          }
+
+          <!-- buttons and their destinations -->
+          <h3>Buttons</h3>
+          @for (p of ports().get(n.key) ?? []; track p.index) {
+            <div class="dest">
+              <span class="dest-label"><i class="bi" [class]="buttonIcon(p.type)"></i> {{ p.text }}</span>
+              @if (p.connectable) {
+                <select class="wa-input sm" [ngModel]="p.target ?? ''" (ngModelChange)="pickDestination(n, p.index, $event)" [disabled]="!canEdit()" [attr.aria-label]="'Next template for ' + p.text">
+                  <option value="">— Ends the conversation —</option>
+                  <optgroup label="On the canvas">
+                    @for (o of nodes(); track o.key) { <option [value]="o.key">{{ o.template_name }}{{ o.key === n.key ? ' (same template)' : '' }}</option> }
+                  </optgroup>
+                  @if (canEdit() && addable().length) {
+                    <optgroup label="Add to the canvas">
+                      @for (a of addable(); track a.id) { <option [value]="'tpl:' + a.id">＋ {{ a.name }}{{ a.status !== 'APPROVED' ? ' (' + a.status.toLowerCase() + ')' : '' }}</option> }
+                    </optgroup>
+                  }
+                </select>
+              } @else {
+                <span class="dest-static">{{ buttonKind(p.type) }}{{ p.url ? ': ' + p.url : p.phone_number ? ': ' + p.phone_number : '' }}</span>
+              }
+            </div>
+          } @empty {
+            <p class="note">This template has no buttons: the conversation ends after it.</p>
+          }
+          @if (hasStaticButtons(n.key)) {
+            <p class="note">Website, call and copy-code buttons are handled by WhatsApp itself; only quick replies can lead to another template.</p>
+          }
+
+          @if (canEdit()) {
+            <div class="props-actions">
+              <button type="button" class="wa-btn sm danger" (click)="removeNode(n.key)"><i class="bi bi-trash3"></i> Remove from flow</button>
+            </div>
+          }
+        } @else if (selectedEdge(); as e) {
+          <div class="props-head">
+            <span class="ico edge-ico"><i class="bi bi-bezier2"></i></span>
+            <div><strong>Connection</strong><small>When the customer clicks the button, the next template is sent.</small></div>
+          </div>
+          <dl class="facts">
+            <dt>From</dt><dd>{{ nodeLabel(e.source) }}</dd>
+            <dt>Button</dt><dd>{{ (ports().get(e.source) ?? [])[e.button_index]?.text ?? '#' + (e.button_index + 1) }}</dd>
+            <dt>Sends</dt><dd>{{ nodeLabel(e.target) }}</dd>
+          </dl>
+          @if (canEdit()) {
+            <div class="props-actions"><button type="button" class="wa-btn sm danger" (click)="deleteSelected()"><i class="bi bi-scissors"></i> Delete connection</button></div>
+          }
+        } @else {
+          <!-- flow configuration -->
+          <h3>Flow configuration</h3>
+          <fieldset [disabled]="!canEdit()">
+            <label class="wa-field"><span>Flow name</span>
+              <input class="wa-input sm" [ngModel]="flowName()" (ngModelChange)="flowName.set($event); changed()" maxlength="150" />
+            </label>
+            <label class="wa-field"><span>Description</span>
+              <textarea class="wa-input sm" rows="2" [ngModel]="description()" (ngModelChange)="description.set($event); changed()" maxlength="2000"></textarea>
+            </label>
+            <label class="wa-field"><span>WhatsApp Business account</span>
+              <input class="wa-input sm" [value]="f.account?.name ?? ''" disabled />
+            </label>
+            <label class="wa-field"><span>WhatsApp phone number</span>
+              <select class="wa-input sm" [ngModel]="phoneNumberId()" (ngModelChange)="phoneNumberId.set($event); changed()">
+                <option [ngValue]="null">Any number of this account</option>
+                @for (p of accountNumbers(); track p.id) { <option [ngValue]="p.id">{{ p.label }}</option> }
+              </select>
+            </label>
+            <label class="wa-field"><span>Starting template</span>
+              <select class="wa-input sm" [ngModel]="startTemplateId()" (ngModelChange)="startTemplateId.set($event); changed()">
+                <option [ngValue]="null">Choose…</option>
+                @for (n of nodes(); track n.key) { <option [ngValue]="n.template_id">{{ n.template_name }}</option> }
+              </select>
+              <small>Only templates on the canvas can start the flow.</small>
+            </label>
+            <label class="wa-field"><span>Starts when</span>
+              <select class="wa-input sm" [ngModel]="trigger()" (ngModelChange)="trigger.set($event); changed()">
+                @for (tr of TRIGGERS; track tr[0]) { <option [value]="tr[0]">{{ tr[1] }}</option> }
+              </select>
+            </label>
+            @if (trigger() === 'keyword') {
+              <label class="wa-field"><span>Keywords (comma separated)</span>
+                <input class="wa-input sm" [ngModel]="keywords()" (ngModelChange)="keywords.set($event); changed()" placeholder="hi, offer, price" />
+              </label>
+            }
+          </fieldset>
+
+          <h3>Validation</h3>
+          @if (!issues()) {
+            <p class="note">Save to check the flow.</p>
+          } @else {
+            @if (!issues()!.errors.length) {
+              <div class="wa-alert info"><i class="bi bi-check-circle-fill"></i><span>{{ f.status === 'active' ? 'The flow is live and valid.' : 'Ready to activate.' }}</span></div>
+            } @else {
+              <div class="wa-alert red"><i class="bi bi-exclamation-octagon-fill"></i><span>{{ issues()!.errors.length }} problem(s) block activation.</span></div>
+              <ul class="issues">
+                @for (e of issues()!.errors; track $index) {
+                  <li>@if (e.node_key) { <button type="button" class="link" (click)="selectNode(e.node_key!)">{{ nodeLabel(e.node_key) }}</button>: } {{ e.message }}</li>
+                }
+              </ul>
+            }
+            @if (issues()!.warnings.length) {
+              <ul class="issues warn">
+                @for (w of issues()!.warnings; track $index) { <li>{{ w.message }}</li> }
+              </ul>
+            }
+          }
+
+          <h3>Shortcuts</h3>
+          <ul class="keys">
+            <li>Drag a button's dot onto a template to connect it</li>
+            <li><kbd>Delete</kbd> removes the selected template / connection</li>
+            <li><kbd>Ctrl</kbd> + <kbd>S</kbd> saves · wheel zooms · drag the background to pan</li>
+          </ul>
+        }
+      </aside>
+    </div>
+  </div>
+
+  @if (simulation(); as sim) {
+    <app-wa-chatbot-simulator [preview]="sim" (closed)="simulation.set(null)" />
+  }
+
+  @if (sendOpen()) {
+    <div class="dialog-backdrop" (click)="sendOpen.set(false)"></div>
+    <div class="dialog wa-card" role="dialog" aria-modal="true" aria-labelledby="cb-send-title">
+      <h2 id="cb-send-title">Send the starting template</h2>
+      <p class="note">The customer receives <strong>{{ nodeLabel(startKey()) }}</strong>. Each button they click then sends the next template automatically.</p>
+      <label class="wa-field"><span>From business number</span>
+        <select class="wa-input" [(ngModel)]="sendPhoneId">
+          @for (p of accountNumbers(); track p.id) {
+            @if (!phoneNumberId() || p.id === phoneNumberId()) { <option [ngValue]="p.id">{{ p.label }}</option> }
+          }
+        </select>
+      </label>
+      <label class="wa-field"><span>Customer WhatsApp number</span>
+        <input class="wa-input" [(ngModel)]="sendTo" placeholder="+91 98400 11111" inputmode="tel" autofocus />
+      </label>
+      <label class="wa-field"><span>Customer name (optional)</span>
+        <input class="wa-input" [(ngModel)]="sendName" maxlength="100" />
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="wa-btn" (click)="sendOpen.set(false)">Cancel</button>
+        <button type="button" class="wa-btn primary" [disabled]="!sendPhoneId || !sendTo.trim() || busy()" (click)="send()"><i class="bi bi-send-fill"></i> Send</button>
+      </div>
+    </div>
+  }
+}

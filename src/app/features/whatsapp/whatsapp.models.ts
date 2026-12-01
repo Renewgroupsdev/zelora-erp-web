@@ -274,7 +274,7 @@ export interface WaConversation {
   created_at: string | null;
 }
 
-// automation flows: see automation/automation.models.ts
+// chat bot flows: see chatbot/chatbot.models.ts
 
 // ---- Click-to-WhatsApp ads ----
 
