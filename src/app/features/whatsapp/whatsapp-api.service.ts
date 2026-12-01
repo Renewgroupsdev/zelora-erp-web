@@ -2,7 +2,6 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiDataService } from '../../core/http/api.service';
 import { ApiRoutesConstants } from '../../shared/common-services/api-route-constants';
-import { AutoAnalytics, AutoCatalog, AutoFlowDetail, AutoFlowSummary, AutoJourneyDetail, AutoJourneyPage, AutoLogEntry, AutoValidation, AutoVersion } from './automation/automation.models';
 import {
   WaAccount,
   WaWebhookCheck,
@@ -126,6 +125,11 @@ export class WhatsAppApiService {
     return this.api.POST(`${this.R.WA_ACCOUNTS}/${accountId}/templates/sync`, {}) as Observable<any>;
   }
 
+  /** Syncs templates from Meta for one account, or for every connected account the user may see (no duplicates). */
+  syncAllTemplates(accountId?: number | null): Observable<{ success: boolean; message: string; data: { created: number; updated: number; removed: number; failed: string[] } }> {
+    return this.api.POST(this.R.WA_TEMPLATES_SYNC, accountId ? { account_id: accountId } : {}) as Observable<any>;
+  }
+
   uploadTemplateSample(accountId: number, type: string, file: File): Observable<{ data: { handle: string } }> {
     const form = new FormData();
     form.append('type', type);
@@ -196,8 +200,25 @@ export class WhatsAppApiService {
     return (this.api.GET('whatsapp/ad-leads' + this.qs(params)) as Observable<any>).pipe(map(r => r.data));
   }
 
-  conversationMessages(id: number, params: { before_id?: number; after_id?: number; limit?: number } = {}): Observable<{ messages: WaMessage[]; conversation: WaConversation }> {
-    return (this.api.GET(`${this.R.WA_CONVERSATIONS}/${id}/messages` + this.qs(params as any)) as Observable<any>).pipe(map(r => ({ messages: r?.data ?? [], conversation: r?.meta?.conversation })));
+  conversationMessages(id: number, params: { before_id?: number; after_id?: number; limit?: number } = {}): Observable<{ messages: WaMessage[]; conversation: WaConversation; simulator: boolean }> {
+    return (this.api.GET(`${this.R.WA_CONVERSATIONS}/${id}/messages` + this.qs(params as any)) as Observable<any>).pipe(map(r => ({ messages: r?.data ?? [], conversation: r?.meta?.conversation, simulator: !!r?.meta?.simulator })));
+  }
+
+  /** Test tool (backend config whatsapp.simulator): a customer reply typed in the inbox; nothing is sent to WhatsApp. */
+  simulateInbound(id: number, body: { kind: 'text' | 'image' | 'button'; text?: string; caption?: string; image?: File; button_text?: string; button_payload?: string; context_wamid?: string }): Observable<{ data: WaMessage }> {
+    const form = new FormData();
+    Object.entries(body).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') form.append(k, v as any); });
+    return this.api.POST(`${this.R.WA_CONVERSATIONS}/${id}/simulate-inbound`, form) as Observable<any>;
+  }
+
+  /** "Delete for me": hides the message in the inbox (WhatsApp cannot delete it on the customer's phone). */
+  deleteMessage(conversationId: number, messageId: number): Observable<{ data: { id: number; conversation: WaConversation } }> {
+    return this.api.Delete(`${this.R.WA_CONVERSATIONS}/${conversationId}/messages/${messageId}`, {}) as Observable<any>;
+  }
+
+  /** "Delete chat": hides the chat and its messages until the customer writes again. */
+  deleteChat(conversationId: number): Observable<unknown> {
+    return this.api.Delete(`${this.R.WA_CONVERSATIONS}/${conversationId}`, {}) as Observable<any>;
   }
 
   sendInConversation(id: number, body: any): Observable<{ success: boolean; message?: string; data: WaMessage }> {
@@ -215,81 +236,6 @@ export class WhatsAppApiService {
   /** Media of a message as a Blob (the API proxies Meta and keeps a copy). */
   mediaBlob(messageId: number): Observable<Blob> {
     return this.api.GET_BLOB(`${this.R.WA_MESSAGES}/${messageId}/media`) as Observable<Blob>;
-  }
-
-  // ---- automation flows (visual builder) ----
-
-  automations(params: { account_id?: number | null; status?: string | null; search?: string } = {}): Observable<AutoFlowSummary[]> {
-    return (this.api.GET(this.R.WA_AUTOMATIONS + this.qs(params)) as Observable<any>).pipe(map(r => r?.data ?? []));
-  }
-
-  automationCatalog(accountId: number): Observable<AutoCatalog> {
-    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/catalog${this.qs({ account_id: accountId })}`) as Observable<any>).pipe(map(r => r.data));
-  }
-
-  automation(id: number): Observable<AutoFlowDetail> {
-    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/${id}`) as Observable<any>).pipe(map(r => r.data));
-  }
-
-  createAutomation(body: any): Observable<{ message: string; data: AutoFlowDetail }> {
-    return this.api.POST(this.R.WA_AUTOMATIONS, body) as Observable<any>;
-  }
-
-  updateAutomation(id: number, body: any): Observable<{ message: string; data: AutoFlowDetail }> {
-    return this.api.PUT(`${this.R.WA_AUTOMATIONS}/${id}`, body) as Observable<any>;
-  }
-
-  validateAutomation(id: number): Observable<AutoValidation> {
-    return (this.api.POST(`${this.R.WA_AUTOMATIONS}/${id}/validate`, {}) as Observable<any>).pipe(map(r => r.data));
-  }
-
-  publishAutomation(id: number, activate: boolean): Observable<{ message: string; data: AutoFlowDetail }> {
-    return this.api.POST(`${this.R.WA_AUTOMATIONS}/${id}/publish`, { activate }) as Observable<any>;
-  }
-
-  setAutomationStatus(id: number, status: 'active' | 'paused' | 'archived'): Observable<{ message: string; data: AutoFlowDetail }> {
-    return this.api.POST(`${this.R.WA_AUTOMATIONS}/${id}/status`, { status }) as Observable<any>;
-  }
-
-  duplicateAutomation(id: number): Observable<{ message: string; data: AutoFlowDetail }> {
-    return this.api.POST(`${this.R.WA_AUTOMATIONS}/${id}/duplicate`, {}) as Observable<any>;
-  }
-
-  deleteAutomation(id: number): Observable<{ message: string }> {
-    return this.api.Delete(`${this.R.WA_AUTOMATIONS}/${id}`, {}) as Observable<any>;
-  }
-
-  automationVersions(id: number): Observable<AutoVersion[]> {
-    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/${id}/versions`) as Observable<any>).pipe(map(r => r?.data ?? []));
-  }
-
-  testAutomation(id: number, phone: string, context: Record<string, string>): Observable<{ message: string; data: { journey_id: number; error: string | null } }> {
-    return this.api.POST(`${this.R.WA_AUTOMATIONS}/${id}/test`, { phone, context }) as Observable<any>;
-  }
-
-  startAutomation(id: number, body: { recipients?: { phone: string; name?: string }[]; conversation_ids?: number[]; context?: Record<string, string>; confirm_opt_in?: boolean }):
-    Observable<{ message: string; data: { customer: string; started: boolean; journey_id: number | null; error: string | null }[] }> {
-    return this.api.POST(`${this.R.WA_AUTOMATIONS}/${id}/start`, body) as Observable<any>;
-  }
-
-  automationJourneys(params: { flow_id?: number | null; filter?: string | null; search?: string; page?: number; per_page?: number; account_id?: number | null } = {}): Observable<AutoJourneyPage> {
-    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/journeys${this.qs(params)}`) as Observable<any>).pipe(map(r => r.data));
-  }
-
-  automationJourney(id: number): Observable<AutoJourneyDetail> {
-    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/journeys/${id}`) as Observable<any>).pipe(map(r => r.data));
-  }
-
-  journeyAction(id: number, action: 'pause' | 'resume' | 'stop', reason?: string): Observable<{ message: string; data: { id: number; status: string } }> {
-    return this.api.POST(`${this.R.WA_AUTOMATIONS}/journeys/${id}/${action}`, reason ? { reason } : {}) as Observable<any>;
-  }
-
-  automationLogs(params: { flow_id?: number | null; level?: string; page?: number; account_id?: number | null } = {}): Observable<{ items: AutoLogEntry[]; total: number; page: number; last_page: number }> {
-    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/logs${this.qs(params)}`) as Observable<any>).pipe(map(r => r.data));
-  }
-
-  automationAnalytics(id: number, days: number): Observable<AutoAnalytics> {
-    return (this.api.GET(`${this.R.WA_AUTOMATIONS}/${id}/analytics${this.qs({ days })}`) as Observable<any>).pipe(map(r => r.data));
   }
 
   // ---- numbers ----

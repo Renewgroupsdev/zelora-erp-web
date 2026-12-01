@@ -83,6 +83,14 @@ export class WaInbox implements OnInit, OnDestroy {
   // pop-ups
   readonly emojiOpen = signal(false);
   readonly attachOpen = signal(false);
+  /** Test tool: type a customer reply (backend whatsapp.simulator.enabled + manage-whatsapp-chatbot). */
+  readonly simulator = signal(false);
+  readonly simOpen = signal(false);
+  readonly simSending = signal(false);
+  simText = '';
+  simCaption = '';
+  simFile: File | null = null;
+  simPreview: string | null = null;
   readonly menuFor = signal<number | null>(null);
   readonly reactFor = signal<number | null>(null);
   readonly infoFor = signal<WaMessage | null>(null);
@@ -112,6 +120,12 @@ export class WaInbox implements OnInit, OnDestroy {
   private readonly subs = new Subscription();
 
   readonly canSend = computed(() => this.auth.hasActionAccess('send-whatsapp-messages'));
+  readonly canDelete = computed(() => this.auth.hasActionAccess('delete-whatsapp-messages'));
+  /** WhatsApp-style confirm: delete one message, or the whole chat. */
+  readonly confirmDelete = signal<{ kind: 'message'; message: WaMessage } | { kind: 'chat'; conversation: WaConversation } | null>(null);
+  /** The chat row whose ⌄ menu is open (WhatsApp Web style). */
+  readonly listMenuFor = signal<number | null>(null);
+  readonly deleting = signal(false);
 
   /** Reactions are drawn on the message they react to, not as bubbles of their own. */
   readonly visible = computed(() => this.messages().filter(m => m.type !== 'reaction'));
@@ -280,7 +294,7 @@ export class WaInbox implements OnInit, OnDestroy {
     if (this.lightbox()) this.lightbox.set(null);
     else if (this.pending().length) this.cancelPending();
     else if (this.infoFor()) this.infoFor.set(null);
-    else if (this.emojiOpen() || this.attachOpen() || this.menuFor() !== null || this.reactFor() !== null) this.closePopups();
+    else if (this.emojiOpen() || this.attachOpen() || this.menuFor() !== null || this.reactFor() !== null || this.listMenuFor() !== null) this.closePopups();
     else if (this.templatePanel()) this.templatePanel.set(false);
     else if (this.chatSearchOpen()) this.toggleChatSearch();
     else if (this.replyTo) this.replyTo = null;
@@ -291,12 +305,34 @@ export class WaInbox implements OnInit, OnDestroy {
     this.attachOpen.set(false);
     this.menuFor.set(null);
     this.reactFor.set(null);
+    this.listMenuFor.set(null);
   }
 
   // ------------------------------------------------------------------ chat list
 
   onSearch(v: string): void {
     this.search$.next(v);
+  }
+
+  readonly refreshing = signal(false);
+
+  /** Header refresh: reloads the open chat (messages, ticks, reply window) and the chat list now, without waiting for the poll. */
+  refreshChat(): void {
+    const id = this.activeId();
+    if (!id || this.refreshing()) return;
+    this.refreshing.set(true);
+    this.loadList(true);
+    this.api.conversationMessages(id).subscribe({
+      next: r => {
+        this.refreshing.set(false);
+        if (this.activeId() !== id) return;
+        this.active.set(r.conversation);
+        this.messages.update(list => [...r.messages, ...list.filter(m => m.id < 0)]);
+        this.loadMedia(r.messages);
+        if (r.conversation?.unread_count) this.markRead(id);
+      },
+      error: err => { this.refreshing.set(false); this.toast.error('Could not refresh the chat', err?.error?.message); },
+    });
   }
 
   loadList(quiet = false): void {
@@ -338,6 +374,7 @@ export class WaInbox implements OnInit, OnDestroy {
     this.api.conversationMessages(id).subscribe({
       next: r => {
         this.active.set(r.conversation);
+        this.simulator.set(r.simulator && this.auth.hasActionAccess('manage-whatsapp-chatbot'));
         this.messages.set(r.messages);
         this.noOlder.set(r.messages.length < 60);
         this.threadLoading.set(false);
@@ -378,6 +415,44 @@ export class WaInbox implements OnInit, OnDestroy {
           if (incoming) this.markRead(id);
         }
         this.refreshStatuses(id);
+      },
+    });
+  }
+
+  // ------------------------------------------------------------------ test tool: reply as the customer
+
+  pickSimImage(input: HTMLInputElement): void {
+    const f = input.files?.[0] ?? null;
+    input.value = '';
+    if (this.simPreview) URL.revokeObjectURL(this.simPreview);
+    this.simFile = f;
+    this.simPreview = f ? URL.createObjectURL(f) : null;
+  }
+
+  clearSimImage(): void {
+    if (this.simPreview) URL.revokeObjectURL(this.simPreview);
+    this.simFile = null;
+    this.simPreview = null;
+  }
+
+  sendAsCustomer(): void {
+    const id = this.activeId();
+    const text = this.simText.trim();
+    if (!id || this.simSending() || (!text && !this.simFile)) return;
+    const body = this.simFile ? { kind: 'image' as const, image: this.simFile, caption: this.simCaption.trim() || text } : { kind: 'text' as const, text };
+    this.simSending.set(true);
+    this.api.simulateInbound(id, body).subscribe({
+      next: () => {
+        this.simSending.set(false);
+        this.simText = '';
+        this.simCaption = '';
+        this.clearSimImage();
+        this.pollThread();
+        setTimeout(() => this.pollThread(), 2500); // a Chat Bot answer is sent from the queue
+      },
+      error: err => {
+        this.simSending.set(false);
+        this.toast.error('Could not add the customer message', err?.error?.message ?? err?.error?.errors?.image?.[0]);
       },
     });
   }
@@ -569,10 +644,70 @@ export class WaInbox implements OnInit, OnDestroy {
     this.post(c.id, { type: 'reaction', reply_to: m.wamid, emoji: value }, { type: 'reaction', body: value || null, context_wamid: m.wamid }, null, false);
   }
 
+  /** Reply (quote) like WhatsApp: any real message, yours or the customer's, inside the 24-hour window. A test-panel message is unknown to WhatsApp, so it cannot be quoted. */
+  canReply(m: WaMessage): boolean {
+    return this.canSend() && this.windowLabel().open && !!m.wamid && !this.isSim(m) && m.type !== 'reaction' && m.status !== 'failed';
+  }
+
   reply(m: WaMessage): void {
     this.closePopups();
     this.replyTo = m;
     setTimeout(() => this.composer?.nativeElement?.focus());
+  }
+
+  // ------------------------------------------------------------------ delete for me / delete chat
+
+  /** Added with the test tool: WhatsApp does not know it, so it cannot be reacted to (or quoted). */
+  isSim(m: WaMessage): boolean {
+    return !!m.wamid?.startsWith('wamid.SIM');
+  }
+
+  askDeleteMessage(m: WaMessage): void {
+    this.closePopups();
+    this.confirmDelete.set({ kind: 'message', message: m });
+  }
+
+  /** From the chat header (the open chat) or from a chat row's ⌄ menu (any chat). */
+  askDeleteChat(c: WaConversation | null = this.active()): void {
+    this.closePopups();
+    if (c) this.confirmDelete.set({ kind: 'chat', conversation: c });
+  }
+
+  doDelete(): void {
+    const what = this.confirmDelete();
+    const id = what?.kind === 'chat' ? what.conversation.id : this.activeId();
+    if (!id || !what || this.deleting()) return;
+    this.deleting.set(true);
+    if (what.kind === 'message') {
+      this.api.deleteMessage(id, what.message.id).subscribe({
+        next: r => {
+          this.deleting.set(false);
+          this.confirmDelete.set(null);
+          this.messages.update(list => list.filter(x => x.id !== what.message.id));
+          this.active.set(r.data.conversation);
+          this.conversations.update(list => list.map(c => (c.id === id ? { ...c, ...r.data.conversation } : c)));
+          this.toast.success('Message deleted', '');
+        },
+        error: err => { this.deleting.set(false); this.toast.error('Could not delete the message', err?.error?.message); },
+      });
+    } else {
+      this.api.deleteChat(id).subscribe({
+        next: () => {
+          this.deleting.set(false);
+          this.confirmDelete.set(null);
+          this.conversations.update(list => list.filter(c => c.id !== id));
+          this.unread.markedRead(id);
+          if (this.activeId() === id) {
+            this.activeId.set(null);
+            this.active.set(null);
+            this.messages.set([]);
+            this.router.navigate([], { queryParams: { c: null }, queryParamsHandling: 'merge', replaceUrl: true });
+          }
+          this.toast.success('Chat deleted', '');
+        },
+        error: err => { this.deleting.set(false); this.toast.error('Could not delete the chat', err?.error?.message); },
+      });
+    }
   }
 
   copy(m: WaMessage): void {
@@ -774,9 +909,9 @@ export class WaInbox implements OnInit, OnDestroy {
 
   senderLabel(m: WaMessage, i: number): string | null {
     if (m.direction !== 'outbound') return null;
-    const name = m.source === 'automation' ? 'Automatic reply' : m.sent_by?.name ?? null;
+    const name = m.source === 'automation' ? 'Automatic reply' : m.source === 'chatbot' ? 'Chat bot' : m.sent_by?.name ?? null;
     const prev = this.visible()[i - 1];
-    const prevName = prev?.direction === 'outbound' ? (prev.source === 'automation' ? 'Automatic reply' : prev.sent_by?.name ?? null) : undefined;
+    const prevName = prev?.direction === 'outbound' ? (prev.source === 'automation' ? 'Automatic reply' : prev.source === 'chatbot' ? 'Chat bot' : prev.sent_by?.name ?? null) : undefined;
     return name && (this.firstOfGroup(m, i) || prevName !== name) ? name : null;
   }
 

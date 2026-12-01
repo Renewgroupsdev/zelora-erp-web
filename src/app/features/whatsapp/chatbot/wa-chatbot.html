@@ -1,0 +1,291 @@
+<div class="wa-page">
+  <div class="wa-heading">
+    <div>
+      <h1><span class="wa-heading-icon"><i class="bi bi-robot"></i></span> WhatsApp Chatbot Automation</h1>
+      <p>Join your approved templates by their quick-reply buttons. When a customer clicks a button, the next template is sent automatically.</p>
+    </div>
+    <div class="wa-actions">
+      @if (canManage()) {
+        <button type="button" class="wa-btn primary" (click)="startCreate()" [disabled]="!connected().length"><i class="bi bi-plus-lg"></i> New chat bot flow</button>
+      }
+    </div>
+  </div>
+
+  <div class="kpis" aria-label="Chat bot figures">
+    <div class="wa-card kpi"><span>Total flows</span><b>{{ stats()?.total_flows ?? '–' }}</b></div>
+    <div class="wa-card kpi"><span>Active flows</span><b class="ok">{{ stats()?.active_flows ?? '–' }}</b></div>
+    <div class="wa-card kpi"><span>Inactive flows</span><b>{{ stats()?.inactive_flows ?? '–' }}</b></div>
+    <div class="wa-card kpi"><span>Total customers</span><b>{{ stats()?.total_customers ?? '–' }}</b></div>
+    <div class="wa-card kpi"><span>Messages sent</span><b>{{ stats()?.messages_sent ?? '–' }}</b></div>
+    <div class="wa-card kpi"><span>Successful executions</span><b class="ok">{{ stats()?.successful_executions ?? '–' }}</b></div>
+    <div class="wa-card kpi"><span>Failed executions</span><b [class.bad]="(stats()?.failed_executions ?? 0) > 0">{{ stats()?.failed_executions ?? '–' }}</b></div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Chat bot views">
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'flows'" [class.on]="tab() === 'flows'" (click)="setTab('flows')"><i class="bi bi-diagram-3"></i> Flows</button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'customers'" [class.on]="tab() === 'customers'" (click)="setTab('customers')"><i class="bi bi-people"></i> Customers in flows</button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'history'" [class.on]="tab() === 'history'" (click)="setTab('history')"><i class="bi bi-list-columns-reverse"></i> Execution history</button>
+  </div>
+
+  <!-- ============================== flows ============================== -->
+  @if (tab() === 'flows') {
+    <div class="wa-card toolbar">
+      <label class="search"><i class="bi bi-search"></i>
+        <input type="search" placeholder="Search flows" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Search flows" />
+      </label>
+      <div class="chips" role="group" aria-label="Status">
+        @for (s of [['', 'All'], ['active', 'Active'], ['inactive', 'Inactive'], ['draft', 'Drafts']]; track s[0]) {
+          <button type="button" class="chip" [class.on]="statusFilter() === s[0]" (click)="statusFilter.set($any(s[0]))">{{ s[1] }}</button>
+        }
+      </div>
+    </div>
+
+    <div class="wa-card table-card">
+      @if (loading()) {
+        <div class="pad">@for (i of [1, 2, 3]; track i) { <div class="wa-skeleton" style="height: 38px; margin-bottom: 8px"></div> }</div>
+      } @else if (!shown().length) {
+        <div class="wa-empty">
+          <div class="wa-empty-icon"><i class="bi bi-robot"></i></div>
+          <h3>{{ rows().length ? 'Nothing matches' : 'No chat bot flow yet' }}</h3>
+          <p>Example: <em>Welcome</em> → “View Details” sends <em>Treatment Details</em>, “Booking Fee” sends <em>Payment</em>. Drag your templates onto the canvas and connect their buttons.</p>
+          @if (canManage() && !rows().length) {
+            <button type="button" class="wa-btn primary" (click)="startCreate()" [disabled]="!connected().length"><i class="bi bi-plus-lg"></i> Create a flow</button>
+            @if (!connected().length) { <small class="wa-muted">Connect a WhatsApp account under Meta Accounts first.</small> }
+          }
+        </div>
+      } @else {
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr><th>Flow name</th><th>WhatsApp account</th><th>Starting template</th><th class="num">Templates</th><th>Status</th><th>Created</th><th class="act">Actions</th></tr>
+            </thead>
+            <tbody>
+              @for (r of shown(); track r.id) {
+                <tr>
+                  <td>
+                    <button type="button" class="link-cell" (click)="open(r)"><strong>{{ r.flow_name }}</strong></button>
+                    <small class="wa-muted block">
+                      {{ r.active_sessions_count }} in flow · {{ r.success_count }} sent@if (r.failed_count) { · <span class="bad">{{ r.failed_count }} failed</span> }
+                    </small>
+                  </td>
+                  <td>{{ r.account?.name }}<small class="wa-muted block">{{ r.phone_number?.label ?? 'Any number' }}</small></td>
+                  <td>
+                    @if (r.start_template) { <span class="wa-mono">{{ r.start_template.name }}</span><small class="wa-muted block">{{ r.start_template.language }}</small> }
+                    @else { <span class="wa-muted">Not set</span> }
+                  </td>
+                  <td class="num">{{ r.templates_count }}</td>
+                  <td><span [class]="'wa-pill ' + STATUS[r.status].pill">{{ STATUS[r.status].label }}</span></td>
+                  <td>{{ r.created_at | date: 'd MMM y' }}<small class="wa-muted block">{{ r.created_by }}</small></td>
+                  <td class="act">
+                    <div class="row-actions">
+                      <button type="button" class="wa-btn sm ghost" (click)="open(r)" [title]="canManage() ? 'Edit' : 'View'" [attr.aria-label]="(canManage() ? 'Edit ' : 'View ') + r.flow_name">
+                        <i class="bi" [class.bi-pencil-square]="canManage()" [class.bi-eye]="!canManage()"></i>
+                      </button>
+                      <button type="button" class="wa-btn sm ghost" (click)="showHistory(r)" title="Execution history" [attr.aria-label]="'History of ' + r.flow_name"><i class="bi bi-clock-history"></i></button>
+                      @if (canManage()) {
+                        <button type="button" class="wa-btn sm ghost" [disabled]="busy() === r.id" (click)="duplicate(r)" title="Duplicate" [attr.aria-label]="'Duplicate ' + r.flow_name"><i class="bi bi-copy"></i></button>
+                      }
+                      @if (canActivate()) {
+                        @if (r.status === 'active') {
+                          <button type="button" class="wa-btn sm" [disabled]="busy() === r.id" (click)="deactivate(r)"><i class="bi bi-pause-fill"></i> Deactivate</button>
+                        } @else {
+                          <button type="button" class="wa-btn sm primary" [disabled]="busy() === r.id" (click)="activate(r)"><i class="bi bi-play-fill"></i> Activate</button>
+                        }
+                      }
+                      @if (canDelete()) {
+                        <button type="button" class="wa-btn sm ghost danger" [disabled]="busy() === r.id" (click)="remove(r)" title="Delete" [attr.aria-label]="'Delete ' + r.flow_name"><i class="bi bi-trash3"></i></button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ============================== customers ============================== -->
+  @if (tab() === 'customers') {
+    <div class="wa-card toolbar">
+      <label class="search"><i class="bi bi-search"></i>
+        <input type="search" placeholder="Customer number" [ngModel]="sessionSearch()" (ngModelChange)="sessionSearch.set($event)" (keydown.enter)="sessionPage.set(1); loadSessions()" aria-label="Search by customer number" />
+      </label>
+      <select class="wa-input narrow" [ngModel]="sessionFlow()" (ngModelChange)="sessionFlow.set($event); sessionPage.set(1)" aria-label="Flow">
+        <option [ngValue]="null">All flows</option>
+        @for (r of rows(); track r.id) { <option [ngValue]="r.id">{{ r.flow_name }}</option> }
+      </select>
+      <div class="chips" role="group" aria-label="Session status">
+        @for (s of [['active', 'In flow'], ['completed', 'Completed'], ['stopped', 'Stopped'], ['', 'All']]; track s[0]) {
+          <button type="button" class="chip" [class.on]="sessionStatus() === s[0]" (click)="sessionStatus.set(s[0]); sessionPage.set(1)">{{ s[1] }}</button>
+        }
+      </div>
+    </div>
+    <div class="wa-card table-card">
+      @if (!sessions()) {
+        <div class="pad"><div class="wa-skeleton" style="height: 120px"></div></div>
+      } @else if (!sessions()!.data.length) {
+        <div class="wa-empty"><div class="wa-empty-icon"><i class="bi bi-people"></i></div><h3>No customers here</h3><p>Customers appear when they receive a flow's starting template or click one of its buttons.</p></div>
+      } @else {
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead><tr><th>Customer</th><th>Flow</th><th>Current step</th><th class="num">Steps</th><th>Status</th><th>Last activity</th><th class="act"></th></tr></thead>
+            <tbody>
+              @for (s of sessions()!.data; track s.id) {
+                <tr>
+                  <td><strong>{{ s.customer_name || ('+' + s.customer_phone) }}</strong><small class="wa-muted block">+{{ s.customer_phone }}</small></td>
+                  <td>{{ s.flow_name }}<small class="wa-muted block">started by {{ s.started_by.replace('_', ' ') }}</small></td>
+                  <td><span class="wa-mono">{{ s.current_template ?? '–' }}</span></td>
+                  <td class="num">{{ s.steps_count }}</td>
+                  <td>
+                    <span class="wa-pill" [class.green]="s.session_status === 'active'" [class.blue]="s.session_status === 'completed'">{{ s.session_status === 'active' ? 'In flow' : (s.session_status | titlecase) }}</span>
+                    @if (s.ended_reason) { <small class="wa-muted block">{{ s.ended_reason }}</small> }
+                  </td>
+                  <td>{{ (s.last_interaction_at ?? s.started_at) | date: 'd MMM, h:mm a' }}</td>
+                  <td class="act">
+                    <div class="row-actions">
+                      @if (s.conversation_id) { <button type="button" class="wa-btn sm ghost" (click)="openChat(s)" title="Open chat" aria-label="Open chat"><i class="bi bi-chat-dots"></i></button> }
+                      @if (canManage() && s.session_status === 'active') { <button type="button" class="wa-btn sm ghost danger" (click)="stop(s)" title="Stop" aria-label="Take out of the flow"><i class="bi bi-stop-circle"></i></button> }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <ng-container *ngTemplateOutlet="pager; context: { p: sessions(), set: sessionPage }" />
+      }
+    </div>
+  }
+
+  <!-- ============================== history ============================== -->
+  @if (tab() === 'history') {
+    <div class="wa-card toolbar">
+      <label class="search"><i class="bi bi-search"></i>
+        <input type="search" placeholder="Customer number" [ngModel]="runSearch()" (ngModelChange)="runSearch.set($event)" (keydown.enter)="runPage.set(1); loadRuns()" aria-label="Search by customer number" />
+      </label>
+      <select class="wa-input narrow" [ngModel]="runFlow()" (ngModelChange)="runFlow.set($event); runPage.set(1)" aria-label="Flow">
+        <option [ngValue]="null">All flows</option>
+        @for (r of rows(); track r.id) { <option [ngValue]="r.id">{{ r.flow_name }}</option> }
+      </select>
+      <div class="chips" role="group" aria-label="Step status">
+        @for (s of [['', 'All'], ['success', 'Sent'], ['failed', 'Failed'], ['no_connection', 'No next template'], ['queued', 'Queued'], ['skipped', 'Skipped']]; track s[0]) {
+          <button type="button" class="chip" [class.on]="runStatus() === s[0]" (click)="runStatus.set(s[0]); runPage.set(1)">{{ s[1] }}</button>
+        }
+      </div>
+      <button type="button" class="wa-btn sm ghost" (click)="loadRuns()" title="Refresh" aria-label="Refresh"><i class="bi bi-arrow-clockwise"></i></button>
+    </div>
+    <div class="wa-card table-card">
+      @if (!runs()) {
+        <div class="pad"><div class="wa-skeleton" style="height: 120px"></div></div>
+      } @else if (!runs()!.data.length) {
+        <div class="wa-empty"><div class="wa-empty-icon"><i class="bi bi-list-columns-reverse"></i></div><h3>No steps yet</h3><p>Every start and every button click the bot answers is listed here.</p></div>
+      } @else {
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead><tr><th>When</th><th>Customer</th><th>Flow</th><th>Customer action</th><th>Template sent</th><th>Status</th></tr></thead>
+            <tbody>
+              @for (r of runs()!.data; track r.id) {
+                <tr class="clickable" (click)="openRun(r)" tabindex="0" (keydown.enter)="openRun(r)">
+                  <td>{{ r.created_at | date: 'd MMM, h:mm:ss a' }}</td>
+                  <td>+{{ r.customer_phone }}</td>
+                  <td>{{ r.flow_name }}</td>
+                  <td>
+                    @if (r.event === 'start') { <span class="wa-muted"><i class="bi bi-play-circle"></i> Flow started</span> }
+                    @else { <span class="btn-chip"><i class="bi bi-reply-fill"></i> {{ r.button_title || r.button_payload }}</span><small class="wa-muted block">on {{ r.from_template }}</small> }
+                  </td>
+                  <td><span class="wa-mono">{{ r.template_name ?? '–' }}</span></td>
+                  <td>
+                    <span [class]="'wa-pill ' + EXEC[r.execution_status].pill">{{ EXEC[r.execution_status].label }}</span>
+                    @if (r.error_message) { <small class="block err-text">{{ r.error_message }}</small> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <ng-container *ngTemplateOutlet="pager; context: { p: runs(), set: runPage }" />
+      }
+    </div>
+  }
+</div>
+
+<ng-template #pager let-p="p" let-set="set">
+  @if (pages(p).length) {
+    <nav class="pager" aria-label="Pages">
+      <span class="wa-muted">{{ p.total }} rows</span>
+      <button type="button" class="wa-btn sm ghost" [disabled]="p.current_page <= 1" (click)="set.set(p.current_page - 1)" aria-label="Previous page"><i class="bi bi-chevron-left"></i></button>
+      @for (n of pages(p); track n) {
+        <button type="button" class="wa-btn sm" [class.primary]="n === p.current_page" (click)="set.set(n)">{{ n }}</button>
+      }
+      <button type="button" class="wa-btn sm ghost" [disabled]="p.current_page >= p.last_page" (click)="set.set(p.current_page + 1)" aria-label="Next page"><i class="bi bi-chevron-right"></i></button>
+    </nav>
+  }
+</ng-template>
+
+<!-- execution detail -->
+@if (detail(); as d) {
+  <div class="dialog-backdrop" (click)="detail.set(null)"></div>
+  <aside class="drawer wa-card" role="dialog" aria-modal="true" aria-labelledby="run-title">
+    <header>
+      <div>
+        <h2 id="run-title">Step #{{ d.id }}</h2>
+        <small class="wa-muted">{{ d.flow_name }} · +{{ d.customer_phone }}</small>
+      </div>
+      <button type="button" class="wa-btn sm ghost" (click)="detail.set(null)" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    </header>
+    <dl class="facts">
+      <dt>Status</dt><dd><span [class]="'wa-pill ' + EXEC[d.execution_status].pill">{{ EXEC[d.execution_status].label }}</span> @if (d.attempts > 1) { <small class="wa-muted">{{ d.attempts }} tries</small> }</dd>
+      @if (d.error_message) { <dt>Reason</dt><dd class="err-text">{{ d.error_message }}</dd> }
+      <dt>Customer action</dt><dd>{{ d.event === 'start' ? 'Flow started' : 'Clicked “' + (d.button_title || d.button_payload) + '” on ' + d.from_template }}</dd>
+      <dt>Template sent</dt><dd class="wa-mono">{{ d.template_name ?? '–' }}</dd>
+      @if (d.message) {
+        <dt>Delivery</dt>
+        <dd>{{ d.message.status }}@if (d.message.read_at) { · read {{ d.message.read_at | date: 'd MMM, h:mm a' }} } @else if (d.message.delivered_at) { · delivered {{ d.message.delivered_at | date: 'd MMM, h:mm a' }} }
+          @if (d.message.error_title) { <small class="block err-text">{{ d.message.error_title }}</small> }</dd>
+        <dt>Meta message id</dt><dd class="wa-mono small">{{ d.wamid ?? '–' }}</dd>
+      }
+      @if (d.session) {
+        <dt>Customer is at</dt><dd>{{ d.session.current_template ?? '–' }} <small class="wa-muted">({{ d.session.session_status }})</small></dd>
+      }
+    </dl>
+    <h3>Journey of this customer</h3>
+    <ol class="timeline">
+      @for (t of d.timeline; track t.id) {
+        <li [class.cur]="t.id === d.id" [class]="'st-' + t.execution_status">
+          <span class="dot" aria-hidden="true"></span>
+          <div>
+            <strong>{{ t.event === 'start' ? 'Started' : '“' + (t.button_title || t.button_payload) + '”' }}</strong>
+            → <span class="wa-mono">{{ t.template_name ?? 'nothing' }}</span>
+            <small class="wa-muted block">{{ t.created_at | date: 'd MMM, h:mm:ss a' }} · {{ EXEC[t.execution_status].label }}</small>
+          </div>
+        </li>
+      }
+    </ol>
+  </aside>
+}
+
+@if (creating()) {
+  <div class="dialog-backdrop" (click)="creating.set(false)"></div>
+  <div class="dialog wa-card" role="dialog" aria-modal="true" aria-labelledby="new-cb-title">
+    <h2 id="new-cb-title">New chat bot flow</h2>
+    <label class="wa-field"><span>Flow name</span>
+      <input class="wa-input" [(ngModel)]="newName" placeholder="e.g. Treatment Enquiry" maxlength="150" (keydown.enter)="create()" autofocus />
+    </label>
+    <label class="wa-field"><span>Description</span>
+      <textarea class="wa-input" [(ngModel)]="newDescription" rows="2" maxlength="2000" placeholder="Optional"></textarea>
+    </label>
+    <label class="wa-field"><span>WhatsApp Business account</span>
+      <select class="wa-input" [(ngModel)]="newAccountId">
+        <option [ngValue]="null" disabled>Choose an account</option>
+        @for (a of connected(); track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+      </select>
+      <small>Only this account's templates can be used in the flow.</small>
+    </label>
+    <div class="dialog-actions">
+      <button type="button" class="wa-btn" (click)="creating.set(false)">Cancel</button>
+      <button type="button" class="wa-btn primary" [disabled]="!newName.trim() || !newAccountId || busy() === -1" (click)="create()"><i class="bi bi-bezier2"></i> Create and open builder</button>
+    </div>
+  </div>
+}
