@@ -196,7 +196,8 @@ export class ApiRoutesConstants {
    public static WA_MESSAGES = "whatsapp/messages";
    public static WA_RECIPIENTS = "whatsapp/recipients";
    public static WA_CONVERSATIONS = "whatsapp/conversations";
-   public static WA_AUTOMATIONS = "whatsapp/automations";
+   public static WA_CHATBOT = "whatsapp/chatbot";
+   public static WA_TEMPLATES_SYNC = "whatsapp/templates/sync";
 
    //Branch / franchise QR landing page (public, no auth): public/units/{type}/{id}
    public static PUBLIC_UNIT_SHOW = "public/units";

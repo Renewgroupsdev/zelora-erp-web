@@ -97,7 +97,7 @@ export class WhatsAppUnreadService implements OnDestroy {
   /** Opens the chat in the inbox (also when the inbox is already the open page). */
   openChat(conversationId: number): void {
     this.dismiss(...this.alerts().filter(a => a.conversationId === conversationId).map(a => a.key));
-    this.router.navigate(['/whatsapp/inbox'], { queryParams: { c: conversationId } });
+    this.router.navigate(['/app/whatsapp/inbox'], { queryParams: { c: conversationId } });
   }
 
   dismiss(...keys: number[]): void {

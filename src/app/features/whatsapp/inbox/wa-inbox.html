@@ -58,7 +58,15 @@
                 </span>
                 @if (c.unread_count) { <span class="unread-badge">{{ c.unread_count }}</span> }
                 @else if (c.status === 'pending') { <span class="tag-mini" title="Pending">P</span> }
+                @if (canDelete()) {
+                  <button type="button" class="row-more" [class.on]="listMenuFor() === c.id" (click)="$event.stopPropagation(); listMenuFor.set(listMenuFor() === c.id ? null : c.id); menuFor.set(null)" (keydown.enter)="$event.stopPropagation()" title="Chat menu" aria-label="Chat menu" [attr.aria-expanded]="listMenuFor() === c.id"><i class="bi bi-chevron-down"></i></button>
+                }
               </div>
+              @if (listMenuFor() === c.id) {
+                <div class="row-menu" role="menu" (click)="$event.stopPropagation()">
+                  <button type="button" role="menuitem" class="danger" (click)="askDeleteChat(c)"><i class="bi bi-trash3"></i> Delete chat</button>
+                </div>
+              }
               <div class="chat-meta">
                 @if (sourceLabel(c); as src) { <span class="src-badge" [attr.data-src]="c.lead_source">{{ src }}</span> }
                 <span>+{{ c.contact?.wa_id }}</span>
@@ -97,7 +105,9 @@
         <select class="status-select" [ngModel]="active()?.status" (ngModelChange)="setStatus($event)" aria-label="Chat status" title="Chat status">
           <option value="open">🟢 Open</option><option value="pending">🟡 Pending</option><option value="resolved">✅ Resolved</option>
         </select>
+        <button type="button" class="ico" (click)="refreshChat()" [class.spin]="refreshing()" [disabled]="refreshing()" title="Refresh chat" aria-label="Refresh chat"><i class="bi bi-arrow-clockwise"></i></button>
         <button type="button" class="ico" (click)="toggleChatSearch()" [class.on]="chatSearchOpen()" title="Search in chat" aria-label="Search in chat"><i class="bi bi-search"></i></button>
+        @if (canDelete()) { <button type="button" class="ico" (click)="askDeleteChat()" title="Delete chat" aria-label="Delete chat"><i class="bi bi-trash3"></i></button> }
         <button type="button" class="ico" (click)="showDetails.set(!showDetails())" [class.on]="showDetails()" title="Contact info" aria-label="Contact info"><i class="bi bi-three-dots-vertical"></i></button>
       </header>
 
@@ -126,14 +136,14 @@
             <div class="row" [id]="'wa-msg-' + m.id" [class.out]="m.direction === 'outbound'" [class.in]="m.direction === 'inbound'" [class.first]="firstOfGroup(m, i)"
                  [class.has-reactions]="!!(m.wamid && reactions()[m.wamid])" [class.hit]="isCurrentMatch(m)">
               <div class="bubble" [class.failed]="m.status === 'failed'" [class.media-only]="timeOnMedia(m)" [class.jumbo]="jumbo(m)"
-                   [class.has-btns]="m.type === 'template' && m.content?.buttons?.length" (dblclick)="m.direction === 'inbound' && windowLabel().open && reply(m)">
+                   [class.has-btns]="m.type === 'template' && m.content?.buttons?.length" (dblclick)="canReply(m) && reply(m)">
 
                 <!-- hover tools: react + menu, as in WhatsApp Web -->
                 @if (m.id > 0) {
+                  @if (canSend() && m.wamid && !isSim(m) && windowLabel().open) {
+                    <button type="button" class="side-react" (click)="$event.stopPropagation(); reactFor.set(reactFor() === m.id ? null : m.id); menuFor.set(null)" title="React" aria-label="React"><i class="bi bi-emoji-smile"></i></button>
+                  }
                   <div class="tools" (click)="$event.stopPropagation()">
-                    @if (canSend() && m.wamid && windowLabel().open) {
-                      <button type="button" class="tool" (click)="reactFor.set(reactFor() === m.id ? null : m.id); menuFor.set(null)" title="React" aria-label="React"><i class="bi bi-emoji-smile"></i></button>
-                    }
                     <button type="button" class="tool" (click)="menuFor.set(menuFor() === m.id ? null : m.id); reactFor.set(null)" title="Menu" aria-label="Message menu"><i class="bi bi-chevron-down"></i></button>
                   </div>
                 }
@@ -144,15 +154,16 @@
                 }
                 @if (menuFor() === m.id) {
                   <div class="msg-menu" (click)="$event.stopPropagation()">
-                    @if (m.direction === 'inbound' && canSend() && windowLabel().open) { <button type="button" (click)="reply(m)"><i class="bi bi-reply"></i> Reply</button> }
-                    @if (canSend() && m.wamid && windowLabel().open) { <button type="button" (click)="reactFor.set(m.id); menuFor.set(null)"><i class="bi bi-emoji-smile"></i> React</button> }
+                    @if (canReply(m)) { <button type="button" (click)="reply(m)"><i class="bi bi-reply"></i> Reply</button> }
+                    @if (canSend() && m.wamid && !isSim(m) && windowLabel().open) { <button type="button" (click)="reactFor.set(m.id); menuFor.set(null)"><i class="bi bi-emoji-smile"></i> React</button> }
                     @if (m.body || m.button_text) { <button type="button" (click)="copy(m)"><i class="bi bi-copy"></i> Copy</button> }
                     @if (m.media) { <button type="button" (click)="download(m)"><i class="bi bi-download"></i> Download</button> }
                     @if (m.direction === 'outbound') { <button type="button" (click)="infoFor.set(m); closePopups()"><i class="bi bi-info-circle"></i> Message info</button> }
+                    @if (canDelete()) { <button type="button" class="danger" (click)="askDeleteMessage(m)"><i class="bi bi-trash3"></i> Delete</button> }
                   </div>
                 }
 
-                @if (senderLabel(m, i); as who) { <div class="sender" [class.auto]="m.source === 'automation'">{{ who }}</div> }
+                @if (senderLabel(m, i); as who) { <div class="sender" [class.auto]="m.source === 'automation' || m.source === 'chatbot'">{{ who }}</div> }
                 @if (quoted(m); as q) {
                   <div class="quote"><strong>{{ q.direction === 'inbound' ? active()?.contact?.name : 'You' }}</strong><span>{{ q.body || q.button_text || q.media?.filename || q.type }}</span></div>
                 }
@@ -200,7 +211,7 @@
                 @if (m.error) { <div class="err"><i class="bi bi-exclamation-circle-fill"></i> {{ m.error.title }}</div> }
 
                 <span class="meta" [class.on-media]="timeOnMedia(m)">
-                  @if (m.source === 'automation') { <i class="bi bi-robot" title="Automatic"></i> }
+                  @if (m.source === 'automation' || m.source === 'chatbot') { <i class="bi bi-robot" [title]="m.source === 'chatbot' ? 'Chat bot' : 'Automatic'"></i> }
                   <time>{{ (m.timestamp ?? m.created_at) | date: 'h:mm a' }}</time>
                   @if (m.direction === 'outbound') { <i class="bi tick" [class]="tick$(m).icon + ' ' + tick$(m).cls" [title]="tick$(m).title"></i> }
                 </span>
@@ -310,6 +321,28 @@
         }
       </div>
 
+      <!-- test tool: reply as the customer (local / test only) -->
+      @if (simulator()) {
+        <div class="sim-tool" (click)="$event.stopPropagation()">
+          <button type="button" class="sim-head" (click)="simOpen.set(!simOpen())" [attr.aria-expanded]="simOpen()">
+            <i class="bi bi-person-fill-gear"></i> Test: reply as the customer <small>nothing is sent to WhatsApp</small>
+            <i class="bi" [class.bi-chevron-up]="!simOpen()" [class.bi-chevron-down]="simOpen()"></i>
+          </button>
+          @if (simOpen()) {
+            <div class="sim-body">
+              @if (simPreview) {
+                <div class="sim-img"><img [src]="simPreview" alt="Selected photo" /><button type="button" class="ico" (click)="clearSimImage()" aria-label="Remove photo"><i class="bi bi-x-lg"></i></button></div>
+              }
+              <div class="sim-row">
+                <label class="send soft" title="Attach a photo"><input type="file" accept="image/*" (change)="pickSimImage($any($event.target))" /><i class="bi bi-image"></i></label>
+                <input class="sim-input" [(ngModel)]="simText" (keydown.enter)="sendAsCustomer()" [placeholder]="simPreview ? 'Photo caption (optional)' : 'Type what the customer says'" aria-label="Customer message" />
+                <button type="button" class="send" (click)="sendAsCustomer()" [disabled]="simSending() || (!simText.trim() && !simFile)" aria-label="Send as customer"><i class="bi bi-send-fill"></i></button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
       <!-- composer -->
       @if (canSend()) {
         @if (replyTo) {
@@ -321,6 +354,7 @@
         <footer class="composer" (click)="$event.stopPropagation()">
           <button type="button" class="ico" [class.on]="emojiOpen()" (click)="emojiOpen.set(!emojiOpen()); attachOpen.set(false)" [disabled]="!windowLabel().open" title="Emoji" aria-label="Emoji"><i class="bi bi-emoji-smile"></i></button>
           <button type="button" class="ico" [class.on]="attachOpen()" (click)="attachOpen.set(!attachOpen()); emojiOpen.set(false)" title="Attach" aria-label="Attach"><i class="bi bi-plus-lg"></i></button>
+          <button type="button" class="ico" [class.on]="templatePanel()" (click)="$event.stopPropagation(); templatePanel() ? templatePanel.set(false) : openTemplates()" title="Send a template" aria-label="Send a template"><i class="bi bi-file-earmark-richtext"></i></button>
           <div class="input-wrap" [class.locked]="!windowLabel().open">
             <textarea #composer rows="1" [(ngModel)]="text" (keydown)="onKey($event)" (input)="autoGrow()" (paste)="onPaste($event)" [disabled]="!windowLabel().open"
                       [placeholder]="windowLabel().open ? 'Type a message' : 'Reply window closed. Send a template to restart the chat.'" aria-label="Message"></textarea>
@@ -483,6 +517,32 @@
   }
 
   <!-- message info -->
+  <!-- WhatsApp-style delete confirm -->
+  @if (confirmDelete(); as d) {
+    <div class="overlay" (click)="confirmDelete.set(null)">
+      <div class="del-dialog" role="alertdialog" aria-modal="true" [attr.aria-label]="d.kind === 'chat' ? 'Delete this chat?' : 'Delete message?'" (click)="$event.stopPropagation()">
+        @if (d.kind === 'message') {
+          <h3>Delete message?</h3>
+          <p class="muted">It is removed from this inbox for all staff. The customer still sees it.</p>
+          @if (d.message.direction === 'outbound') {
+            <p class="note"><i class="bi bi-info-circle"></i> "Delete for everyone" is not available: the WhatsApp Business API cannot remove a sent message from the customer's phone.</p>
+          }
+          <div class="del-actions">
+            <button type="button" class="del-btn" (click)="doDelete()" [disabled]="deleting()">Delete for me</button>
+            <button type="button" class="del-btn ghost" (click)="confirmDelete.set(null)">Cancel</button>
+          </div>
+        } @else {
+          <h3>Delete this chat?</h3>
+          <p class="muted">All messages with {{ d.conversation.contact?.name || 'this customer' }} are removed from the inbox. If they write again, the chat comes back with only the new messages.</p>
+          <div class="del-actions">
+            <button type="button" class="del-btn ghost" (click)="confirmDelete.set(null)">Cancel</button>
+            <button type="button" class="del-btn" (click)="doDelete()" [disabled]="deleting()">Delete chat</button>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
   @if (infoFor(); as m) {
     <div class="overlay" (click)="infoFor.set(null)">
       <div class="dialog" role="dialog" aria-label="Message info" (click)="$event.stopPropagation()">

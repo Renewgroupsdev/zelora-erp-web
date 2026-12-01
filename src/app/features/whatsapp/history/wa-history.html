@@ -41,7 +41,7 @@
             <div class="main">
               <div class="top">
                 <strong>{{ m.contact?.name }}</strong><span class="wa-muted">+{{ m.contact?.wa_id }}</span>
-                @if (m.source === 'automation') { <span class="wa-pill blue plain">Auto reply</span> }
+                @if (m.source === 'automation') { <span class="wa-pill blue plain">Auto reply</span> } @else if (m.source === 'chatbot') { <span class="wa-pill blue plain">Chat bot</span> }
                 @if (m.template) { <span class="wa-pill plain">Template · {{ m.template.name }}</span> }
               </div>
               <p class="text"><i class="bi" [class]="icon(m)"></i> {{ text(m) }}</p>
