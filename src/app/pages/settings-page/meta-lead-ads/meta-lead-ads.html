@@ -4,7 +4,7 @@
     <div class="heading-actions">
       <button type="button" class="btn-secondary" (click)="load()" [disabled]="loading()"><i class="bi bi-arrow-clockwise"></i> Refresh status</button>
       <a class="btn-secondary" routerLink="/app/settings/meta-lead-ads/activity"><i class="bi bi-activity"></i> Activity &amp; logs</a>
-      <button type="button" class="btn-primary" (click)="connectAccount()" [disabled]="isBusy('auth') || !overview()?.configured">
+      <button type="button" class="btn-primary" (click)="openConnect()" [disabled]="isBusy('auth') || !overview() || serverMissing().length > 0">
         <i class="bi bi-facebook"></i> {{ isBusy('auth') ? 'Opening Facebook…' : 'Connect Meta account' }}
       </button>
     </div>
@@ -27,13 +27,14 @@
     <section class="card">
       <h2 class="card-title"><span class="title-main"><i class="bi bi-hdd-network"></i> Connection status</span> <small class="api-badge">Meta Graph API {{ o.graph_version }}</small></h2>
 
-      @if (!o.configured) {
+      @if (serverMissing().length) {
         <div class="notice warn">
           <i class="bi bi-exclamation-triangle-fill"></i>
           <span>
             Meta is not fully configured on the server. Set
-            @for (name of o.missing_config; track name; let last = $last) { <strong class="mono">{{ name }}</strong>{{ last ? '' : ', ' }} }
+            @for (name of serverMissing(); track name; let last = $last) { <strong class="mono">{{ name }}</strong>{{ last ? '' : ', ' }} }
             in the backend <span class="mono">.env</span> (see <span class="mono">META_LEAD_ADS_SETUP.md</span>), then refresh.
+            The Meta App ID, App Secret and Configuration ID are entered under <strong>Connect Meta account</strong>.
           </span>
         </div>
       }
@@ -74,6 +75,118 @@
       </div>
     </section>
 
+    <!-- Connect a Meta app: pick a saved app, or type its App ID / App Secret / Configuration ID (kept on the server, encrypted) -->
+    @if (connectOpen()) {
+      <section class="card connect-card">
+        <header class="cc-head">
+          <span class="cc-icon"><i class="bi bi-key-fill"></i></span>
+          <div class="cc-titles">
+            <h2>Connect a Meta app</h2>
+            <p>Each Meta app has its own App ID and App Secret. Add several to connect Pages from different Facebook accounts, with no <span class="mono">.env</span> editing.</p>
+          </div>
+          <span class="cc-secure"><i class="bi bi-shield-lock-fill"></i> Secret stored encrypted</span>
+          <button type="button" class="icon-btn" (click)="closeConnect()" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+        </header>
+
+        <div class="cc-body">
+          <!-- 1. which app -->
+          <div class="cc-col">
+            <h3 class="cc-step"><b>1</b> Choose the app</h3>
+            <div class="app-choices" role="radiogroup" aria-label="Meta app">
+              @for (a of o.apps; track a.id) {
+                <div class="app-choice" [class.selected]="appChoice() === '' + a.id">
+                  <label>
+                    <input type="radio" name="meta-app" [value]="'' + a.id" [ngModel]="appChoice()" (ngModelChange)="appChoice.set($event)" />
+                    <span class="app-ico"><i class="bi bi-hdd-stack"></i></span>
+                    <span class="app-name">
+                      <span class="app-title"><strong>{{ a.label || 'Meta app' }}</strong></span>
+                      <span class="app-kv"><span>App ID</span><span class="mono">{{ a.app_id }}</span></span>
+                      <span class="app-kv"><span>Config</span><span class="mono">{{ a.login_config_id || 'Classic login' }}</span></span>
+                      <span class="app-tags"><span class="chip" [class.ok]="a.pages > 0"><i class="bi bi-facebook"></i> {{ a.pages }} Page{{ a.pages === 1 ? '' : 's' }} connected</span></span>
+                    </span>
+                  </label>
+                  <button type="button" class="icon-btn" (click)="deleteApp(a)" [disabled]="isBusy('app:' + a.id) || a.pages > 0"
+                          [attr.aria-label]="'Remove ' + (a.label || a.app_id)" [title]="a.pages ? 'Disconnect its Pages first' : 'Remove this app'"><i class="bi bi-trash3"></i></button>
+                </div>
+              }
+              @if (o.env_app; as env) {
+                <div class="app-choice" [class.selected]="appChoice() === 'env'">
+                  <label>
+                    <input type="radio" name="meta-app" value="env" [ngModel]="appChoice()" (ngModelChange)="appChoice.set($event)" />
+                    <span class="app-ico"><i class="bi bi-server"></i></span>
+                    <span class="app-name">
+                      <span class="app-title"><strong>Server default</strong><span class="chip">server .env</span></span>
+                      <span class="app-kv"><span>App ID</span><span class="mono">{{ env.app_id }}</span></span>
+                    </span>
+                  </label>
+                </div>
+              }
+              <div class="app-choice" [class.selected]="appChoice() === 'new'">
+                <label>
+                  <input type="radio" name="meta-app" value="new" [ngModel]="appChoice()" (ngModelChange)="appChoice.set($event)" />
+                  <span class="app-ico add"><i class="bi bi-plus-lg"></i></span>
+                  <span class="app-name"><strong>Add a new Meta app</strong><span class="muted">Type its App ID, App Secret and Configuration ID</span></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. credentials -->
+          <div class="cc-col">
+            <h3 class="cc-step"><b>2</b> App credentials</h3>
+            @if (appChoice() === 'new') {
+              <div class="cf-grid">
+                <div class="cf">
+                  <label for="mf-app-id">App ID</label>
+                  <div class="cf-input"><i class="bi bi-hash"></i><input id="mf-app-id" class="mono" type="text" inputmode="numeric" autocomplete="off" [(ngModel)]="appForm.app_id" name="app_id" placeholder="1546737637059286" /></div>
+                  <small>Meta App → Settings → Basic</small>
+                </div>
+                <div class="cf">
+                  <label for="mf-app-secret">App Secret</label>
+                  <div class="cf-input">
+                    <i class="bi bi-key"></i>
+                    <input id="mf-app-secret" class="mono" [type]="showSecret() ? 'text' : 'password'" autocomplete="new-password" spellcheck="false" [(ngModel)]="appForm.app_secret" name="app_secret" placeholder="Paste the App Secret" />
+                    <button type="button" class="cf-eye" (click)="showSecret.set(!showSecret())" [attr.aria-label]="showSecret() ? 'Hide App Secret' : 'Show App Secret'"><i class="bi" [class.bi-eye]="!showSecret()" [class.bi-eye-slash]="showSecret()"></i></button>
+                  </div>
+                  <small>Same page, “Show” next to App secret</small>
+                </div>
+                <div class="cf">
+                  <label for="mf-config-id">Configuration ID <em>optional</em></label>
+                  <div class="cf-input"><i class="bi bi-sliders"></i><input id="mf-config-id" class="mono" type="text" inputmode="numeric" autocomplete="off" [(ngModel)]="appForm.login_config_id" name="login_config_id" placeholder="Facebook Login for Business" /></div>
+                  <small>Leave empty to use classic Facebook Login</small>
+                </div>
+                <div class="cf">
+                  <label for="mf-label">Name <em>optional</em></label>
+                  <div class="cf-input"><i class="bi bi-tag"></i><input id="mf-label" type="text" autocomplete="off" [(ngModel)]="appForm.label" name="label" placeholder="e.g. Renew Plus Franchises" /></div>
+                  <small>Only shown here, to tell your apps apart</small>
+                </div>
+              </div>
+            } @else {
+              <div class="cc-ready">
+                <span class="cc-ready-ico"><i class="bi bi-patch-check-fill"></i></span>
+                <div>
+                  <strong>No typing needed</strong>
+                  <p>
+                    @if (appChoice() === 'env') { The App ID and App Secret saved in the server <span class="mono">.env</span> will be used. }
+                    @else { This app's saved App ID, App Secret and Configuration ID will be used. The secret never leaves the server. }
+                  </p>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        @if (appError(); as e) { <div class="notice bad" role="alert"><i class="bi bi-exclamation-octagon-fill"></i><span>{{ e }}</span></div> }
+
+        <footer class="cc-foot">
+          <span class="cc-next"><b>3</b> Meta checks the App ID and Secret, then Facebook opens in a new tab: sign in and tick the Pages to share.</span>
+          <button type="button" class="btn-primary" (click)="connectAccount()" [disabled]="isBusy('auth')">
+            <i class="bi bi-facebook"></i> {{ isBusy('auth') ? 'Checking with Meta…' : 'Continue with Facebook' }}
+          </button>
+        </footer>
+      </section>
+    }
+
     <!-- Facebook already authorised (valid for a while) but no picker open, e.g. the redirect back was lost or the page was reloaded -->
     @if (o.authorized && !pickerLoading() && !pickerPages()) {
       <div class="notice">
@@ -105,6 +218,21 @@
             </button>
           </div>
         } @else {
+          <div class="ad-summary" [class.empty]="!pickerAdAccounts().length">
+            <span class="ad-summary-ico"><i class="bi bi-megaphone"></i></span>
+            <div class="ad-summary-body">
+              <strong>{{ pickerAdAccounts().length ? pickerAdAccounts().length + ' ad account' + (pickerAdAccounts().length === 1 ? '' : 's') + ' found on this Facebook login' : 'No ad accounts loaded' }}</strong>
+              @if (pickerAdAccounts().length) {
+                <span class="ad-chips">
+                  @for (a of pickerAdAccounts(); track a.id) {
+                    <span class="chip" [class.ok]="a.status === 'Active'" [title]="a.id + (a.currency ? ' · ' + a.currency : '')">{{ a.name }} <span class="mono">{{ a.id }}</span></span>
+                  }
+                </span>
+              } @else if (pickerAdNote()) {
+                <span class="muted">{{ pickerAdNote() }}</span>
+              }
+            </div>
+          </div>
           @for (p of pickerPages(); track p.page_id) {
             <div class="pick-row">
               <div class="pick-name">
@@ -122,6 +250,16 @@
                   <option [ngValue]="null">Facebook / Instagram (automatic)</option>
                   @for (s of sources(); track s.id) { <option [ngValue]="s.id">{{ s.source_name }}</option> }
                 </select>
+              </label>
+              <label class="field">Ad account <span class="muted">(optional)</span>
+                @if (pickerAdAccounts().length) {
+                  <select class="input" [(ngModel)]="pickDrafts[p.page_id].adAccountId" [disabled]="p.connected">
+                    <option value="">None / not sure</option>
+                    @for (a of pickerAdAccounts(); track a.id) { <option [value]="a.id">{{ a.name }} · {{ a.id }}{{ a.status === 'Inactive' ? ' (inactive)' : '' }}</option> }
+                  </select>
+                } @else {
+                  <input class="input mono" type="text" autocomplete="off" placeholder="act_1234567890" [(ngModel)]="pickDrafts[p.page_id].adAccountId" [name]="'ad-' + p.page_id" [disabled]="p.connected" />
+                }
               </label>
               @if (p.connected) {
                 <span class="chip ok"><i class="bi bi-check-lg"></i> Connected</span>
@@ -157,7 +295,7 @@
                   <span class="chip" [class.ok]="c.import_enabled" [class.warn]="!c.import_enabled">Import {{ c.import_enabled ? 'enabled' : 'disabled' }}</span>
                 }
               </h3>
-              <span class="muted">Page ID <span class="mono">{{ c.page_id }}</span>@if (c.page_category) { · {{ c.page_category }} }@if (c.ad_account_id) { · Ad account <span class="mono">{{ c.ad_account_id }}</span> }</span>
+              <span class="muted">Page ID <span class="mono">{{ c.page_id }}</span>@if (c.page_category) { · {{ c.page_category }} }@if (c.ad_account_id) { · Ad account <span class="mono">{{ c.ad_account_id }}</span> } · Meta app {{ c.meta_app ? (c.meta_app.label || c.meta_app.app_id) : 'Server default' }}</span>
             </div>
             @if (c.status === 'connected') {
               <label class="import-toggle">
@@ -193,6 +331,49 @@
               <span class="chip">{{ eventCount(c, 'duplicate') }} duplicates skipped</span>
               <span class="chip" [class.warn]="eventCount(c, 'needs_review') > 0">{{ eventCount(c, 'needs_review') }} need review</span>
               <span class="chip" [class.bad]="eventCount(c, 'failed', 'permission_issue') > 0">{{ eventCount(c, 'failed', 'permission_issue') }} failed / permission</span>
+            </div>
+
+            <!-- Ads (campaigns) that brought leads to this Page, counted from the leads already imported -->
+            <div class="ads-block">
+              <div class="ads-head">
+                <span class="ads-title"><i class="bi bi-megaphone-fill"></i> Ads bringing leads</span>
+                @if (pageAds()[c.id]; as v) {
+                  @if (!v.loading && !v.error) {
+                    <span class="muted">{{ v.total }} lead{{ v.total === 1 ? '' : 's' }} from {{ v.campaigns.length }} campaign{{ v.campaigns.length === 1 ? '' : 's' }}</span>
+                  }
+                  @if (v.adAccountId || c.ad_account_id) { <span class="chip info mono" title="Ad account of this Page">{{ v.adAccountId || c.ad_account_id }}</span> }
+                }
+              </div>
+
+              @if (pageAds()[c.id]; as v) {
+                @if (v.loading && !v.campaigns.length) {
+                  <div class="muted">Loading ads…</div>
+                } @else if (v.error) {
+                  <div class="notice warn" role="alert"><i class="bi bi-exclamation-triangle-fill"></i><span>{{ v.error }} <button type="button" class="link-btn" (click)="loadAds(c.id)">Try again</button></span></div>
+                } @else if (!v.campaigns.length) {
+                  <div class="muted">No leads yet. Once a lead comes in from an ad, its campaign and ad appear here.</div>
+                } @else {
+                  <div class="camp-list">
+                    @for (g of visibleCampaigns(c.id); track g.key) {
+                      <div class="camp">
+                        <div class="camp-head"><strong>{{ g.name }}</strong><span class="chip ok">{{ g.leads }} lead{{ g.leads === 1 ? '' : 's' }}</span></div>
+                        @for (a of g.ads; track a.key) {
+                          @if (a.ad_id || a.ad_name) {
+                            <div class="ad-row">
+                              <span class="ad-name"><i class="bi bi-badge-ad"></i> {{ a.ad_name || 'Ad ' + a.ad_id }}@if (a.adset_name) { <span class="muted"> · {{ a.adset_name }}</span> }</span>
+                              <span class="ad-leads">{{ a.leads }}</span>
+                              <span class="muted ad-when">{{ a.last_at ? (a.last_at | date: 'dd MMM, h:mm a') : '' }}</span>
+                            </div>
+                          }
+                        }
+                      </div>
+                    }
+                  </div>
+                  @if (v.campaigns.length > 3) {
+                    <button type="button" class="link-btn" (click)="toggleAds(c.id)">{{ adsAll()[c.id] ? 'Show fewer campaigns' : 'Show all ' + v.campaigns.length + ' campaigns' }}</button>
+                  }
+                }
+              }
             </div>
 
             <div class="mapping-actions">

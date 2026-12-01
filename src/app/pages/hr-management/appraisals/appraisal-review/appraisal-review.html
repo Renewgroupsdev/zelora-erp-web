@@ -1,0 +1,124 @@
+<div class="lead-modal">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-clipboard2-check"></i></div>
+      <div class="title-content">
+        <h2>Appraisal review @if (appraisal(); as a) { <span class="rv-status" [class]="'rv-status s-' + a.status.toLowerCase()">{{ a.status === 'Draft' ? 'Waiting for approval' : a.status === 'Approved' ? 'Waiting for HR release' : a.status }}</span> }</h2>
+        <p>Everything the decision rests on: the year's tasks, the rating, the salary impact and the approval trail.</p>
+      </div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    @if (appraisal(); as a) {
+      <!-- who -->
+      <div class="rv-person">
+        <span class="rv-avatar">{{ (a.employee?.name || '?').slice(0, 1) }}</span>
+        <div class="rv-person-text">
+          <strong>{{ a.employee?.name || 'Employee' }}</strong>
+          <span>{{ a.employee?.code }} · {{ a.employee?.designation }} · {{ a.employee?.department }}@if (a.employee?.branch) { · {{ a.employee?.branch }} }</span>
+        </div>
+        <span class="rv-cycle"><i class="bi bi-calendar3"></i> {{ a.cycle }}</span>
+      </div>
+
+      <!-- approval trail -->
+      <ol class="rv-steps">
+        @for (s of steps(); track s.label; let i = $index) {
+          <li [class.done]="s.done" [class.bad]="s.bad">
+            <span class="rv-dot">@if (s.bad) { <i class="bi bi-x-lg"></i> } @else if (s.done) { <i class="bi bi-check-lg"></i> } @else { {{ i + 1 }} }</span>
+            <div><strong>{{ s.label }}</strong><small>@if (s.at && s.done) { {{ s.at | date: 'dd MMM y, h:mm a' }} · }{{ s.note }}</small></div>
+          </li>
+        }
+      </ol>
+
+      <!-- performance from tasks -->
+      <section class="rv-section">
+        <h3><i class="bi bi-clipboard2-data"></i> Performance from tasks @if (perf()?.range_label) { <small>{{ perf()!.range_label }}</small> }</h3>
+        @if (loading()) {
+          <p class="rv-note"><i class="bi bi-arrow-repeat"></i> Reading the employee's tasks for {{ a.cycle }}…</p>
+        } @else {
+          @if (error(); as e) { <p class="rv-note warn"><i class="bi bi-exclamation-triangle"></i> {{ e }}</p> }
+          @if (perf(); as p) {
+            <app-performance-scorecard [perf]="p" />
+            @if (live() && a.selfKpi !== null && a.selfKpi !== undefined && live()!.kpi !== a.selfKpi) {
+              <p class="rv-note"><i class="bi bi-clock-history"></i> At submission the tasks scored KPI {{ a.selfKpi }}%. They score {{ live()!.kpi ?? 0 }}% now (tasks were updated since).</p>
+            }
+          } @else if (!error()) {
+            <p class="rv-note"><i class="bi bi-info-circle"></i> No tasks were logged for this cycle.</p>
+          }
+        }
+      </section>
+
+      <!-- rating + salary -->
+      <div class="rv-grid">
+        <section class="rv-section">
+          <h3><i class="bi bi-star-half"></i> Rating</h3>
+          <div class="rv-compare">
+            <div>
+              <small>Given in the request</small>
+              <span class="rv-stars">@for (s of [1, 2, 3, 4, 5]; track s) { <i class="bi" [class.bi-star-fill]="s <= a.rating" [class.bi-star]="s > a.rating"></i> }</span>
+              <span class="rv-muted">{{ grade(a.rating) }} · KPI {{ a.kpiScore }}%</span>
+            </div>
+            @if (ratingGap(); as g) {
+              <div>
+                <small>Suggested by tasks</small>
+                <span class="rv-stars soft">@for (s of [1, 2, 3, 4, 5]; track s) { <i class="bi" [class.bi-star-fill]="s <= g.suggested" [class.bi-star]="s > g.suggested"></i> }</span>
+                <span class="rv-muted">{{ grade(g.suggested) }}</span>
+              </div>
+            }
+          </div>
+          @if (ratingGap(); as g) { <p class="rv-gap" [class]="'rv-gap ' + g.tone">{{ g.text }}</p> }
+        </section>
+
+        <section class="rv-section">
+          <h3><i class="bi bi-cash-stack"></i> Salary impact</h3>
+          <div class="rv-money">
+            <div><small>Current gross / month</small><strong>₹{{ a.oldMonthlyGross | number }}</strong></div>
+            <i class="bi bi-arrow-right"></i>
+            <div><small>Revised gross / month</small><strong class="up">₹{{ a.newMonthlyGross | number }}</strong></div>
+          </div>
+          <div class="rv-kv">
+            <span>Increment <b>{{ a.incrementPercent }}%</b></span>
+            <span>Monthly hike <b>₹{{ a.newMonthlyGross - a.oldMonthlyGross | number }}</b></span>
+            <span>Annual impact <b>₹{{ (a.newMonthlyGross - a.oldMonthlyGross) * 12 | number }}</b></span>
+            <span>Effective <b>{{ a.effectiveFrom | date: 'dd MMM y' }}</b></span>
+          </div>
+          @for (b of bonuses(); track b.id) {
+            <div class="rv-bonus"><i class="bi bi-gift"></i> {{ b.type }} bonus <b>₹{{ b.amount | number }}</b> with the payroll of {{ b.payMonth }} <span class="rv-pill">{{ b.status }}</span></div>
+          }
+        </section>
+      </div>
+
+      <!-- written review -->
+      <div class="rv-grid">
+        <section class="rv-section"><h3><i class="bi bi-hand-thumbs-up"></i> Strengths</h3><p class="rv-text">{{ a.strengths || 'Not written.' }}</p></section>
+        <section class="rv-section"><h3><i class="bi bi-lightbulb"></i> Areas of improvement</h3><p class="rv-text">{{ a.improvements || 'Not written.' }}</p></section>
+      </div>
+
+      @if (canApprove()) {
+        <div class="form-field rv-remarks">
+          <label for="rv-remarks">Admin remarks <span class="rv-muted">(required to reject)</span></label>
+          <div class="input-wrap textarea-wrap"><i class="bi bi-chat-left-text"></i>
+            <textarea id="rv-remarks" rows="2" maxlength="500" [(ngModel)]="remarks" placeholder="e.g. Approved on the strength of the Q3 conversion work"></textarea>
+          </div>
+        </div>
+      }
+      @if (formError(); as e) { <p class="error-text" role="alert"><i class="bi bi-exclamation-circle"></i> {{ e }}</p> }
+    } @else {
+      <p class="rv-note warn">{{ error() }}</p>
+    }
+  </div>
+
+  <div class="modal-footer-custom">
+    <button type="button" class="cancel-btn" (click)="close()">Close</button>
+    @if (appraisal()) { <button type="button" class="cancel-btn" (click)="letter()"><i class="bi bi-file-earmark-pdf"></i> Letter</button> }
+    @if (canApprove()) {
+      <button type="button" class="save-btn rv-reject" [disabled]="busy()" (click)="reject()"><i class="bi bi-x-circle"></i> Reject</button>
+      <button type="button" class="save-btn rv-approve" [disabled]="busy() || loading()" (click)="approve()"><i class="bi bi-check2-circle"></i> {{ busy() ? 'Saving…' : 'Approve' }}</button>
+    }
+    @if (canRelease()) {
+      <button type="button" class="save-btn rv-approve" [disabled]="busy()" (click)="release()"><i class="bi bi-send-check"></i> {{ busy() ? 'Releasing…' : 'Release & revise salary' }}</button>
+    }
+  </div>
+</div>

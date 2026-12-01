@@ -1,0 +1,104 @@
+@let p = perf();
+@if (!p.summary.total) {
+  <p class="sc-empty"><i class="bi bi-info-circle"></i> No task with a due date in {{ p.cycle }} ({{ p.range_label }}). Tasks logged in Task &amp; Tracker are scored here.</p>
+} @else {
+  <div class="sc-top">
+    <!-- KPI ring + suggested rating -->
+    <div class="sc-gauge" [class]="'sc-gauge tone-' + tone(p.kpi)">
+      <svg viewBox="0 0 80 80" role="img" [attr.aria-label]="'KPI ' + (p.kpi ?? 0) + ' percent'">
+        <circle class="track" cx="40" cy="40" r="34" />
+        <circle class="bar" cx="40" cy="40" r="34" [attr.stroke-dasharray]="ring().c" [attr.stroke-dashoffset]="ring().offset" />
+      </svg>
+      <div class="sc-gauge-val"><strong>{{ p.kpi ?? '–' }}</strong><small>KPI</small></div>
+    </div>
+    <div class="sc-headline">
+      <span class="sc-stars" [attr.aria-label]="(p.suggested_rating ?? 0) + ' of 5 stars'">
+        @for (s of [1, 2, 3, 4, 5]; track s) { <i class="bi" [class.bi-star-fill]="s <= (p.suggested_rating ?? 0)" [class.bi-star]="s > (p.suggested_rating ?? 0)"></i> }
+      </span>
+      <strong>{{ p.grade || 'Self rating from tasks' }}</strong>
+      <span class="sc-sub">
+        {{ p.summary.completed }} of {{ p.summary.due_so_far ?? p.summary.total }} tasks due so far completed
+        @if (p.summary.total > (p.summary.due_so_far ?? p.summary.total)) { · {{ p.summary.total - (p.summary.due_so_far ?? p.summary.total) }} due later }
+      </span>
+      @if (p.trend) {
+        <span class="sc-trend" [class]="'sc-trend ' + p.trend">
+          <i class="bi" [class.bi-graph-up-arrow]="p.trend === 'improving'" [class.bi-dash-lg]="p.trend === 'steady'" [class.bi-graph-down-arrow]="p.trend === 'declining'"></i> {{ trendLabel() }}
+        </span>
+      }
+    </div>
+  </div>
+
+  <!-- five weighted pillars -->
+  @if (p.pillars?.length) {
+    <div class="sc-pillars">
+      @for (pl of p.pillars; track pl.key) {
+        <div class="sc-pillar" [class]="'sc-pillar tone-' + tone(pl.score)">
+          <div class="sc-pillar-head"><span>{{ pl.label }} <small>{{ pl.weight }}%</small></span><b>{{ pl.score }}</b></div>
+          <span class="sc-meter" role="img" [attr.aria-label]="pl.label + ' ' + pl.score + ' of 100'"><i [style.width.%]="pl.score"></i></span>
+          <small class="sc-detail">{{ pl.detail }}</small>
+        </div>
+      }
+    </div>
+  }
+
+  @if (!compact()) {
+    <div class="sc-row">
+      <!-- monthly completion -->
+      @if (p.monthly?.length) {
+        <div class="sc-box">
+          <h4>Month by month</h4>
+          <div class="sc-months">
+            @for (m of p.monthly; track m.month) {
+              <div class="sc-month" [title]="m.label + ': ' + m.completed + ' of ' + m.total + ' completed'">
+                <span class="sc-col"><i class="all" [style.height.%]="m.total / maxMonth() * 100"></i><i class="done" [style.height.%]="m.completed / maxMonth() * 100"></i></span>
+                <small>{{ m.label }}</small>
+              </div>
+            }
+          </div>
+          <span class="sc-legend"><i class="done"></i> completed <i class="all"></i> due</span>
+        </div>
+      }
+      <!-- work by task type -->
+      @if (p.by_type?.length) {
+        <div class="sc-box">
+          <h4>By task type</h4>
+          @for (t of p.by_type!.slice(0, 6); track t.type) {
+            <div class="sc-type">
+              <span class="sc-type-name">{{ t.type }}</span>
+              <span class="sc-meter thin"><i [style.width.%]="t.rate"></i></span>
+              <span class="sc-type-val">{{ t.completed }}/{{ t.total }}</span>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <!-- what the numbers say -->
+  @if (p.insights && (p.insights.strengths.length || p.insights.improvements.length)) {
+    <div class="sc-insights">
+      @for (s of p.insights.strengths; track s) { <span class="sc-ins good"><i class="bi bi-hand-thumbs-up-fill"></i> {{ s }}</span> }
+      @for (s of p.insights.improvements; track s) { <span class="sc-ins low"><i class="bi bi-lightbulb-fill"></i> {{ s }}</span> }
+    </div>
+  }
+
+  @if (p.tasks.length) {
+    <button type="button" class="sc-toggle" (click)="showTasks.set(!showTasks())" [attr.aria-expanded]="showTasks()">
+      <i class="bi" [class.bi-chevron-down]="!showTasks()" [class.bi-chevron-up]="showTasks()"></i>
+      {{ showTasks() ? 'Hide' : 'Show' }} the {{ p.tasks.length }} task{{ p.tasks.length === 1 ? '' : 's' }}@if (p.summary.total > p.tasks.length) { <span class="sc-muted"> (latest of {{ p.summary.total }})</span> }
+    </button>
+    @if (showTasks()) {
+      <ul class="sc-tasks">
+        @for (t of p.tasks; track t.id) {
+          <li>
+            <span class="t-title">{{ t.title }}@if (t.type) { <small> · {{ t.type }}</small> }@if (t.metric) { <small class="t-metric"> · {{ t.metric }}</small> }</span>
+            <span class="t-chip" [class.done]="t.status === 'Completed'" [class.bad]="t.overdue || t.status === 'Blocked'">{{ t.overdue ? 'Overdue' : t.status }}</span>
+            @if (t.result && t.result !== 'Pending') { <span class="t-chip" [class.done]="t.result === 'Achieved'" [class.warn]="t.result === 'Partially achieved'" [class.bad]="t.result === 'Not achieved'">{{ t.result }}</span> }
+            @if (t.days_late) { <span class="t-chip warn">{{ t.days_late }}d late</span> }
+            <span class="t-due">{{ t.completed_date ? 'Done ' + (t.completed_date | date: 'dd MMM y') : 'Due ' + (t.due_date | date: 'dd MMM y') }}</span>
+          </li>
+        }
+      </ul>
+    }
+  }
+}

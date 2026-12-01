@@ -225,6 +225,12 @@ export class WhatsappTemplates implements OnInit {
 
   saveConnection(): void {
     this.connError.set(null);
+    // One WhatsApp Business Account at a time: a different account ID needs the connected one to be disconnected first.
+    const current = this.connection();
+    if (current?.connected && current.business_account_id && this.conn.business_account_id.trim() !== String(current.business_account_id)) {
+      this.connError.set(`A WhatsApp Business account (ID ${current.business_account_id}) is already connected. Please disconnect it first, then add the new account. Its approved templates will be loaded automatically once it is connected.`);
+      return;
+    }
     this.connSaving.set(true);
     this.api.PUT(`${API}/connection`, { ...this.conn, access_token: this.conn.access_token.trim() || null }).subscribe({
       next: (res: any) => {
@@ -243,9 +249,9 @@ export class WhatsappTemplates implements OnInit {
     this.run('conn-test', this.api.POST(`${API}/connection/test`, {}), 'The connection test failed.', () => this.loadConnection());
   }
 
-  disconnect(): void {
-    if (!confirm('Disconnect the WhatsApp Business account? No WhatsApp message will be sent until it is connected again.')) return;
-    this.run('conn-off', this.api.Delete(`${API}/connection`, {}), 'Could not disconnect.', () => this.loadConnection());
+  async disconnect(): Promise<void> {
+    if (!(await this.toast.confirm('Disconnect the WhatsApp Business account?', 'No WhatsApp message will be sent until it is connected again.', 'Yes, disconnect'))) return;
+    this.run('conn-off', this.api.Delete(`${API}/connection`, {}), 'Could not disconnect.', () => { this.connError.set(null); this.loadConnection(); });
   }
 
   private blankForm(purpose = 'appointment_confirmation') {
@@ -349,8 +355,8 @@ export class WhatsappTemplates implements OnInit {
     });
   }
 
-  removeType(t: WaPurpose): void {
-    if (!confirm(`Delete the template type "${t.label}"?`)) return;
+  async removeType(t: WaPurpose): Promise<void> {
+    if (!(await this.toast.confirm(`Delete the template type "${t.label}"?`))) return;
     this.run(`type-del-${t.id}`, this.api.Delete(`${API}/types/${t.id}`, {}), 'Could not delete the template type.');
   }
 
@@ -406,9 +412,9 @@ export class WhatsappTemplates implements OnInit {
     });
   }
 
-  removeField(f: WaField, event: Event): void {
+  async removeField(f: WaField, event: Event): Promise<void> {
     event.stopPropagation();
-    if (!confirm(`Delete the placeholder option "${f.label}"?`)) return;
+    if (!(await this.toast.confirm(`Delete the placeholder option "${f.label}"?`))) return;
     this.api.Delete(`${API}/fields/${f.id}`, {}).subscribe({
       next: (res: any) => {
         this.fields.update(list => list.filter(x => x.key !== f.key));
@@ -531,8 +537,8 @@ export class WhatsappTemplates implements OnInit {
     else this.run(`act-${t.id}`, this.api.POST(`${API}/${t.id}/activate`, {}), 'Could not activate the template.');
   }
 
-  remove(t: WaTemplate): void {
-    if (!confirm(`Delete the template "${t.name}"? It is also removed from Meta.`)) return;
+  async remove(t: WaTemplate): Promise<void> {
+    if (!(await this.toast.confirm(`Delete the template "${t.name}"?`, 'It is also removed from Meta. The same name cannot be reused for 30 days.'))) return;
     this.run(`del-${t.id}`, this.api.Delete(`${API}/${t.id}`, {}), 'Could not delete the template.');
   }
 

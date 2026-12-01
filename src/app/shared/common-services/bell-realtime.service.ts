@@ -10,7 +10,11 @@ import { SupportReminderService } from './support-reminder.service';
 import { NotificationService, NotificationType } from './notification.service';
 
 /** Lists behind the bell; the backend broadcasts `bell.changed` with one of these (App\Events\Notifications\BellChangedEvent). */
-export type BellTopic = 'discount' | 'sitting-transfer' | 'purchase-request' | 'price-revision' | 'low-stock' | 'absent';
+export type BellTopic = 'discount' | 'sitting-transfer' | 'purchase-request' | 'price-revision' | 'low-stock' | 'absent'
+  | 'manpower' | 'leave' | 'follow-up';
+
+export { SOCKET_ONLY } from './realtime-mode';
+import { SOCKET_ONLY } from './realtime-mode';
 
 /** While the socket is live the pollers only run this often (a safety net for a missed event). */
 export const LIVE_FALLBACK_MS = 5 * 60_000;
@@ -99,7 +103,7 @@ export class BellRealtimeService {
     this.loadSupport();
     this.supportReminder.start();
     // Safety net while the socket is down (nothing arrives live then).
-    this.supportTimer = setInterval(() => { if (!this.live()) this.loadSupport(); }, 30_000);
+    if (!SOCKET_ONLY) this.supportTimer = setInterval(() => { if (!this.live()) this.loadSupport(); }, 30_000);
   }
 
   /** Support notifications of this login (newest first, unread highlighted, read state from the server). */
@@ -178,6 +182,7 @@ export class BellRealtimeService {
 
   /** For the list services' timers: true = skip this tick (socket live and the list was read within the fallback window). */
   skipPoll(lastReadAt: number): boolean {
+    if (SOCKET_ONLY) return true; // no background polling at all
     return this.live() && Date.now() - lastReadAt < LIVE_FALLBACK_MS;
   }
 

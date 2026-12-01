@@ -7,6 +7,7 @@ import { ApiRoutesConstants } from '../../common-services/api-route-constants';
 import { AuditService } from '../../common-services/audit.service';
 import { AuditChange, AuditEvent, AuditOrigin } from '../../models/audit.model';
 import { OUTCOME_LABEL, actorInitials, auditError, dayHeading, eventMeta, sourceLabel } from '../../../pages/audit/audit-meta';
+import { PageLoader } from '../page-loader/page-loader';
 
 export interface RecordAuditData {
   /** Audited model name as the backend stores it (class basename, e.g. "Branch", "CustomerLead"). */
@@ -58,7 +59,7 @@ const LEAD_ACTIONS: Record<string, { icon: string; tone: string; label: string }
 @Component({
   selector: 'app-record-audit-dialog',
   standalone: true,
-  imports: [CommonModule, MatDialogModule],
+  imports: [CommonModule, MatDialogModule, PageLoader],
   template: `
     <div class="ra">
       <header class="ra-head">
@@ -75,7 +76,8 @@ const LEAD_ACTIONS: Record<string, { icon: string; tone: string; label: string }
 
       <div class="ra-body">
         @if (loading() && !events().length) {
-          <div class="ra-state"><i class="bi bi-arrow-repeat spin"></i> Loading audit log…</div>
+          <app-page-loader [inline]="true" style="--page-loader-min-height: 220px" />
+          <p class="ra-loading-text">Loading audit log…</p>
         } @else if (error()) {
           <div class="ra-state err">
             <i class="bi bi-exclamation-triangle"></i>
@@ -178,8 +180,7 @@ const LEAD_ACTIONS: Record<string, { icon: string; tone: string; label: string }
       background: var(--status-blue-bg); color: var(--status-blue-text); }
     .ra-state.err { color: var(--status-red-text); }
     .ra-link { border: 0; background: transparent; color: var(--primary-dark); font-weight: 700; cursor: pointer; text-decoration: underline; }
-    .spin { animation: ra-spin 1s linear infinite; }
-    @keyframes ra-spin { to { transform: rotate(360deg); } }
+    .ra-loading-text { margin: -8px 0 28px; text-align: center; font-size: 12.5px; color: var(--text-muted); }
 
     .ra-day { position: sticky; top: -8px; z-index: 2; margin: 14px 0 10px; padding: 4px 0; background: var(--app-surface-solid); }
     .ra-day span { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em;

@@ -8,6 +8,7 @@ import { AlertStackService } from './alert-stack.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   Appraisal,
+  EmployeePerformance,
   AttendanceBreak,
   AttendanceGeofence,
   AttendanceRecord,
@@ -134,6 +135,9 @@ export class HrService {
   readonly pendingLeaves = computed(() => this.leaves().filter(l => l.status === 'Pending').length);
   readonly pendingManpower = computed(() => this.manpower().filter(m => m.status === 'Pending').length);
   /** Whoever Assign Permissions ticks on an HR approve action approves; the role type decides nothing. */
+  /** Who approves appraisals / bonuses (the admin) and who releases them (HR): each follows its own Roles & Permissions action. */
+  readonly canApproveAppraisal = computed(() => this.auth.hasActionAccess('approve-appraisal'));
+  readonly canReleaseAppraisal = computed(() => this.auth.hasActionAccess('release-appraisal'));
   readonly canApprove = computed(() => ['approve-leave', 'approve-manpower-request', 'approve-appraisal', 'approve-attendance-correction'].some(a => this.auth.hasActionAccess(a)));
 
   constructor() {
@@ -564,7 +568,7 @@ export class HrService {
     return (this.api.POST(ApiRoutesConstants.HR_LEAVE_REQUESTS, body) as Observable<any>).pipe(
       map(res => this.leaveFromApi(res.data)),
       switchMap(request => forkJoin([this.loadLeaves(), this.loadLeaveBalances()]).pipe(map(() => request))),
-      tap(request => this.alert(`${input.kind} request`, `${request.employee?.name ?? this.employeeName(input.empId)} applied for ${input.kind === 'Leave' ? input.leaveType : 'permission'} - waiting for HR approval.`, '/app/hr/leave-permission')),
+      tap(request => this.alert(`${input.kind} request`, `${request.employee?.name ?? this.employeeName(input.empId)} applied for ${input.kind === 'Leave' ? input.leaveType : 'permission'} - sent to HR and the branch manager for approval.`, '/app/hr/leave-permission')),
     );
   }
 
@@ -978,6 +982,8 @@ export class HrService {
       strengths: r.strengths ?? '', improvements: r.improvements ?? '', reviewer: r.reviewer ?? '',
       incrementPercent: Number(r.increment_percent) || 0, oldMonthlyGross: Number(r.old_monthly_gross) || 0, newMonthlyGross: Number(r.new_monthly_gross) || 0,
       effectiveFrom: r.effective_from, status: r.status, createdAt: r.created_at,
+      selfRating: r.self_rating ?? null, selfKpi: r.self_kpi ?? null, taskSummary: r.task_summary ?? null,
+      approvalRemarks: r.approval_remarks ?? undefined, approvedAt: r.approved_at ?? undefined, releasedAt: r.released_at ?? undefined,
       employee: e ? { code: e.emp_code ?? '', name: e.name ?? '', department: e.department ?? '', designation: e.designation ?? '', branch: e.branch ?? '' } : undefined,
     };
   }
@@ -986,7 +992,7 @@ export class HrService {
     const e = r.employee;
     return {
       id: String(r.id), empId: String(r.employee_id), type: r.type, amount: Number(r.amount) || 0, payMonth: r.pay_month,
-      reason: r.reason ?? '', status: r.status === 'Paid' ? 'Paid' : 'Approved', appraisalId: r.appraisal_id ? String(r.appraisal_id) : undefined,
+      reason: r.reason ?? '', status: (['Pending', 'Approved', 'Rejected', 'Released', 'Paid'].includes(r.status) ? r.status : 'Pending') as BonusRecord['status'], reviewRemarks: r.review_remarks ?? undefined, appraisalId: r.appraisal_id ? String(r.appraisal_id) : undefined,
       employee: e ? { code: e.emp_code ?? '', name: e.name ?? '', department: e.department ?? '', branch: e.branch ?? '' } : undefined,
     };
   }
@@ -1021,15 +1027,35 @@ export class HrService {
     );
   }
 
-  approveAppraisal(id: string): Observable<unknown> {
-    return (this.api.POST(`${ApiRoutesConstants.HR_APPRAISALS}/${id}/approve`, {}) as Observable<unknown>).pipe(switchMap(() => this.loadAppraisals()));
+  /** The employee's tasks for an appraisal cycle (e.g. "FY 2025-26") and the rating / KPI they suggest. */
+  employeePerformance(empId: string, cycle: string): Observable<EmployeePerformance> {
+    return (this.api.GET(`${ApiRoutesConstants.HR_EMPLOYEES}/${empId}/performance?cycle=${encodeURIComponent(cycle)}`) as Observable<any>).pipe(map(res => res.data as EmployeePerformance));
+  }
+
+  /** Admin review of a submitted appraisal (HR then releases it). */
+  approveAppraisal(id: string, remarks = ''): Observable<unknown> {
+    return (this.api.POST(`${ApiRoutesConstants.HR_APPRAISALS}/${id}/approve`, { remarks: remarks || null }) as Observable<unknown>).pipe(switchMap(() => forkJoin([this.loadAppraisals(), this.loadBonuses()])));
+  }
+
+  rejectAppraisal(id: string, remarks: string): Observable<unknown> {
+    return (this.api.POST(`${ApiRoutesConstants.HR_APPRAISALS}/${id}/reject`, { remarks }) as Observable<unknown>).pipe(switchMap(() => forkJoin([this.loadAppraisals(), this.loadBonuses()])));
+  }
+
+  /** Admin review of a bonus raised on its own (a bonus raised with an appraisal follows the appraisal). */
+  reviewBonus(id: string, approve: boolean, remarks = ''): Observable<unknown> {
+    return (this.api.POST(`${ApiRoutesConstants.HR_BONUSES}/${id}/${approve ? 'approve' : 'reject'}`, { remarks: remarks || null }) as Observable<unknown>).pipe(switchMap(() => this.loadBonuses()));
+  }
+
+  /** HR release: payroll pays the bonus with its pay month from now on. */
+  releaseBonus(id: string): Observable<unknown> {
+    return (this.api.POST(`${ApiRoutesConstants.HR_BONUSES}/${id}/release`, {}) as Observable<unknown>).pipe(switchMap(() => this.loadBonuses()));
   }
 
   /** Releases the letter; the server moves the employee to the revised salary, so the employee is re-read too. */
   releaseAppraisal(id: string): Observable<unknown> {
     const a = this.appraisals().find(x => x.id === id);
     return (this.api.POST(`${ApiRoutesConstants.HR_APPRAISALS}/${id}/release`, {}) as Observable<unknown>).pipe(
-      switchMap(() => forkJoin([this.loadAppraisals(), a ? this.fetchEmployee(a.empId) : of(null)])),
+      switchMap(() => forkJoin([this.loadAppraisals(), this.loadBonuses(), a ? this.fetchEmployee(a.empId) : of(null)])),
       tap(() => { if (a) this.alert('Appraisal released', `${a.employee?.name ?? this.employeeName(a.empId)}: ${a.incrementPercent}% increment effective ${a.effectiveFrom}.`, '/app/hr/appraisals'); }),
     );
   }

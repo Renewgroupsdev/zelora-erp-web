@@ -9,6 +9,7 @@ import { NotificationService } from './notification.service';
 import { PurchaseService } from './purchase.service';
 import { Subscription } from 'rxjs';
 import { BellRealtimeService } from './bell-realtime.service';
+import { SOCKET_ONLY } from './realtime-mode';
 import { TabAttentionService } from './tab-attention.service';
 
 const POLL_MS = 30_000;
@@ -103,13 +104,13 @@ export class PurchaseApprovalAlertsService {
     const seen = this.readSeen();
     for (const id of Object.keys(seen)) seen[id] = now;
     try { sessionStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { /* storage blocked */ }
-    setTimeout(() => this.refresh(), SNOOZE_MS + 500);
+    setTimeout(() => (SOCKET_ONLY ? this.remindUrgent() : this.refresh()), SNOOZE_MS + 500);
   }
 
   /** A check that was skipped (alert / dialog open, request failed) is repeated shortly instead of waiting for the next 30 s poll. */
   private retrySoon(): void {
     if (this.retry) return;
-    this.retry = setTimeout(() => { this.retry = null; this.refresh(); }, 4000);
+    this.retry = setTimeout(() => { this.retry = null; SOCKET_ONLY ? this.remindUrgent() : this.refresh(); }, 4000);
   }
 
   start(): void {
@@ -120,15 +121,15 @@ export class PurchaseApprovalAlertsService {
     // live, except that pending urgent requests keep being re-read so their 45 s reminder still repeats.
     this.timer = setInterval(() => {
       if (!this.realtime.skipPoll(this.lastReadAt)) this.refresh();
-      else if (this.urgentPending) this.refresh('purchase-request');
+      else if (this.urgentPending) SOCKET_ONLY ? this.remindUrgent() : this.refresh('purchase-request');
     }, POLL_MS);
     this.live = this.realtime.topic$.subscribe(t => {
       if (t === 'all') this.refresh();
       else if (t === 'purchase-request' || t === 'price-revision' || t === 'low-stock') this.refresh(t);
     });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.refresh(); });
+    if (!SOCKET_ONLY) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.refresh(); });
     this.refresh();
-    setTimeout(() => this.refresh(), 1500); // the first call can run before the session is ready: check again almost at once
+    if (!SOCKET_ONLY) setTimeout(() => this.refresh(), 1500); // the first call can run before the session is ready: check again almost at once
   }
 
   /**
@@ -219,34 +220,47 @@ export class PurchaseApprovalAlertsService {
   /** Urgent requests are waiting: their reminder repeats, so the list keeps being read even while the socket is live. */
   private urgentPending = false;
 
+  /** The last pending-requests answer: the urgent reminder repeats from it without asking the server again (socket-only mode). */
+  private lastRequests: any = null;
+
+  /** Repeats the urgent reminder from the requests already loaded (no API call). */
+  private remindUrgent(): void {
+    if (this.lastRequests) this.onRequests(this.lastRequests);
+  }
+
   private refreshRequests(): void {
     this.api.GET('purchase/requests?status=Pending&per_page=20').subscribe({
       next: (res: any) => {
-        this.urgentPending = !!res?.can_approve && ((res?.data ?? []) as any[]).some(r => r.priority === 'Urgent');
-        if (!res?.can_approve) return void this.notifications.syncPurchaseApprovals([]);
-        const fresh = this.notifications.syncPurchaseApprovals(((res.data ?? []) as any[]).map(r => ({
-          id: String(r.id), requestNo: r.request_no, branch: r.branch?.name ?? 'a branch', items: Number(r.items_count) || 0,
-          by: r.requested_by ?? 'A branch', at: r.requested_at ? new Date(r.requested_at) : new Date(), urgent: r.priority === 'Urgent',
-        })));
-        const urgent = ((res.data ?? []) as any[]).filter(r => r.priority === 'Urgent');
-        const due = this.dueUrgent(urgent.map(r => String(r.id)));
-        // an alert is never stacked on the approve dialog or another alert; a request skipped here stays due for the next poll
-        if (this.reviewing() || Swal.isVisible() || document.querySelector('.mat-mdc-dialog-container')) return void (due > 0 ? this.retrySoon() : undefined);
-        if (due > 0) {
-          this.markUrgent(urgent.map(r => String(r.id)));
-          const ids = urgent.map(r => String(r.id));
-          void this.showUrgent(urgent.map(r => ({ requestNo: r.request_no, branch: r.branch?.name ?? 'a branch', items: Number(r.items_count) || 0, by: r.requested_by ?? 'A branch' })))
-            .then(ok => { if (ok) void this.openUrgentReview(ids); else this.snooze(); });
-        } else if (fresh.fresh - fresh.urgent > 0) {
-          this.alertStack.show({
-            tone: 'info', icon: 'bi-cart-check-fill', duration: 9000,
-            title: fresh.fresh - fresh.urgent === 1 ? 'Purchase request needs approval' : `${fresh.fresh - fresh.urgent} purchase requests need approval`,
-            text: 'Open the notification bell to review.',
-          });
-        }
+        this.lastRequests = res;
+        this.onRequests(res);
       },
-      error: () => this.retrySoon(),
+      error: () => (SOCKET_ONLY ? undefined : this.retrySoon()),
     });
+  }
+
+  private onRequests(res: any): void {
+    this.urgentPending = !!res?.can_approve && ((res?.data ?? []) as any[]).some(r => r.priority === 'Urgent');
+    if (!res?.can_approve) return void this.notifications.syncPurchaseApprovals([]);
+    const fresh = this.notifications.syncPurchaseApprovals(((res.data ?? []) as any[]).map(r => ({
+      id: String(r.id), requestNo: r.request_no, branch: r.branch?.name ?? 'a branch', items: Number(r.items_count) || 0,
+      by: r.requested_by ?? 'A branch', at: r.requested_at ? new Date(r.requested_at) : new Date(), urgent: r.priority === 'Urgent',
+    })));
+    const urgent = ((res.data ?? []) as any[]).filter(r => r.priority === 'Urgent');
+    const due = this.dueUrgent(urgent.map(r => String(r.id)));
+    // an alert is never stacked on the approve dialog or another alert; a request skipped here stays due for the next poll
+    if (this.reviewing() || Swal.isVisible() || document.querySelector('.mat-mdc-dialog-container')) return void (due > 0 ? this.retrySoon() : undefined);
+    if (due > 0) {
+      this.markUrgent(urgent.map(r => String(r.id)));
+      const ids = urgent.map(r => String(r.id));
+      void this.showUrgent(urgent.map(r => ({ requestNo: r.request_no, branch: r.branch?.name ?? 'a branch', items: Number(r.items_count) || 0, by: r.requested_by ?? 'A branch' })))
+        .then(ok => { if (ok) void this.openUrgentReview(ids); else this.snooze(); });
+    } else if (fresh.fresh - fresh.urgent > 0) {
+      this.alertStack.show({
+        tone: 'info', icon: 'bi-cart-check-fill', duration: 9000,
+        title: fresh.fresh - fresh.urgent === 1 ? 'Purchase request needs approval' : `${fresh.fresh - fresh.urgent} purchase requests need approval`,
+        text: 'Open the notification bell to review.',
+      });
+    }
   }
 
   /** Vendor price revisions waiting for the admin (the API returns nothing for roles that cannot accept them). */

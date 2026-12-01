@@ -19,6 +19,7 @@ import { SittingTransfersService } from '../shared/common-services/sitting-trans
 import { AbsentTelecallersService } from '../shared/common-services/absent-telecallers.service';
 import { PurchaseApprovalAlertsService } from '../shared/common-services/purchase-approval-alerts.service';
 import { ManpowerApprovalAlertsService } from '../shared/common-services/manpower-approval-alerts.service';
+import { LeaveApprovalAlertsService } from '../shared/common-services/leave-approval-alerts.service';
 import { TabAttentionService } from '../shared/common-services/tab-attention.service';
 import { FollowUpReminderService } from '../shared/common-services/follow-up-reminder.service';
 import { openAssignCaller } from '../shared/components/lead-dialogs/assign-caller-dialog';
@@ -271,6 +272,7 @@ export class TopNavbar {
     private absentTelecallers: AbsentTelecallersService,
     private purchaseAlerts: PurchaseApprovalAlertsService,
     private manpowerAlerts: ManpowerApprovalAlertsService,
+    private leaveAlerts: LeaveApprovalAlertsService,
     private followUpReminder: FollowUpReminderService,
     private bellRealtime: BellRealtimeService,
     private tabAttention: TabAttentionService,
@@ -287,6 +289,8 @@ export class TopNavbar {
     this.purchaseAlerts.start();
     // HR / admin / super admin: manpower requests waiting for budget approval (was a banner on the Recruitment page).
     this.manpowerAlerts.start();
+    // HR / branch manager: leave and permission requests waiting for approval.
+    this.leaveAlerts.start();
     // Telecallers: 5 minutes before a follow-up call-back is due, a card offers "Call back" / "Later" (45 s).
     this.followUpReminder.start();
     // Unread count on the browser tab (title + favicon badge), blinking title while away, desktop notification for new ones.

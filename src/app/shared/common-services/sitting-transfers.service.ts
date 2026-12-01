@@ -8,6 +8,7 @@ import { AlertStackService } from './alert-stack.service';
 import { NotificationService } from './notification.service';
 import { Subscription } from 'rxjs';
 import { BellRealtimeService } from './bell-realtime.service';
+import { SOCKET_ONLY } from './realtime-mode';
 import { SittingTransferDialog } from '../components/sitting-transfer-dialog/sitting-transfer-dialog';
 
 /** Roles & Permissions -> Appointment module action: who may accept / decline a sitting moved to their branch (the API checks the same). */
@@ -34,7 +35,7 @@ export class SittingTransfersService {
   private live?: Subscription;
   private lastReadAt = 0;
   private readonly onVisible = () => {
-    if (document.visibilityState === 'visible') this.refresh();
+    if (!SOCKET_ONLY && document.visibilityState === 'visible') this.refresh();
   };
 
   /** WebSocket first (instant); the poll is the fallback (slow while the socket is live). */

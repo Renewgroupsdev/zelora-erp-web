@@ -7,6 +7,7 @@ import { AlertStackItem, AlertStackService } from './alert-stack.service';
 import { NotificationService } from './notification.service';
 import { Subscription } from 'rxjs';
 import { BellRealtimeService } from './bell-realtime.service';
+import { SOCKET_ONLY } from './realtime-mode';
 
 /** Roles & Permissions -> Lead Management action: who may hand a lead to another telecaller (the API checks the role too). */
 export const ASSIGN_CALLER_ACTION = 'assign-lead-caller';
@@ -31,13 +32,13 @@ export class AbsentTelecallersService {
   private timer: ReturnType<typeof setInterval> | null = null;
   private live?: Subscription;
   private readonly onVisible = () => {
-    if (document.visibilityState === 'visible') this.refresh();
+    if (!SOCKET_ONLY && document.visibilityState === 'visible') this.refresh();
   };
 
   /** Attendance changes slowly, so this keeps its 5-minute poll; a lead reassignment (WebSocket) re-reads it at once. */
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => this.refresh(), POLL_MS);
+    this.timer = setInterval(() => { if (!SOCKET_ONLY) this.refresh(); }, POLL_MS);
     this.live = this.realtime.topic$.subscribe(t => { if (t === 'absent' || t === 'all') this.refresh(true); });
     document.addEventListener('visibilitychange', this.onVisible);
     this.refresh();

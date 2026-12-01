@@ -9,6 +9,7 @@ import { AlertStackItem, AlertStackService } from './alert-stack.service';
 import { NotificationService } from './notification.service';
 import { Subscription } from 'rxjs';
 import { BellRealtimeService } from './bell-realtime.service';
+import { SOCKET_ONLY } from './realtime-mode';
 
 /** Roles & Permissions -> Appointment module action: who may decide a discount request (the API checks the same). */
 export const APPROVE_DISCOUNT_ACTION = 'approve-discount';
@@ -35,7 +36,7 @@ export class DiscountRequestsService {
   private live?: Subscription;
   private lastReadAt = 0;
   private readonly onVisible = () => {
-    if (document.visibilityState === 'visible') this.refresh();
+    if (!SOCKET_ONLY && document.visibilityState === 'visible') this.refresh();
   };
 
   /** Starts listening (WebSocket) + polling (fallback, slow while the socket is live); safe to call again. */

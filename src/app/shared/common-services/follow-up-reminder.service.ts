@@ -2,6 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import Swal from 'sweetalert2';
 import { debounceTime } from 'rxjs/operators';
 import { AuthService } from '../../core/auth/auth.service';
+import { BellRealtimeService } from './bell-realtime.service';
+import { SOCKET_ONLY } from './realtime-mode';
 import { TelephonyService } from '../../core/telephony/telephony.service';
 import { FollowUpLead } from '../../core/telephony/telephony.models';
 import { ToastService } from './toast.service';
@@ -28,6 +30,11 @@ export class FollowUpReminderService {
   private readonly telephony = inject(TelephonyService);
   private readonly toast = inject(ToastService);
   private readonly tabAttention = inject(TabAttentionService);
+  private readonly realtime = inject(BellRealtimeService);
+
+  /** The call-back queue as last read: the clock check runs on it every 30 s, the server is asked again only when it changed. */
+  private leads: FollowUpLead[] = [];
+  private lastReadAt = 0;
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private busy = false;
@@ -37,17 +44,20 @@ export class FollowUpReminderService {
   private readonly snoozed = new Map<string, number>();
 
   private readonly onVisible = () => {
-    if (document.visibilityState === 'visible') void this.refresh();
+    if (document.visibilityState === 'visible') void this.refresh(!SOCKET_ONLY);
   };
 
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => void this.refresh(), POLL_MS);
+    // every 30 s the due times are checked; the queue itself is re-read only when the socket says it changed (`follow-up`)
+    // or, as a safety net, every 5 min while the socket is live / every 30 s when it is down
+    this.timer = setInterval(() => void this.refresh(!this.realtime.skipPoll(this.lastReadAt)), POLL_MS);
+    this.realtime.topic$.pipe(debounceTime(1500)).subscribe(t => { if (t === 'follow-up' || t === 'all') void this.refresh(true); });
     document.addEventListener('visibilitychange', this.onVisible);
     // a saved call outcome / a lead assigned to me changes the call-back times: look again at once instead of at the next poll
-    this.telephony.outcomeSaved$.pipe(debounceTime(1500)).subscribe(() => void this.refresh());
-    this.telephony.leadChanged$.pipe(debounceTime(1500)).subscribe(() => void this.refresh());
-    setTimeout(() => void this.refresh(), 3000); // the session and telephony state are ready a moment after login
+    this.telephony.outcomeSaved$.pipe(debounceTime(1500)).subscribe(() => void this.refresh(true));
+    this.telephony.leadChanged$.pipe(debounceTime(1500)).subscribe(() => void this.refresh(true));
+    setTimeout(() => void this.refresh(true), 3000); // the session and telephony state are ready a moment after login
   }
 
   stop(): void {
@@ -56,7 +66,8 @@ export class FollowUpReminderService {
     document.removeEventListener('visibilitychange', this.onVisible);
   }
 
-  async refresh(): Promise<void> {
+  /** `reload` = read the queue from the server first; otherwise only the clock is checked against the queue already held. */
+  async refresh(reload = true): Promise<void> {
     if (!this.auth.isAuthenticated()) return this.stop();
     if (this.busy || document.visibilityState === 'hidden' || !this.auth.hasActionAccess(CALL_ACTION)) return;
     // never stack on a call in progress, another alert or an open dialog; the next poll tries again
@@ -70,8 +81,13 @@ export class FollowUpReminderService {
 
     this.busy = true;
     try {
-      const { leads } = await new Promise<{ leads: FollowUpLead[] }>((resolve, reject) =>
-        this.telephony.followupQueue({ per_page: 100 }).subscribe({ next: resolve, error: reject }));
+      if (reload || !this.lastReadAt) {
+        this.lastReadAt = Date.now();
+        const res = await new Promise<{ leads: FollowUpLead[] }>((resolve, reject) =>
+          this.telephony.followupQueue({ per_page: 100 }).subscribe({ next: resolve, error: reject }));
+        this.leads = res.leads;
+      }
+      const leads = this.leads;
 
       const now = Date.now();
       const due = leads
