@@ -58,3 +58,7 @@
   .preview-col { order: -1; } .preview-col .sticky { position: static; }
 }
 @media (max-width: 560px) { .btn-row { grid-template-columns: 1fr auto; .btn-kind { grid-column: 1 / -1; padding: 0; } } .app-row { grid-template-columns: 1fr auto; } }
+
+.utility-tip { margin-bottom: 14px; padding: 12px 14px; border-left: 4px solid #d97706; background: color-mix(in srgb, #f59e0b 9%, var(--app-surface-solid)); font-size: 13px; color: var(--text-dark);
+  strong { display: block; font-size: 14px; } p { margin: 6px 0 0; line-height: 1.45; } ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+  .found { color: #9a5b00; &.ok { color: var(--wa-teal); } } }

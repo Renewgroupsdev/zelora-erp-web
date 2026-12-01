@@ -12,6 +12,23 @@
     </div>
   </div>
 
+      @if (utilityFix()) {
+        <div class="wa-card utility-tip" role="note">
+          <strong><i class="bi bi-magic"></i> Making a Utility version of a template Meta moved to Marketing</strong>
+          <p>Meta approves Utility only for messages about something the customer already did or booked: an appointment, an order, a payment, an account update. Reword the message that way, then submit. If it still reads as promotional, Meta rejects it with a reason (because "Let Meta change the category" is off here), and you can reword it again.</p>
+          <ul>
+            <li>Remove offers, discounts, benefits, "book now", "know more", "limited time" and invitations to buy or join.</li>
+            <li>Keep facts: the customer's name, date, time, place, booking or payment reference.</li>
+            <li>Send the promotional version separately, as a Marketing template, only to customers who agreed.</li>
+          </ul>
+          @if (promoWords().length) {
+            <p class="found"><b>Promotional wording found in this text:</b> {{ promoWords().join(', ') }}</p>
+          } @else {
+            <p class="found ok"><i class="bi bi-check-circle-fill"></i> No common promotional words found in this text.</p>
+          }
+        </div>
+      }
+
   @if (loading()) {
     <div class="wa-card pad"><div class="wa-skeleton" style="height: 320px"></div></div>
   } @else {

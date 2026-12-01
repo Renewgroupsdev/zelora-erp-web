@@ -40,6 +40,15 @@ export class WaTemplateBuilder implements OnInit, OnDestroy {
   readonly mediaPreviewUrl = signal<string | null>(null);
   readonly mediaFileName = signal<string | null>(null);
 
+  /** Opened from "Fix: make a Utility version": shows the wording guide and the promotional words found. */
+  readonly utilityFix = signal(false);
+  readonly promoWords = computed(() => {
+    this.tick();
+    const text = `${this.form.header.text ?? ''} ${this.form.body.text} ${this.form.footer?.text ?? ''}`.toLowerCase();
+    const words = ['offer', 'discount', 'free', 'sale', '% off', 'save ', 'deal', 'book now', 'buy', 'limited', 'hurry', 'today only', 'exclusive', 'special', 'join', 'register', 'enquire', 'know more', 'learn more', 'call now', 'visit us', 'benefit', 'result', 'guarantee', 'best'];
+    return words.filter(w => text.includes(w)).map(w => w.trim());
+  });
+
   form: WaTemplateForm = blankForm();
 
   readonly isAuth = computed(() => { this.tick(); return this.form.category === 'AUTHENTICATION'; });
@@ -141,7 +150,13 @@ export class WaTemplateBuilder implements OnInit, OnDestroy {
           this.form = formFromTemplate(t);
           this.form.account_id = t.account_id;
           this.form.language = t.language;
-          this.form.name = `${t.name}_copy`.slice(0, 512);
+          const utilityFix = this.route.snapshot.queryParamMap.get('fix') === 'utility';
+          this.form.name = `${t.name}_${utilityFix ? 'utility' : 'copy'}`.slice(0, 512);
+          if (utilityFix) {
+            this.form.category = 'UTILITY';
+            this.form.allow_category_change = false; // a clear answer from Meta: approved as Utility, or rejected with a reason
+            this.utilityFix.set(true);
+          }
           this.loading.set(false);
           this.touch();
           if (['IMAGE', 'VIDEO', 'DOCUMENT'].includes(this.form.header.format)) {

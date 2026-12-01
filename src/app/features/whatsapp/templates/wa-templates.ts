@@ -7,7 +7,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { WhatsAppApiService } from '../whatsapp-api.service';
 import { WhatsAppContextService } from '../whatsapp-context.service';
-import { WaLanguage, WaTemplate } from '../whatsapp.models';
+import { WaLanguage, WaTemplate, WaTemplateEvent, WaTemplateHealth, WaTemplateWarning } from '../whatsapp.models';
 import { WaTemplatePreview, WaPreviewModel } from './wa-template-preview';
 
 /**
@@ -38,6 +38,12 @@ export class WaTemplates {
   readonly lastPage = signal(1);
   readonly total = signal(0);
   readonly selected = signal<WaTemplate | null>(null);
+  /** Meta's warnings (banner + attention list) and the selected template's change history. */
+  readonly health = signal<WaTemplateHealth | null>(null);
+  readonly attention = signal(0);
+  readonly history = signal<WaTemplateEvent[]>([]);
+  readonly historyLoading = signal(false);
+  readonly showFlagged = signal(true);
 
   readonly category = signal<string>('');
   readonly status = signal<string>('');
@@ -54,6 +60,7 @@ export class WaTemplates {
     const all = Object.values(c).reduce((a, b) => a + Number(b), 0);
     return [
       { key: '', label: 'All', count: all },
+      { key: 'ATTENTION', label: 'Needs attention', count: this.attention() },
       { key: 'APPROVED', label: 'Approved', count: Number(c['APPROVED'] ?? 0) },
       { key: 'PENDING', label: 'Pending', count: Number(c['PENDING'] ?? 0) + Number(c['IN_APPEAL'] ?? 0) },
       { key: 'REJECTED', label: 'Rejected', count: Number(c['REJECTED'] ?? 0) },
@@ -90,8 +97,9 @@ export class WaTemplates {
 
   load(): void {
     this.loading.set(true);
+    this.loadHealth();
     this.api.templates({
-      account_id: this.ctx.accountId(), category: this.category(), status: this.status(), language: this.language(),
+      account_id: this.ctx.accountId(), category: this.category(), status: this.status() === 'ATTENTION' ? '' : this.status(), attention: this.status() === 'ATTENTION' ? 1 : null, language: this.language(),
       search: this.search(), page: this.page(), per_page: 30,
     }).subscribe({
       next: r => {
@@ -99,6 +107,7 @@ export class WaTemplates {
         this.lastPage.set(r.page?.last_page ?? 1);
         this.total.set(r.page?.total ?? 0);
         this.counts.set(r.counts);
+        this.attention.set(r.attention);
         this.languages.set(r.languages);
         this.loading.set(false);
         this.loadError.set(null);
@@ -110,6 +119,65 @@ export class WaTemplates {
         this.loadError.set(err?.error?.message || 'Could not load templates.');
       },
     });
+  }
+
+  /** Reloads Meta's warnings (the banner). Runs with every list load, so a sync or a webhook shows up at once. */
+  loadHealth(): void {
+    this.api.templateHealth(this.ctx.accountId()).subscribe({ next: h => this.health.set(h), error: () => undefined });
+  }
+
+  /** Banner button: show only the flagged templates. */
+  showAttention(): void {
+    this.setFilter('status', 'ATTENTION');
+  }
+
+  /** Select a template and load what changed on it. */
+  select(t: WaTemplate): void {
+    this.selected.set(t);
+    this.history.set([]);
+    this.historyLoading.set(true);
+    this.api.templateHistory(t.id).subscribe({
+      next: h => { if (this.selected()?.id === t.id) this.history.set(h); this.historyLoading.set(false); },
+      error: () => this.historyLoading.set(false),
+    });
+  }
+
+  /** "Keep as Marketing": accept Meta's change (nothing is sent to Meta). */
+  async keepCategory(t: WaTemplate, ev?: Event): Promise<void> {
+    ev?.stopPropagation();
+    const ok = await this.toast.confirm(`Keep "${t.name}" as ${t.category.toLowerCase()}?`, 'Marketing messages are charged at the marketing rate and are sent only to customers who agreed to receive them. The warning is hidden until Meta changes the category again.');
+    if (!ok) return;
+    this.run(`keep-${t.id}`, this.api.acceptTemplateCategory(t.id), r => {
+      this.rows.update(rows => rows.map(x => (x.id === t.id ? r.data : x)));
+      if (this.selected()?.id === t.id) this.selected.set(r.data);
+      this.toast.success(r.message);
+      this.load();
+    });
+  }
+
+  /** Makes a Utility version: a copy with the Utility category and a new name, to be reworded and submitted to Meta for review. */
+  makeUtilityVersion(t: WaTemplate, ev?: Event): void {
+    ev?.stopPropagation();
+    this.router.navigate(['/app/whatsapp/templates/new'], { queryParams: { from: t.id, fix: 'utility' } });
+  }
+
+  /** Banner link: open that template (it may be on another page of the list). */
+  openFlagged(id: number): void {
+    const row = this.rows().find(r => r.id === id);
+    if (row) { this.select(row); return; }
+    this.api.template(id).subscribe({ next: t => this.select(t) });
+  }
+
+  worst(t: WaTemplate): WaTemplateWarning | null {
+    const w = (t.warnings ?? []).filter(x => x.severity !== 'info');
+    return w.find(x => x.severity === 'error') ?? w[0] ?? null;
+  }
+
+  eventText(e: WaTemplateEvent): string {
+    const label = (v: string | null) => (v ? v.replaceAll('_', ' ').toLowerCase() : 'none');
+    if (e.kind === 'status') return e.from ? `Status ${label(e.from)} to ${label(e.to)}` : `Status ${label(e.to)}`;
+    if (e.kind === 'category') return `Category ${label(e.from)} to ${label(e.to)}`;
+    return `Quality ${label(e.from)} to ${label(e.to)}`;
   }
 
   syncAll(): void {
@@ -167,7 +235,7 @@ export class WaTemplates {
 
   view(t: WaTemplate, ev?: Event): void {
     ev?.stopPropagation();
-    this.selected.set(t);
+    this.select(t);
   }
 
   /** "Image header · footer · 3 buttons (2 quick reply, 1 website)" for the row. */

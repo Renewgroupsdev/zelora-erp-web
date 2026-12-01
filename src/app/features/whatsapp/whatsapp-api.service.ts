@@ -21,6 +21,8 @@ import {
   WaSendValues,
   WaSwitcherAccount,
   WaTemplate,
+  WaTemplateEvent,
+  WaTemplateHealth,
 } from './whatsapp.models';
 
 /**
@@ -95,10 +97,25 @@ export class WhatsAppApiService {
 
   // ---- templates ----
 
-  templates(params: Record<string, string | number | boolean | null | undefined> = {}): Observable<{ page: WaPage<WaTemplate>; counts: Record<string, number>; languages: WaLanguage[] }> {
+  templates(params: Record<string, string | number | boolean | null | undefined> = {}): Observable<{ page: WaPage<WaTemplate>; counts: Record<string, number>; languages: WaLanguage[]; attention: number }> {
     return (this.api.GET(this.R.WA_TEMPLATES + this.qs(params)) as Observable<any>).pipe(
-      map(r => ({ page: r?.data, counts: r?.meta?.counts ?? {}, languages: r?.meta?.languages ?? [] })),
+      map(r => ({ page: r?.data, counts: r?.meta?.counts ?? {}, languages: r?.meta?.languages ?? [], attention: Number(r?.meta?.attention ?? 0) })),
     );
+  }
+
+  /** Meta's warnings for the templates (rejected / paused / reclassified / low quality / slow review), without opening WhatsApp Manager. */
+  templateHealth(accountId?: number | null): Observable<WaTemplateHealth> {
+    return (this.api.GET(`${this.R.WA_TEMPLATES}/health` + this.qs({ account_id: accountId })) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  /** "Keep as Marketing": accept Meta's category change; the warning is hidden until Meta changes the category again. */
+  acceptTemplateCategory(id: number): Observable<{ message: string; data: WaTemplate }> {
+    return this.api.POST(`${this.R.WA_TEMPLATES}/${id}/accept-category`, {}) as Observable<any>;
+  }
+
+  /** What changed on a template and when. */
+  templateHistory(id: number): Observable<WaTemplateEvent[]> {
+    return (this.api.GET(`${this.R.WA_TEMPLATES}/${id}/history`) as Observable<any>).pipe(map(r => r.data ?? []));
   }
 
   template(id: number): Observable<WaTemplate> {

@@ -137,6 +137,16 @@ export interface WaTemplateParameters {
   otp: boolean;
 }
 
+export interface WaTemplateWarning { code: string; severity: 'error' | 'warning' | 'info'; title: string; detail: string; fix: string | null; since: string | null; }
+
+export interface WaTemplateEvent { id: number; kind: 'status' | 'category' | 'quality'; from: string | null; to: string | null; reason: string | null; detail: string | null; source: string; at: string; }
+
+export interface WaTemplateHealth {
+  totals: { templates: number; approved: number; in_review: number; needs_attention: number; rejected: number; paused: number; disabled: number; reclassified: number; low_quality: number; slow_review: number };
+  last_synced_at: string | null;
+  items: { id: number; name: string; language: string; language_label: string; category: string; status: string; account: string | null; worst: 'error' | 'warning' | 'info'; warnings: WaTemplateWarning[] }[];
+}
+
 export interface WaTemplate {
   id: number;
   account_id: number;
@@ -158,6 +168,11 @@ export interface WaTemplate {
   is_active: boolean;
   editable: boolean;
   sendable: boolean;
+  warnings: WaTemplateWarning[];
+  status_changed_at: string | null;
+  category_changed_at: string | null;
+  category_acknowledged?: boolean;
+  status_detail: string | null;
   submitted_at: string | null;
   last_synced_at: string | null;
   created_at: string | null;
