@@ -149,3 +149,5 @@
   &.on { background: var(--primary); color: #fff; font-weight: 600; }
 }
 @media (max-width: 575px) { .sp-pick-filters { grid-template-columns: 1fr; } }
+
+.sp-contact .hrs.contact { margin-top: 2px; font-size: 14px; font-weight: 700; opacity: 1; }

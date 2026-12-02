@@ -84,13 +84,13 @@ export class EmployeeForm implements OnInit {
   private applyRoles(roles: { name: string; slug?: string }[]): void {
     // Super Admin / Admin are system logins, not job designations: they are not offered for an employee.
     const names = roles.filter(r => !HIDDEN_DESIGNATION_SLUGS.includes(r.slug ?? '')).map(r => r.name);
-    this.telecallerRoles.set(roles.filter(r => r.slug === 'telecaller').map(r => r.name));
+    this.telecallerRoles.set(roles.filter(r => /telecaller/i.test(r.name)).map(r => r.name));
     // Keep a saved designation that is no longer a role selectable instead of blanking it.
     const current = this.model.designation;
     this.roles.set(current && !names.includes(current) ? [current, ...names] : names);
     this.rolesLoading.set(false);
   }
-  /** Names of the telecaller-group roles - choosing one as the designation asks for a telephony extension. */
+  /** Names of every role with "telecaller" in its name - choosing one as the designation asks for a telephony extension. */
   private readonly telecallerRoles = signal<string[]>([]);
   isTelecaller(): boolean {
     return this.telecallerRoles().includes(this.model.designation);

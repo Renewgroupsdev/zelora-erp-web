@@ -9,6 +9,7 @@ export interface SupportConfig {
   support_phone: string;
   support_whatsapp: string | null;
   support_email: string | null;
+  support_contact?: string | null;
   support_hours: string | null;
   support_availability: string | null;
   categories: { id: number; category_name: string; description: string | null }[];
@@ -94,7 +95,7 @@ export interface DashboardData {
 }
 
 export interface SupportSettings {
-  support_phone: string; support_whatsapp: string | null; support_email: string | null; support_hours: string | null; support_availability: string | null;
+  support_phone: string; support_whatsapp: string | null; support_email: string | null; support_contact?: string | null; support_hours: string | null; support_availability: string | null;
   email_notifications: string; reminder_enabled: string; reminder_interval_minutes: number; sla_hours_low: number; sla_hours_medium: number; sla_hours_high: number; sla_hours_critical: number;
 }
 

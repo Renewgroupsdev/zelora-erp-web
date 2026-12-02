@@ -18,6 +18,7 @@
       <div>
         <div class="hrs">Support helpline</div>
         <div class="num">{{ config.support_phone }}</div>
+        @if (config.support_contact) { <div class="hrs contact"><i class="bi bi-person-fill"></i> {{ config.support_contact }}</div> }
         @if (config.support_hours) { <div class="hrs"><i class="bi bi-clock"></i> {{ config.support_hours }}</div> }
         @if (config.support_availability) { <div class="hrs">{{ config.support_availability }}</div> }
       </div>
