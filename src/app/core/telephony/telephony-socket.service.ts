@@ -202,8 +202,12 @@ export class TelephonySocketService {
 
   /** `telecaller.5` -> `telecaller_5` (the backend's FirebaseBroadcaster::key). */
   private fbKey(name: string): string {
-    return name.replace(/^(private|presence)-/, '').replace(/[.$#[\]/]/g, '_');
+    const plain = name.replace(/^(private|presence)-/, '').replace(/[.$#[\]/]/g, '_');
+    return this.fbChannels?.[plain] ?? plain; // database-secret mode: the unguessable path the API gave for this channel
   }
+
+  /** Database-secret mode: plain channel key -> the path it is stored under (only this login's channels). Null = token mode. */
+  private fbChannels: Record<string, string> | null = null;
 
   private listenFirebase(owner: SocketOwner, name: string, event: string, handler: (data: any) => void): void {
     const key = this.fbKey(name);
@@ -225,10 +229,12 @@ export class TelephonySocketService {
       const [{ initializeApp }, authMod, dbMod] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/database')]);
       const res = await fetch(`${environment.apiBaseUrl}firebase-token`, { headers: { Accept: 'application/json', Authorization: this.auth.getAuthorizationHeader() ?? '' } });
       if (!res.ok) throw new Error(`firebase-token refused (${res.status})`);
-      const token = (await res.json())?.data?.token as string;
+      const body = (await res.json())?.data ?? {};
       const app = initializeApp(cfg, 'live-events');
       const auth = authMod.getAuth(app);
-      await authMod.signInWithCustomToken(auth, token);
+      if (body.token) await authMod.signInWithCustomToken(auth, body.token as string);
+      else if (body.channels) this.fbChannels = body.channels as Record<string, string>; // no key on the server: read the named paths, no sign-in
+      else throw new Error('firebase-token gave neither a token nor channels');
       const db = dbMod.getDatabase(app);
       this.fb = { db, mod: dbMod, app, auth, offset: 0 };
       // Firebase's own clock (events are stamped with it): offset of this browser against it
@@ -264,6 +270,7 @@ export class TelephonySocketService {
     const fb = this.fb;
     for (const w of this.fbWatches.values()) w.off?.();
     this.fbWatches.clear();
+    this.fbChannels = null;
     this.channels.telephony.clear();
     this.channels.bell.clear();
     this.fb = null;
