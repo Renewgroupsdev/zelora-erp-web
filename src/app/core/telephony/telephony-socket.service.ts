@@ -239,7 +239,10 @@ export class TelephonySocketService {
       this.fb = { db, mod: dbMod, app, auth, offset: 0 };
       // Firebase's own clock (events are stamped with it): offset of this browser against it
       dbMod.onValue(dbMod.ref(db, '.info/serverTimeOffset'), (s: any) => { if (this.fb) this.fb.offset = Number(s.val()) || 0; });
-      dbMod.onValue(dbMod.ref(db, '.info/connected'), (s: any) => this.state.set(s.val() === true ? 'connected' : 'connecting'));
+      dbMod.onValue(dbMod.ref(db, '.info/connected'), (s: any) => {
+        this.state.set(s.val() === true ? 'connected' : 'connecting');
+        if (this.debug()) console.debug(`[live-events] firebase ${s.val() === true ? 'connected' : 'connecting'}`);
+      });
       for (const key of this.fbWatches.keys()) this.fbAttach(key);
     } catch {
       this.state.set('unavailable');
@@ -262,8 +265,14 @@ export class TelephonySocketService {
       if (done.has(snap.key)) return;
       done.add(snap.key);
       const v = snap.val();
+      if (this.debug()) console.debug(`[live-events] firebase -> ${v?.event}`, { channel: key, id: snap.key, data: v?.data, ts: v?.ts });
       for (const h of watch.handlers) if (h.event === v?.event) h.handler(v?.data ?? {});
     });
+  }
+
+  /** Debug log of every Firebase event received: run `localStorage.setItem('live-events-debug', '1')` in the browser console and reload. */
+  private debug(): boolean {
+    try { return localStorage.getItem('live-events-debug') === '1'; } catch { return false; }
   }
 
   private async fbClose(): Promise<void> {

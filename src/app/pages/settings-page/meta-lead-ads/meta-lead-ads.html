@@ -189,10 +189,16 @@
 
     <!-- Facebook already authorised (valid for a while) but no picker open, e.g. the redirect back was lost or the page was reloaded -->
     @if (o.authorized && !pickerLoading() && !pickerPages()) {
-      <div class="notice">
-        <i class="bi bi-facebook"></i>
-        <span>Your Facebook account is already authorised. Choose the Page to connect, no need to sign in again.</span>
-        <button type="button" class="btn-primary" (click)="openPicker()"><i class="bi bi-card-list"></i> Choose a Page</button>
+      <div class="fb-auth">
+        <span class="fb-auth-logo"><i class="bi bi-facebook"></i><span class="fb-auth-dot"></span></span>
+        <div class="fb-auth-text">
+          <strong>Facebook account connected</strong>
+          <span>
+            @if (o.connections.length) { {{ o.connections.length }} Page{{ o.connections.length === 1 ? '' : 's' }} linked. Add another Page, no need to sign in again. }
+            @else { Signed in and authorised. Pick the Page to link, no need to sign in again. }
+          </span>
+        </div>
+        <button type="button" class="btn-primary" (click)="openPicker()"><i class="bi bi-plus-circle"></i> {{ o.connections.length ? 'Add another Page' : 'Choose a Page' }}</button>
       </div>
     }
 
@@ -233,45 +239,65 @@
               }
             </div>
           </div>
+          <div class="pg-list">
           @for (p of pickerPages(); track p.page_id) {
-            <div class="pick-row">
-              <div class="pick-name">
-                <strong>{{ p.name }}</strong>
-                <span class="muted">ID {{ p.page_id }}{{ p.category ? ' · ' + p.category : '' }}</span>
-              </div>
-              <label class="field">ERP branch / franchise
-                <select class="input" [(ngModel)]="pickDrafts[p.page_id].branchKey" [disabled]="p.connected">
-                  <option value="">Default branch</option>
-                  @for (u of units(); track u.key) { <option [value]="u.key">{{ u.name }}</option> }
-                </select>
-              </label>
-              <label class="field">Lead source
-                <select class="input" [(ngModel)]="pickDrafts[p.page_id].sourceId" [disabled]="p.connected">
-                  <option [ngValue]="null">Facebook / Instagram (automatic)</option>
-                  @for (s of sources(); track s.id) { <option [ngValue]="s.id">{{ s.source_name }}</option> }
-                </select>
-              </label>
-              <label class="field">Ad account <span class="muted">(optional)</span>
-                @if (pickerAdAccounts().length) {
-                  <select class="input" [(ngModel)]="pickDrafts[p.page_id].adAccountId" [disabled]="p.connected">
-                    <option value="">None / not sure</option>
-                    @for (a of pickerAdAccounts(); track a.id) { <option [value]="a.id">{{ a.name }} · {{ a.id }}{{ a.status === 'Inactive' ? ' (inactive)' : '' }}</option> }
-                  </select>
+            @let conn = connectionOf(p.page_id);
+            <article class="pg-card" [class.is-connected]="p.connected">
+              <header class="pg-head">
+                <span class="pg-avatar" aria-hidden="true">{{ (p.name || '?').charAt(0).toUpperCase() }}</span>
+                <div class="pg-name">
+                  <strong>{{ p.name }}</strong>
+                  <span class="muted">ID {{ p.page_id }}{{ p.category ? ' · ' + p.category : '' }}</span>
+                </div>
+                @if (p.connected) {
+                  <span class="pg-state ok"><i class="bi bi-check-circle-fill"></i> Connected</span>
+                } @else if (!p.can_connect) {
+                  <span class="pg-state warn" title="Meta gave no Page token: the Facebook user needs a role on the Page that allows managing it."><i class="bi bi-lock-fill"></i> No access</span>
                 } @else {
-                  <input class="input mono" type="text" autocomplete="off" placeholder="act_1234567890" [(ngModel)]="pickDrafts[p.page_id].adAccountId" [name]="'ad-' + p.page_id" [disabled]="p.connected" />
+                  <span class="pg-state"><i class="bi bi-circle"></i> Not connected</span>
                 }
-              </label>
+              </header>
+
               @if (p.connected) {
-                <span class="chip ok"><i class="bi bi-check-lg"></i> Connected</span>
-              } @else if (!p.can_connect) {
-                <span class="chip warn" title="Meta gave no Page token: the Facebook user needs a role on the Page that allows managing it.">No access</span>
+                <dl class="pg-summary">
+                  <div><dt>Branch</dt><dd>{{ conn?.branch?.name || 'Default branch' }}</dd></div>
+                  <div><dt>Lead source</dt><dd>{{ conn?.source_name || 'Facebook / Instagram (automatic)' }}</dd></div>
+                  <div><dt>Ad account</dt><dd [class.mono]="conn?.ad_account_id">{{ conn?.ad_account_id || 'Not linked' }}</dd></div>
+                </dl>
               } @else {
-                <button type="button" class="btn-primary" [disabled]="isBusy('connect:' + p.page_id)" (click)="connectPage(p)">
-                  {{ isBusy('connect:' + p.page_id) ? 'Connecting…' : 'Connect' }}
-                </button>
+                <div class="pg-form">
+                  <label class="field">ERP branch / franchise
+                    <select class="input" [(ngModel)]="pickDrafts[p.page_id].branchKey">
+                      <option value="">Default branch</option>
+                      @for (u of units(); track u.key) { <option [value]="u.key">{{ u.name }}</option> }
+                    </select>
+                  </label>
+                  <label class="field">Lead source
+                    <select class="input" [(ngModel)]="pickDrafts[p.page_id].sourceId">
+                      <option [ngValue]="null">Facebook / Instagram (automatic)</option>
+                      @for (s of sources(); track s.id) { <option [ngValue]="s.id">{{ s.source_name }}</option> }
+                    </select>
+                  </label>
+                  <label class="field">Ad account <span class="muted">(optional)</span>
+                    @if (pickerAdAccounts().length) {
+                      <select class="input" [(ngModel)]="pickDrafts[p.page_id].adAccountId">
+                        <option value="">None / not sure</option>
+                        @for (a of pickerAdAccounts(); track a.id) { <option [value]="a.id">{{ a.name }} · {{ a.id }}{{ a.status === 'Inactive' ? ' (inactive)' : '' }}</option> }
+                      </select>
+                    } @else {
+                      <input class="input mono" type="text" autocomplete="off" placeholder="act_1234567890" [(ngModel)]="pickDrafts[p.page_id].adAccountId" [name]="'ad-' + p.page_id" />
+                    }
+                  </label>
+                  @if (p.can_connect) {
+                    <button type="button" class="btn-primary pg-go" [disabled]="isBusy('connect:' + p.page_id)" (click)="connectPage(p)">
+                      <i class="bi bi-plug-fill"></i> {{ isBusy('connect:' + p.page_id) ? 'Connecting…' : 'Connect Page' }}
+                    </button>
+                  }
+                </div>
               }
-            </div>
+            </article>
           }
+          </div>
         }
       </section>
     }

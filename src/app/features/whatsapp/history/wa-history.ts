@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subject, Subscription, debounceTime, interval } from 'rxjs';
+import { BellRealtimeService } from '../../../shared/common-services/bell-realtime.service';
 import { WhatsAppApiService } from '../whatsapp-api.service';
 import { WhatsAppContextService } from '../whatsapp-context.service';
 import { WaMessage } from '../whatsapp.models';
@@ -20,6 +21,8 @@ import { WaMessage } from '../whatsapp.models';
 export class WaHistory implements OnDestroy {
   private readonly api = inject(WhatsAppApiService);
   readonly ctx = inject(WhatsAppContextService);
+  private readonly realtime = inject(BellRealtimeService);
+  private lastReadAt = Date.now();
 
   readonly rows = signal<WaMessage[]>([]);
   readonly loading = signal(true);
@@ -41,8 +44,11 @@ export class WaHistory implements OnDestroy {
       untracked(() => this.load());
     });
     this.subs.add(this.search$.pipe(debounceTime(300)).subscribe(v => { this.search.set(v); this.page.set(1); }));
-    // new messages arrive by webhook: refresh the first page quietly
-    this.subs.add(interval(15000).subscribe(() => { if (this.page() === 1) this.load(true); }));
+    // new messages arrive by webhook: the server signals it over the socket and the first page is re-read quietly; the timer is the fallback
+    this.subs.add(this.realtime.topic$.subscribe(t => {
+      if ((t === 'whatsapp' || t === 'all') && this.page() === 1) { this.lastReadAt = Date.now(); this.load(true); }
+    }));
+    this.subs.add(interval(15000).subscribe(() => { if (this.page() === 1 && !this.realtime.skipPoll(this.lastReadAt)) this.load(true); }));
   }
 
   ngOnDestroy(): void {
