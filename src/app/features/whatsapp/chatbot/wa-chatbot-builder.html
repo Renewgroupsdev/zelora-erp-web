@@ -17,6 +17,7 @@
       </div>
       <div class="tools">
         <button type="button" class="wa-btn sm" (click)="autoArrange()" [disabled]="!canEdit() || !nodes().length" title="Auto arrange"><i class="bi bi-grid-1x2"></i> Arrange</button>
+        <button type="button" class="wa-btn sm" [class.on]="advancedOpen()" (click)="advancedOpen.set(!advancedOpen())" title="Advanced options"><i class="bi bi-sliders"></i> Advanced</button>
         <button type="button" class="wa-btn sm" (click)="openSimulator()" [disabled]="!nodes().length"><i class="bi bi-phone"></i> Preview</button>
         @if (canEdit()) {
           <button type="button" class="wa-btn sm" (click)="save()" [disabled]="saving()"><i class="bi" [class.bi-floppy]="!saving()" [class.bi-arrow-repeat]="saving()" [class.spin]="saving()"></i> {{ f.status === 'active' ? 'Save' : 'Save as draft' }}</button>
@@ -33,6 +34,25 @@
         }
       </div>
     </div>
+
+    @if (advancedOpen()) {
+      <div class="wa-card adv" role="group" aria-label="Advanced options">
+        <label class="wa-field"><span>Line style</span>
+          <select class="wa-input sm" [ngModel]="advanced().lineStyle" (ngModelChange)="setAdvanced('lineStyle', $event)">
+            <option value="curve">Curved</option>
+            <option value="step">Right angle</option>
+            <option value="straight">Straight</option>
+          </select>
+        </label>
+        <label class="chk"><input type="checkbox" [ngModel]="advanced().showLabels" (ngModelChange)="setAdvanced('showLabels', $event)" /> Button name on lines</label>
+        <label class="chk"><input type="checkbox" [ngModel]="advanced().animate" (ngModelChange)="setAdvanced('animate', $event)" /> Animate lines</label>
+        <label class="chk"><input type="checkbox" [ngModel]="advanced().snap" (ngModelChange)="setAdvanced('snap', $event)" /> Snap to grid</label>
+        <label class="chk"><input type="checkbox" [ngModel]="advanced().grid" (ngModelChange)="setAdvanced('grid', $event)" /> Show grid dots</label>
+        @if (canEdit()) {
+          <button type="button" class="wa-btn sm danger" (click)="clearConnections()" [disabled]="!edges().length"><i class="bi bi-scissors"></i> Clear all connections</button>
+        }
+      </div>
+    }
 
     <div class="workspace">
       <!-- ======================= left: templates ======================= -->
@@ -78,22 +98,32 @@
       </aside>
 
       <!-- ======================= canvas ======================= -->
-      <div class="wa-card canvas" #viewport (pointerdown)="onViewportDown($event)" (wheel)="onWheel($event)" (dragover)="onDragOver($event)" (drop)="onDrop($event)"
+      <div class="wa-card canvas" [class.nogrid]="!advanced().grid" #viewport (pointerdown)="onViewportDown($event)" (wheel)="onWheel($event)" (dragover)="onDragOver($event)" (drop)="onDrop($event)"
         role="application" aria-label="Flow canvas">
         <div class="world" [style.transform]="'translate(' + view().x + 'px,' + view().y + 'px) scale(' + view().zoom + ')'">
-          <svg class="edges" aria-hidden="true">
+          <svg class="edges" width="1" height="1" style="overflow: visible; max-width: none; min-width: 1px" aria-hidden="true">
             <defs>
               <marker id="cb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="#128c7e" />
               </marker>
+              <marker id="cb-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#0d6efd" />
+              </marker>
             </defs>
             @for (p of paths(); track p.index) {
               <g class="edge" [class.sel]="selection()?.kind === 'edge' && $any(selection()).index === p.index">
-                <path class="hit" [attr.d]="p.d" (pointerdown)="onEdgeDown($event, p.index)" />
-                <path class="line" [attr.d]="p.d" marker-end="url(#cb-arrow)" />
+                <path class="hit" [attr.d]="p.d" fill="none" stroke="transparent" stroke-width="16" (pointerdown)="onEdgeDown($event, p.index)" />
+                <path class="line" [class.anim]="advanced().animate" [attr.d]="p.d" fill="none" stroke="#128c7e" stroke-width="2.2"
+                  [attr.marker-end]="'url(#' + (selection()?.kind === 'edge' && $any(selection()).index === p.index ? 'cb-arrow-sel' : 'cb-arrow') + ')'" />
+                @if (advanced().showLabels && p.label) {
+                  <g class="elabel" [attr.transform]="'translate(' + p.mx + ',' + p.my + ')'" (pointerdown)="onEdgeDown($event, p.index)">
+                    <rect x="-44" y="-10" width="88" height="20" rx="10" />
+                    <text text-anchor="middle" dominant-baseline="central">{{ p.label.length > 12 ? p.label.slice(0, 11) + '…' : p.label }}</text>
+                  </g>
+                }
               </g>
             }
-            @if (connectPath(); as d) { <path class="line temp" [attr.d]="d" /> }
+            @if (connectPath(); as d) { <path class="line temp" [attr.d]="d" fill="none" stroke="#0d6efd" stroke-width="2.2" stroke-dasharray="5 4" /> }
           </svg>
 
           @for (n of nodes(); track n.key) {

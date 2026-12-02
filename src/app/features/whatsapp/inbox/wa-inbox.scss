@@ -278,7 +278,7 @@
 }
 .composer { display: flex; align-items: flex-end; gap: 4px; min-height: 62px; padding: 10px 12px 10px 8px; background: var(--w-bar); }
 .input-wrap {
-  flex: 1; display: flex; padding: 9px 12px 11px; border-radius: 8px; background: var(--w-panel);
+  flex: 1; display: flex; margin-left: 6px; padding: 9px 12px 11px; border-radius: 8px; background: var(--w-panel);
   textarea { flex: 1; max-height: 120px; min-height: 20px; padding: 0; border: 0; resize: none; background: transparent; color: var(--w-text); font: inherit; font-size: 15px; line-height: 20px;
     &::placeholder { color: var(--w-sub); } &:focus { outline: none; } &:disabled { cursor: not-allowed; } }
   &.locked { background: color-mix(in srgb, var(--w-panel) 70%, transparent); }
