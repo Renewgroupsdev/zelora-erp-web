@@ -2,6 +2,7 @@ import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subscription, interval } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { BellRealtimeService } from '../../shared/common-services/bell-realtime.service';
 import { WhatsAppApiService } from './whatsapp-api.service';
 import { WaConversation } from './whatsapp.models';
 
@@ -28,6 +29,8 @@ export class WhatsAppUnreadService implements OnDestroy {
   private readonly api = inject(WhatsAppApiService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly realtime = inject(BellRealtimeService);
+  private lastReadAt = 0;
 
   /** Chats with at least one unread message (the number WhatsApp shows on its "Chats" tab). */
   readonly unreadChats = signal(0);
@@ -53,7 +56,10 @@ export class WhatsAppUnreadService implements OnDestroy {
     if (this.started) return;
     this.started = true;
     this.refresh();
-    this.sub = interval(POLL_MS).subscribe(() => this.refresh());
+    // A WhatsApp message / status / assignment was saved on the server: re-read the unread chats at once (socket). The timer is only
+    // the slow safety net while the socket is live (or the usual poll when it is not).
+    this.sub = this.realtime.topic$.subscribe(t => { if (t === 'whatsapp' || t === 'all') this.refresh(); });
+    this.sub.add(interval(POLL_MS).subscribe(() => { if (!this.realtime.skipPoll(this.lastReadAt)) this.refresh(); }));
   }
 
   ngOnDestroy(): void {
@@ -85,6 +91,7 @@ export class WhatsAppUnreadService implements OnDestroy {
     this.api.conversations({ filter: 'unread', per_page: 50 }).subscribe({
       next: r => {
         this.busy = false;
+        this.lastReadAt = Date.now();
         const chats = r.page?.data ?? [];
         this.unreadChats.set(r.counts?.unread ?? chats.length);
         this.unreadMessages.set(chats.reduce((n, c) => n + (c.unread_count || 0), 0));

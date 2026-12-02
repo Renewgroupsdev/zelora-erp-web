@@ -5,6 +5,7 @@ import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, Subscription, debounceTime, interval } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
+import { BellRealtimeService } from '../../../shared/common-services/bell-realtime.service';
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { templatePreview } from '../templates/wa-templates';
 import { WaPreviewModel, WaTemplatePreview } from '../templates/wa-template-preview';
@@ -46,6 +47,8 @@ export class WaInbox implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   readonly ctx = inject(WhatsAppContextService);
   private readonly unread = inject(WhatsAppUnreadService);
+  private readonly realtime = inject(BellRealtimeService);
+  private lastReadAt = Date.now();
   private readonly bot = inject(WhatsAppChatbotService);
 
   @ViewChild('thread') thread?: ElementRef<HTMLDivElement>;
@@ -280,8 +283,16 @@ export class WaInbox implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.ctx.load();
     this.subs.add(this.search$.pipe(debounceTime(300)).subscribe(v => this.search.set(v)));
-    this.subs.add(interval(4000).subscribe(() => this.pollThread()));
-    this.subs.add(interval(8000).subscribe(() => this.loadList(true)));
+    // New messages / delivery ticks / assignments arrive as a socket signal: re-read the list and the open chat at once. The timers only
+    // run as the usual fallback when the socket is down (a slow safety net while it is live).
+    this.subs.add(this.realtime.topic$.subscribe(t => {
+      if (t !== 'whatsapp' && t !== 'all') return;
+      this.lastReadAt = Date.now();
+      this.pollThread();
+      this.loadList(true);
+    }));
+    this.subs.add(interval(4000).subscribe(() => { if (!this.realtime.skipPoll(this.lastReadAt)) this.pollThread(); }));
+    this.subs.add(interval(8000).subscribe(() => { if (!this.realtime.skipPoll(this.lastReadAt)) this.loadList(true); }));
     this.subs.add(interval(30000).subscribe(() => this.now.set(Date.now())));
 
     // ?c=<id> opens that chat - on load, and when a new-message pop-up is clicked while the inbox is already open.

@@ -249,3 +249,34 @@
 .link-btn { margin-top: 10px; padding: 0; border: 0; background: transparent; color: var(--primary-dark, var(--primary)); font-weight: 700; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
 .link-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 @media (max-width: 560px) { .camp-list { grid-template-columns: 1fr; } .ad-row { grid-template-columns: minmax(0, 1fr) auto; } .ad-when { display: none; } }
+
+/* Facebook already authorised: status strip above the Page picker */
+.fb-auth { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 18px; margin-bottom: 14px; border: 1px solid var(--border-soft); border-left: 4px solid #1877f2; border-radius: 16px; background: var(--app-surface-solid); box-shadow: 0 6px 18px rgba(15, 23, 42, .06); }
+.fb-auth-logo { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: 0 0 auto; border-radius: 13px; background: #1877f2; color: #fff; font-size: 22px; }
+.fb-auth-dot { position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px; border-radius: 50%; background: #12b76a; border: 2px solid var(--app-surface-solid); }
+.fb-auth-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; min-width: 0; }
+.fb-auth-text strong { font-size: 14.5px; color: var(--text-dark); }
+.fb-auth-text span { font-size: 12.5px; color: var(--text-muted); }
+
+/* Page picker: one card per Page */
+.pg-list { display: grid; gap: 12px; margin-top: 12px; }
+.pg-card { padding: 16px 18px; border: 1px solid var(--border-soft); border-radius: 16px; background: var(--app-surface-solid); transition: border-color .2s ease, box-shadow .2s ease; }
+.pg-card:hover { border-color: var(--border-soft-strong); box-shadow: 0 8px 22px rgba(15, 23, 42, .07); }
+.pg-card.is-connected { border-color: rgba(18, 183, 106, .45); background: var(--status-green-bg); }
+.pg-head { display: flex; align-items: center; gap: 12px; }
+.pg-avatar { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 12px; background: var(--primary-soft, rgba(6, 95, 70, .1)); color: var(--primary-dark); font: 800 17px var(--font-family-display); }
+.pg-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.pg-name strong { font-size: 15px; color: var(--text-dark); overflow-wrap: anywhere; }
+.pg-state { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; border: 1px solid var(--border-soft); color: var(--text-muted); background: var(--app-surface-soft); }
+.pg-state.ok { color: var(--status-green-text); background: var(--app-surface-solid); border-color: rgba(18, 183, 106, .45); }
+.pg-state.warn { color: #b54708; background: #fffaeb; border-color: #fedf89; }
+.pg-form { display: grid; grid-template-columns: repeat(3, minmax(150px, 1fr)) auto; gap: 12px; align-items: end; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border-soft-strong); }
+.pg-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 14px 0 0; }
+.pg-summary > div { padding: 10px 12px; border-radius: 12px; background: var(--app-surface-solid); border: 1px solid var(--border-soft); min-width: 0; }
+.pg-summary dt { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+.pg-summary dd { margin: 3px 0 0; font-size: 13.5px; font-weight: 600; color: var(--text-dark); overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .pg-form { grid-template-columns: 1fr; }
+  .pg-go { width: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .pg-card { transition: none; } }

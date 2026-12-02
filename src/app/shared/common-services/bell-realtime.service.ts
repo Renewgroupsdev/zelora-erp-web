@@ -11,7 +11,7 @@ import { NotificationService, NotificationType } from './notification.service';
 
 /** Lists behind the bell; the backend broadcasts `bell.changed` with one of these (App\Events\Notifications\BellChangedEvent). */
 export type BellTopic = 'discount' | 'sitting-transfer' | 'purchase-request' | 'price-revision' | 'low-stock' | 'absent'
-  | 'manpower' | 'leave' | 'follow-up' | 'permissions';
+  | 'manpower' | 'leave' | 'follow-up' | 'permissions' | 'whatsapp';
 
 export { SOCKET_ONLY } from './realtime-mode';
 import { SOCKET_ONLY } from './realtime-mode';

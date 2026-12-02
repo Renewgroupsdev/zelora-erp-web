@@ -315,6 +315,11 @@ export class MetaLeadAds implements OnInit, OnDestroy {
     });
   }
 
+  /** The saved connection of a Page shown in the picker (for the read-only summary of a Page that is already connected). */
+  connectionOf(pageId: string) {
+    return this.overview()?.connections.find((c) => c.page_id === pageId && c.status === 'connected') ?? null;
+  }
+
   openPicker(): void {
     this.pickerLoading.set(true);
     this.pickerPages.set(null);
