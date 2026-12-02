@@ -347,3 +347,8 @@
 /* header refresh: the arrow turns while loading */
 .ico.spin i { display: inline-block; animation: wa-spin .8s linear infinite; }
 @keyframes wa-spin { to { transform: rotate(360deg); } }
+
+.att-ico.bot { background: #7c5cff; }
+.bot-list { padding: 8px 16px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow: auto; }
+.bot-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--w-line); border-radius: 10px; small { display: block; opacity: .7; } }
+.bot-empty { margin: 8px 0; opacity: .7; }
