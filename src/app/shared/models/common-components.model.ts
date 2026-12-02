@@ -44,7 +44,7 @@ export interface CommonFilterState {
 
 export type ExportFormat = 'csv' | 'xlsx' | 'pdf';
 
-export type TableColumnType = 'text' | 'lead' | 'branch' | 'badge' | 'action' | 'rowActions' | 'avatarGroup' | 'callLog' | 'quickActions';
+export type TableColumnType = 'text' | 'lead' | 'branch' | 'badge' | 'action' | 'rowActions' | 'avatarGroup' | 'callLog' | 'quickActions' | 'rating';
 
 export interface QuickAction {
   key: string;

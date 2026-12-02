@@ -16,4 +16,16 @@ export const environment = {
     port: 6001,
     scheme: "https" as "http" | "https",
   },
+
+  /** Live events (calls, leads, bell, sidebar permissions): 'reverb' = Laravel Reverb WebSockets, 'firebase' = Firebase Realtime
+   *  Database (hosting that cannot keep a WebSocket server running). Backend: BROADCAST_CONNECTION in .env must match. */
+  realtime: 'firebase' as 'reverb' | 'firebase',
+  /** Firebase web config (Project settings -> Your apps; public values). Used only when realtime is 'firebase'. */
+  firebase: {
+    apiKey: 'AIzaSyB8pXGIRQCX6dIVtXFNU5LkETi_ZwAgRWE',
+    authDomain: 'renew-groups.firebaseapp.com',
+    databaseURL: 'https://renew-groups-default-rtdb.firebaseio.com',
+    projectId: 'renew-groups',
+    appId: '1:786966762728:web:e0d5484d199e9be902255d',
+  },
 };

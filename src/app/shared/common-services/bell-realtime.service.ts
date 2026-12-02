@@ -11,7 +11,7 @@ import { NotificationService, NotificationType } from './notification.service';
 
 /** Lists behind the bell; the backend broadcasts `bell.changed` with one of these (App\Events\Notifications\BellChangedEvent). */
 export type BellTopic = 'discount' | 'sitting-transfer' | 'purchase-request' | 'price-revision' | 'low-stock' | 'absent'
-  | 'manpower' | 'leave' | 'follow-up';
+  | 'manpower' | 'leave' | 'follow-up' | 'permissions';
 
 export { SOCKET_ONLY } from './realtime-mode';
 import { SOCKET_ONLY } from './realtime-mode';
@@ -94,6 +94,7 @@ export class BellRealtimeService {
 
     this.socket.connect('bell');
     this.socket.listen('bell', 'notifications', 'bell.changed', (data: { topic?: string }) => {
+      if (data?.topic === 'permissions') return this.auth.refreshMenus(true); // Roles & Permissions changed: re-read the sidebar once
       if (data?.topic) this.topic$.next(data.topic as BellTopic);
     });
     this.socket.listen('bell', `App.Models.User.${user.id}`, 'notification.created', (data: any) => this.onPersonal(data));

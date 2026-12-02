@@ -17,6 +17,8 @@ import { reviewPrompt } from '../../../shared/utils/prompt.util';
 import { HrListBase } from '../hr-list-base';
 import { AppraisalForm } from './appraisal-form/appraisal-form';
 import { AppraisalReview } from './appraisal-review/appraisal-review';
+import { BonusForm } from './bonus-form/bonus-form';
+import { BonusReview } from './bonus-review/bonus-review';
 
 type View = 'appraisals' | 'bonus';
 
@@ -24,7 +26,7 @@ const APPRAISAL_COLUMNS: TableColumn[] = [
   { key: 'employee', header: 'Employee', width: '15%' },
   { key: 'designation', header: 'Designation', width: '13%' },
   { key: 'cycle', header: 'Cycle', width: '9%' },
-  { key: 'rating', header: 'Rating', width: '8%' },
+  { key: 'rating', header: 'Rating', type: 'rating', width: '9%' },
   { key: 'kpi', header: 'KPI', width: '6%' },
   { key: 'increment', header: 'Increment', width: '8%' },
   { key: 'gross', header: 'Old → New Gross', width: '15%' },
@@ -41,6 +43,7 @@ const BONUS_COLUMNS: TableColumn[] = [
   { key: 'payMonth', header: 'Paid With Payroll', width: '13%' },
   { key: 'amount', header: 'Amount', width: '12%' },
   { key: 'status', header: 'Status', type: 'badge', width: '8%' },
+  { key: 'actions', header: 'Action', type: 'quickActions', width: '10%', sortable: false },
 ];
 
 @Component({
@@ -124,6 +127,7 @@ export class Appraisals extends HrListBase implements OnInit {
         const actions: QuickAction[] = [];
         if (!b.appraisalId && b.status === 'Pending' && this.hr.canApproveAppraisal()) actions.push({ key: 'bonus-review', icon: 'bi-check2-square', label: 'Approve / Reject bonus', variant: 'primary' });
         if (!b.appraisalId && b.status === 'Approved' && this.hr.canReleaseAppraisal()) actions.push({ key: 'bonus-release', icon: 'bi-send-check', label: 'Release bonus for payroll', variant: 'primary' });
+        actions.push({ key: 'bonus-view', icon: 'bi-eye', label: 'View bonus details' });
         return {
           id: b.id, employee: e?.name || '-', branch: e?.branch || '-', department: e?.department || '-',
           type: b.type, reason: b.reason, payMonth: monthLabel(b.payMonth), __payMonth: b.payMonth,
@@ -148,7 +152,7 @@ export class Appraisals extends HrListBase implements OnInit {
         branch: e?.branch || '-',
         department: e?.department || '-',
         cycle: a.cycle,
-        rating: '★'.repeat(a.rating) + '☆'.repeat(5 - a.rating), __rating: a.rating,
+        rating: a.rating, __rating: a.rating,
         kpi: `${a.kpiScore}%`, __kpi: a.kpiScore,
         increment: `${a.incrementPercent}%`, __increment: a.incrementPercent,
         gross: `${inr(a.oldMonthlyGross)} → ${inr(a.newMonthlyGross)}`, __gross: a.newMonthlyGross,
@@ -164,27 +168,8 @@ export class Appraisals extends HrListBase implements OnInit {
     this.openDialog(AppraisalForm, null, '820px');
   }
 
-  async addBonus(): Promise<void> {
-    const types: BonusType[] = ['Performance', 'Festival', 'Retention', 'Referral', 'Joining'];
-    const emps = this.hr.activeEmployees();
-    const result = await Swal.fire({
-      title: 'Add Bonus',
-      html: `
-        <select id="b-emp" class="swal2-select" style="width:100%;margin:6px 0">${emps.map(e => `<option value="${e.id}">${e.empCode} · ${escapeHtml(e.name)}</option>`).join('')}</select>
-        <select id="b-type" class="swal2-select" style="width:100%;margin:6px 0">${types.map(t => `<option>${t}</option>`).join('')}</select>
-        <input id="b-amt" type="number" min="1" class="swal2-input" placeholder="Amount (₹)" style="width:100%;margin:6px 0">
-        <input id="b-month" type="month" class="swal2-input" value="${monthKey()}" style="width:100%;margin:6px 0">
-        <input id="b-reason" class="swal2-input" placeholder="Reason (e.g. Diwali bonus)" maxlength="120" style="width:100%;margin:6px 0">`,
-      showCancelButton: true,
-      confirmButtonText: 'Add bonus',
-      confirmButtonColor: '#6C63FF',
-      preConfirm: () => {
-        const v = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
-        if (!(Number(v('b-amt')) > 0) || !v('b-month')) { Swal.showValidationMessage('Enter amount and pay month'); return false; }
-        return { empId: v('b-emp'), type: v('b-type') as BonusType, amount: Number(v('b-amt')), payMonth: v('b-month'), reason: v('b-reason').trim() || `${v('b-type')} bonus` };
-      },
-    });
-    if (result.isConfirmed && result.value) this.done(this.hr.addBonus(result.value), 'Bonus submitted for approval');
+  addBonus(): void {
+    this.openDialog(BonusForm, null, '720px');
   }
 
   async onQuickAction(event: { row: TableRow; action: string }): Promise<void> {
@@ -196,16 +181,10 @@ export class Appraisals extends HrListBase implements OnInit {
       this.openDialog(AppraisalReview, { id }, '980px');
       return;
     }
-    if (event.action === 'bonus-review') {
-      const decision = await reviewPrompt(`Bonus · ${who}`, `${event.row['type']} bonus ${event.row['amount']} with the payroll of ${event.row['payMonth']}. ${event.row['reason']}`);
-      if (decision) this.done(this.hr.reviewBonus(id, decision.approve, decision.remarks), decision.approve ? 'Bonus approved. HR can release it now.' : 'Bonus rejected');
-    }
-    if (event.action === 'bonus-release') {
-      const ask = await Swal.fire({
-        icon: 'question', title: `Release the bonus of ${who}?`, text: `${event.row['amount']} is paid with the payroll of ${event.row['payMonth']}.`,
-        showCancelButton: true, confirmButtonText: 'Release', confirmButtonColor: '#0f9d58',
-      });
-      if (ask.isConfirmed) this.done(this.hr.releaseBonus(id), 'Bonus released for payroll');
+    // view, approve / reject and release all open the bonus details: the decision buttons there follow the role
+    if (event.action.startsWith('bonus-')) {
+      this.openDialog(BonusReview, { id }, '720px');
+      return;
     }
     if (event.action === 'letter') this.hr.openAppraisalLetter(id);
   }

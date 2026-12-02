@@ -1,0 +1,75 @@
+<div class="lead-modal">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-gift-fill"></i></div>
+      <div class="title-content">
+        <h2>Bonus @if (bonus(); as b) { <span class="rv-status" [class]="'rv-status s-' + statusClass()">{{ b.status === 'Pending' ? 'Waiting for approval' : b.status === 'Approved' ? 'Waiting for HR release' : b.status }}</span> }</h2>
+        <p>Who gets it, how much, when payroll pays it, and where it stands.</p>
+      </div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    @if (bonus(); as b) {
+      <div class="rv-person">
+        <span class="rv-avatar">{{ (b.employee?.name || '?').slice(0, 1) }}</span>
+        <div class="rv-person-text">
+          <strong>{{ b.employee?.name || 'Employee' }}</strong>
+          <span>{{ b.employee?.code }} · {{ b.employee?.department }}@if (b.employee?.branch) { · {{ b.employee?.branch }} }</span>
+        </div>
+        <span class="rv-cycle"><i class="bi" [ngClass]="icon()"></i> {{ b.type }}</span>
+      </div>
+
+      <section class="bn-hero">
+        <div class="bn-amount">
+          <small>Bonus amount</small>
+          <strong>₹{{ b.amount | number }}</strong>
+          @if (share() > 0) { <span class="rv-muted">{{ share() }}% of one month's gross (₹{{ gross() | number }})</span> }
+        </div>
+        <div class="bn-month">
+          <small>Paid with payroll of</small>
+          <strong><i class="bi bi-calendar3"></i> {{ payMonthText() }}</strong>
+        </div>
+      </section>
+
+      <ol class="rv-steps">
+        @for (s of steps(); track s.label; let i = $index) {
+          <li [class.done]="s.done" [class.bad]="s.bad">
+            <span class="rv-dot">@if (s.bad) { <i class="bi bi-x-lg"></i> } @else if (s.done) { <i class="bi bi-check-lg"></i> } @else { {{ i + 1 }} }</span>
+            <div><strong>{{ s.label }}</strong><small>{{ s.note }}</small></div>
+          </li>
+        }
+      </ol>
+
+      <section class="rv-section">
+        <h3><i class="bi bi-chat-left-text"></i> Reason</h3>
+        <p class="rv-text">{{ b.reason || 'Not written.' }}</p>
+        @if (b.appraisalId) { <p class="rv-note"><i class="bi bi-link-45deg"></i> Raised with an appraisal: it is approved and released together with it.</p> }
+      </section>
+
+      @if (canApprove()) {
+        <div class="form-field rv-remarks">
+          <label for="bn-remarks">Admin remarks <span class="rv-muted">(required to reject)</span></label>
+          <div class="input-wrap textarea-wrap"><i class="bi bi-chat-left-text"></i>
+            <textarea id="bn-remarks" rows="2" maxlength="500" [(ngModel)]="remarks" placeholder="Remarks (required to reject)"></textarea>
+          </div>
+        </div>
+      }
+      @if (formError(); as e) { <p class="error-text" role="alert"><i class="bi bi-exclamation-circle"></i> {{ e }}</p> }
+    } @else {
+      <p class="rv-note warn">This bonus is no longer in the list. Refresh the page.</p>
+    }
+  </div>
+
+  <div class="modal-footer-custom">
+    <button type="button" class="cancel-btn" (click)="close()">{{ canApprove() || canRelease() ? 'Cancel' : 'Close' }}</button>
+    @if (canApprove()) {
+      <button type="button" class="save-btn rv-reject" [disabled]="busy()" (click)="reject()"><i class="bi bi-x-circle"></i> Reject</button>
+      <button type="button" class="save-btn rv-approve" [disabled]="busy()" (click)="approve()"><i class="bi bi-check2-circle"></i> {{ busy() ? 'Saving…' : 'Approve' }}</button>
+    }
+    @if (canRelease()) {
+      <button type="button" class="save-btn rv-approve" [disabled]="busy()" (click)="release()"><i class="bi bi-send-check"></i> {{ busy() ? 'Releasing…' : 'Release for payroll' }}</button>
+    }
+  </div>
+</div>

@@ -200,7 +200,7 @@ export class RolePermissionMatrix implements OnInit {
           this.toast.success(`Updated permissions for ${dirty.length} module${dirty.length > 1 ? 's' : ''}.`);
           // Role assignments are exactly what the sidebar's Menus filter on - refresh so the
           // change is visible immediately for whoever's logged in as (or as) this role.
-          this.authService.refreshMenus();
+          this.authService.refreshMenus(true);
         } else {
           this.toast.error(response?.message || 'Failed to save permissions. Please try again.');
         }
@@ -244,7 +244,7 @@ export class RolePermissionMatrix implements OnInit {
       next: (response: any) => {
         if (isSuccessResponse(response)) {
           this.toast.success(successMessage);
-          this.authService.refreshMenus();
+          this.authService.refreshMenus(true);
         } else {
           this.toast.error(response?.message || failMessage);
           this.loadTree();

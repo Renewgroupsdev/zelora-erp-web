@@ -33,9 +33,6 @@
         <div class="perf-card" [class.empty]="!perf()?.summary?.total">
           <div class="perf-head">
             <span class="perf-title"><i class="bi bi-clipboard2-data"></i> Performance from tasks <small>{{ perf()?.range_label ? cycle + ' · ' + perf()!.range_label : cycle }}</small></span>
-            @if (perf()?.suggested_rating; as sr) {
-              <button type="button" class="perf-use" (click)="useSuggested()"><i class="bi bi-magic"></i> Use suggested {{ sr }}★ · KPI {{ perf()!.kpi }}%</button>
-            }
           </div>
           @if (perfLoading()) {
             <p class="perf-note"><i class="bi bi-arrow-repeat"></i> Reading the employee's tasks…</p>

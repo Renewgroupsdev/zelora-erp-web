@@ -10,9 +10,11 @@
         <button type="button" role="tab" [class.active]="view() === 'appraisals'" (click)="setView('appraisals')">Appraisals</button>
         <button type="button" role="tab" [class.active]="view() === 'bonus'" (click)="setView('bonus')">Bonus</button>
       </div>
-      <button *appCan="'export-appraisals'" type="button" class="ghost-btn" (click)="exportExcel()"><i class="bi bi-file-earmark-excel"></i> Export Excel</button>
-      <button *appCan="'add-bonus'" type="button" class="ghost-btn" (click)="addBonus()"><i class="bi bi-gift"></i> Add Bonus</button>
-      <button *appCan="'add-appraisal'" type="button" class="add-lead-btn" (click)="newAppraisal()"><i class="bi bi-plus-lg"></i> New Appraisal</button>
+      @if (view() === 'bonus') {
+        <button *appCan="'add-bonus'" type="button" class="add-lead-btn" (click)="addBonus()"><i class="bi bi-gift"></i> Add Bonus</button>
+      } @else {
+        <button *appCan="'add-appraisal'" type="button" class="add-lead-btn" (click)="newAppraisal()"><i class="bi bi-plus-lg"></i> Add Appraisal</button>
+      }
     </div>
   </div>
 

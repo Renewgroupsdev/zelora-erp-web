@@ -1104,3 +1104,9 @@ $purple: var(--status-purple-text, #7c3aed), var(--status-purple-bg, #f0e9fd);
   border: 1px solid #f1d9a0;
   white-space: nowrap;
 }
+
+/* rating column: gold, bevelled stars (filled up to the rating, grey after it) */
+.rating-cell { display: inline-flex; align-items: center; gap: 2px; }
+.rating-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.rating-star { width: 17px; height: 17px; fill: url(#star-grey); stroke: #bcc4d0; stroke-width: .8; stroke-linejoin: round; }
+.rating-star.on { fill: url(#star-gold); stroke: #c47f00; filter: drop-shadow(0 1px 1px rgba(196, 127, 0, .35)); }

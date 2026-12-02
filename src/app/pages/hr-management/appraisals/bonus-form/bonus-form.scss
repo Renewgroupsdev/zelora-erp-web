@@ -1,0 +1,28 @@
+/* Add Bonus dialog: type cards, quick-pick amounts, duplicate / size warnings */
+.bonus-wide { grid-column: 1 / -1; }
+
+.type-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.type-chip {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; text-align: left; cursor: pointer;
+  border: 1px solid var(--border-soft); border-radius: 12px; background: var(--app-surface-solid); color: var(--text-dark);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.type-chip i { font-size: 16px; color: var(--primary); }
+.type-chip strong { font-size: 12.5px; font-weight: 800; }
+.type-chip small { font-size: 11px; color: var(--text-muted); }
+.type-chip:hover { border-color: var(--primary); }
+.type-chip.active { border-color: var(--primary); background: var(--primary-soft, var(--app-surface-soft)); box-shadow: 0 0 0 1px var(--primary) inset; }
+.type-chip:focus-visible, .preset:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.preset-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; }
+.preset-label { font-size: 11.5px; color: var(--text-muted); }
+.preset {
+  padding: 5px 11px; border: 1px solid var(--primary); border-radius: 999px; cursor: pointer; font-size: 12px; font-weight: 700;
+  background: var(--app-surface-solid); color: var(--primary-dark, var(--primary)); transition: background-color .15s ease;
+}
+.preset:hover, .preset.active { background: var(--primary-soft, var(--app-surface-soft)); }
+
+.share-note { margin: 6px 0 0; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+.share-note.warn { color: var(--status-red-text); }
+
+@media (prefers-reduced-motion: reduce) { .type-chip, .preset { transition: none; } }

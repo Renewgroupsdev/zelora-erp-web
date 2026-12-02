@@ -121,7 +121,7 @@ export class AddRolesPermissionForm implements OnInit {
           this.toast.success(this.isEdit ? 'Module updated successfully' : 'Module saved successfully');
           // Re-fetch the sidebar's Menus so this change (or a brand-new module for Super
           // Admin, who now always sees everything) shows up without a full logout/login.
-          this.authService.refreshMenus();
+          this.authService.refreshMenus(true);
           this.goBack();
         } else {
           this.toast.error(response?.message || 'Failed to save module. Please try again.');

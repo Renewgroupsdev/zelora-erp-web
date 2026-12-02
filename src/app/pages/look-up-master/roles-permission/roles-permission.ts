@@ -224,7 +224,7 @@ export class RolesPermission implements OnInit {
       next: (response: any) => {
         if (isSuccessResponse(response)) {
           this.toast.success(successMessage);
-          this.authService.refreshMenus();
+          this.authService.refreshMenus(true);
         } else {
           this.toast.error(response?.message || failMessage);
           this.loadModules();
@@ -255,7 +255,7 @@ export class RolesPermission implements OnInit {
       next: (response: any) => {
         if (isSuccessResponse(response)) {
           this.toast.success('Module deleted successfully');
-          this.authService.refreshMenus();
+          this.authService.refreshMenus(true);
           this.loadModules();
         } else {
           this.toast.error(response?.message || 'Failed to delete module. Please try again.');

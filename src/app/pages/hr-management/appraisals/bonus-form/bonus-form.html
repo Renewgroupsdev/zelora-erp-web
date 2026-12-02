@@ -1,0 +1,81 @@
+<div class="lead-modal">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-gift-fill"></i></div>
+      <div class="title-content"><h2>Add Bonus</h2><p>Pick the type, then an amount. The admin reviews it, HR releases it, and payroll pays it with the chosen month.</p></div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    <div class="form-grid">
+      <div class="form-field bonus-wide">
+        <label for="bn-emp">Employee <span>*</span></label>
+        <div class="input-wrap"><i class="bi bi-person"></i>
+          <select id="bn-emp" [ngModel]="empId()" (ngModelChange)="empId.set($event)">
+            @for (e of hr.activeEmployees(); track e.id) { <option [value]="e.id">{{ e.empCode }} · {{ e.name }} - {{ e.designation }}</option> }
+          </select>
+          <i class="bi bi-chevron-down select-arrow"></i>
+        </div>
+      </div>
+
+      <div class="form-field bonus-wide">
+        <label>Bonus Type</label>
+        <div class="type-grid" role="radiogroup" aria-label="Bonus type">
+          @for (t of types; track t.type) {
+            <button type="button" role="radio" class="type-chip" [class.active]="type() === t.type" [attr.aria-checked]="type() === t.type" (click)="setType(t.type)">
+              <i class="bi" [ngClass]="t.icon"></i>
+              <strong>{{ t.type }}</strong>
+              <small>{{ t.hint }}</small>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="form-field bonus-wide">
+        <label for="bn-amt">Amount (₹) <span>*</span></label>
+        <div class="input-wrap"><i class="bi bi-currency-rupee"></i><input id="bn-amt" type="number" min="1" placeholder="Amount (₹)" [ngModel]="amount() || null" (ngModelChange)="amount.set($event || 0)" /></div>
+        @if (gross() > 0) {
+          <div class="preset-row">
+            <span class="preset-label">Quick pick of monthly gross ₹{{ gross() | number }}</span>
+            @for (p of presets(); track p.percent) {
+              <button type="button" class="preset" [class.active]="amount() === p.value" (click)="amount.set(p.value)">{{ p.percent }}% · ₹{{ p.value | number }}</button>
+            }
+          </div>
+        }
+        @if (amount() > 0 && gross() > 0) {
+          <p class="share-note" [class.warn]="tooHigh()"><i class="bi" [ngClass]="tooHigh() ? 'bi-exclamation-triangle' : 'bi-info-circle'"></i>
+            {{ share() }}% of one month's gross{{ tooHigh() ? ' - unusually high, check before submitting' : '' }}</p>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="bn-month">Paid with payroll of</label>
+        <div class="input-wrap"><i class="bi bi-calendar3"></i><input id="bn-month" type="month" [ngModel]="payMonth()" (ngModelChange)="payMonth.set($event)" /></div>
+      </div>
+      <div class="form-field">
+        <label for="bn-reason">Reason</label>
+        <div class="input-wrap"><i class="bi bi-chat-left-text"></i><input id="bn-reason" maxlength="120" placeholder="Reason (e.g. Diwali bonus)" [ngModel]="reason()" (ngModelChange)="setReason($event)" /></div>
+      </div>
+    </div>
+
+    @if (sameMonth().length) {
+      <p class="share-note warn" role="status"><i class="bi bi-exclamation-triangle"></i>
+        {{ employee()?.name }} already has {{ sameMonth().length }} bonus{{ sameMonth().length > 1 ? 'es' : '' }} (₹{{ sameMonthTotal() | number }}) for {{ monthText() }}. Make sure this is not a duplicate.</p>
+    }
+
+    <div class="info-grid" style="margin-top: 8px">
+      <div><small>Employee</small><strong>{{ employee()?.name || '-' }}</strong></div>
+      <div><small>Monthly gross</small><strong>₹{{ gross() | number }}</strong></div>
+      <div><small>Bonus</small><strong>₹{{ amount() | number }}</strong></div>
+      <div><small>Paid in</small><strong>{{ monthText() || '-' }}</strong></div>
+    </div>
+
+    @if (submitted() && error()) { <p class="error-text" style="font-size: 11px"><i class="bi bi-exclamation-circle"></i> {{ error() }}</p> }
+  </div>
+
+  <div class="modal-footer-custom">
+    <button type="button" class="cancel-btn" (click)="close()">Cancel</button>
+    <button type="button" class="save-btn" [disabled]="saving()" (click)="save()"><i class="bi bi-send"></i> Submit for approval</button>
+  </div>
+</div>

@@ -16,6 +16,16 @@ export const environment = {
     port: 6001,
     scheme: 'https' as 'http' | 'https',
   },
+
+  /** Live signals (bell, sidebar permissions): 'reverb' = Laravel Reverb WebSockets, 'firebase' = Firebase Realtime Database
+   *  (hosting that cannot keep a WebSocket server running). Backend: REALTIME_DRIVER in .env must match. */
+  realtime: 'reverb' as 'reverb' | 'firebase',
+  /** Firebase web config (Project settings -> Your apps; public values). Used only when realtime is 'firebase'. */
+  firebase: {
+    apiKey: '',
+    authDomain: '',
+    databaseURL: '',
+    projectId: '',
+    appId: '',
+  },
 };
-
-

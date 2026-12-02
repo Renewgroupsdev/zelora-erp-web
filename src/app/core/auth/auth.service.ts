@@ -2,7 +2,7 @@ import { Injectable, Injector, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import Swal from 'sweetalert2';
-import { Observable, Subject, catchError, from, map, of, switchMap, tap } from 'rxjs';
+import { Observable, Subject, catchError, finalize, from, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiDataService } from '../http/api.service';
 import { ApiRoutesConstants } from '../../shared/common-services/api-route-constants';
@@ -312,9 +312,19 @@ export class AuthService {
     }
   }
 
-  refreshMenus(): void {
+  private menusInFlight = false;
+
+  /**
+   * Re-reads the sidebar (GET side-bar). Page opens and tab refocus call it without `force`: one read at most per minute
+   * (the socket's `permissions` event pushes real changes). A save in Roles & Permissions or the socket pass `force`.
+   * A read already in flight is never doubled.
+   */
+  refreshMenus(force = false): void {
+    if (this.menusInFlight) return;
+    if (!force && Date.now() - this.menusRefreshedAt < 60_000) return;
+    this.menusInFlight = true;
     this.menusRefreshedAt = Date.now();
-    this.api.GET(ApiRoutesConstants.ROLES_PERMISSION_SIDEBAR).subscribe({
+    this.api.GET(ApiRoutesConstants.ROLES_PERMISSION_SIDEBAR).pipe(finalize(() => { this.menusInFlight = false; })).subscribe({
       next: (res: any) => {
         const menus: SidebarModule[] | undefined = res?.Menus ?? res?.data;
 

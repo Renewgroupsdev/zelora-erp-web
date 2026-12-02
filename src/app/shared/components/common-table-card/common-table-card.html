@@ -132,6 +132,33 @@
               }
             }
 
+            @else if (col.type === 'rating') {
+              @if (isBlank(row[col.key])) {
+                <span class="text-cell empty-cell">-</span>
+              } @else {
+                <span class="rating-cell" role="img" [attr.aria-label]="row[col.key] + ' out of 5 stars'" [title]="row[col.key] + ' / 5'">
+                  <svg class="rating-defs" width="0" height="0" aria-hidden="true" focusable="false">
+                    <defs>
+                      <linearGradient id="star-gold" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#ffe27a" />
+                        <stop offset=".55" stop-color="#f7b500" />
+                        <stop offset="1" stop-color="#d98a00" />
+                      </linearGradient>
+                      <linearGradient id="star-grey" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#eef1f5" />
+                        <stop offset="1" stop-color="#d3d9e1" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  @for (s of [1, 2, 3, 4, 5]; track s) {
+                    <svg class="rating-star" [class.on]="s <= +row[col.key]" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 2.6l2.85 6.05 6.65.86-4.88 4.6 1.23 6.6L12 17.5l-5.85 3.21 1.23-6.6L2.5 9.51l6.65-.86z" />
+                    </svg>
+                  }
+                </span>
+              }
+            }
+
             @else if (col.type === 'badge') {
                             @if (row[col.key] !== null && row[col.key] !== undefined && row[col.key] !== '') {
                 <span class="status-badge" [ngClass]="badgeClass(row[col.key] + '')" [title]="row[col.key]">
