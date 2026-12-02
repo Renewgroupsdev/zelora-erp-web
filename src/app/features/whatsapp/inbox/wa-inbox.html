@@ -278,6 +278,29 @@
             <label class="att"><span class="att-ico audio"><i class="bi bi-headphones"></i></span> Audio
               <input type="file" accept="audio/aac,audio/mp4,audio/mpeg,audio/amr,audio/ogg" (change)="pickFiles($any($event.target))" /></label>
             <button type="button" class="att" (click)="openTemplates()"><span class="att-ico tpl"><i class="bi bi-file-earmark-richtext-fill"></i></span> Template</button>
+            @if (canBot()) {
+              <button type="button" class="att" (click)="openBot()"><span class="att-ico bot"><i class="bi bi-robot"></i></span> Chat bot</button>
+            }
+          </div>
+        }
+
+        <!-- chat bot sheet -->
+        @if (botPanel()) {
+          <div class="tpl-sheet" (click)="$event.stopPropagation()">
+            <div class="tpl-sheet-head">
+              <strong><i class="bi bi-robot"></i> Send chat bot message</strong>
+              <button type="button" class="ico" (click)="botPanel.set(false)" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="bot-list">
+              @if (botLoading()) { <p class="bot-empty">Loading…</p> }
+              @else if (!botFlows().length) { <p class="bot-empty">No active chat bot for this number. Activate one in Chat Bot.</p> }
+              @for (f of botFlows(); track f.id) {
+                <div class="bot-row">
+                  <div><strong>{{ f.flow_name }}</strong><small>Starts with template: {{ f.start_template?.name }}</small></div>
+                  <button type="button" class="wa-btn primary" [disabled]="botStarting() !== null" (click)="startBot(f)"><i class="bi bi-send-fill"></i> {{ botStarting() === f.id ? 'Sending…' : 'Send' }}</button>
+                </div>
+              }
+            </div>
           </div>
         }
 

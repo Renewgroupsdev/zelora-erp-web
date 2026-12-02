@@ -9,6 +9,8 @@ import { ToastService } from '../../../shared/common-services/toast.service';
 import { templatePreview } from '../templates/wa-templates';
 import { WaPreviewModel, WaTemplatePreview } from '../templates/wa-template-preview';
 import { WhatsAppApiService } from '../whatsapp-api.service';
+import { WhatsAppChatbotService } from '../chatbot/whatsapp-chatbot.service';
+import { CbFlowSummary } from '../chatbot/chatbot.models';
 import { WhatsAppContextService } from '../whatsapp-context.service';
 import { WhatsAppUnreadService } from '../whatsapp-unread.service';
 import { WaConversation, WaConversationDetails, WaMessage, WaTemplate } from '../whatsapp.models';
@@ -44,6 +46,7 @@ export class WaInbox implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   readonly ctx = inject(WhatsAppContextService);
   private readonly unread = inject(WhatsAppUnreadService);
+  private readonly bot = inject(WhatsAppChatbotService);
 
   @ViewChild('thread') thread?: ElementRef<HTMLDivElement>;
   @ViewChild('composer') composer?: ElementRef<HTMLTextAreaElement>;
@@ -108,6 +111,13 @@ export class WaInbox implements OnInit, OnDestroy {
   readonly pending = signal<PendingFile[]>([]);
   readonly pendingIndex = signal(0);
   private objectUrls: string[] = [];
+
+  // chat bot sheet: staff starts a live flow for this customer (sends its starting template)
+  readonly botPanel = signal(false);
+  readonly botFlows = signal<CbFlowSummary[]>([]);
+  readonly botLoading = signal(false);
+  readonly botStarting = signal<number | null>(null);
+  readonly canBot = computed(() => this.auth.hasActionAccess('manage-whatsapp-chatbot') && this.auth.hasActionAccess('send-whatsapp-messages'));
 
   // template sheet
   readonly templatePanel = signal(false);
@@ -296,6 +306,7 @@ export class WaInbox implements OnInit, OnDestroy {
     else if (this.infoFor()) this.infoFor.set(null);
     else if (this.emojiOpen() || this.attachOpen() || this.menuFor() !== null || this.reactFor() !== null || this.listMenuFor() !== null) this.closePopups();
     else if (this.templatePanel()) this.templatePanel.set(false);
+    else if (this.botPanel()) this.botPanel.set(false);
     else if (this.chatSearchOpen()) this.toggleChatSearch();
     else if (this.replyTo) this.replyTo = null;
   }
@@ -782,6 +793,40 @@ export class WaInbox implements OnInit, OnDestroy {
         }
         this.toast.error('Not sent', firstError(err));
       },
+    });
+  }
+
+  // ------------------------------------------------------------------ chat bot
+
+  openBot(): void {
+    const c = this.active();
+    if (!c) return;
+    this.closePopups();
+    this.templatePanel.set(false);
+    this.botPanel.set(true);
+    this.botLoading.set(true);
+    this.bot.getFlows({ account_id: c.account_id, status: 'active' }).subscribe({
+      next: r => {
+        this.botLoading.set(false);
+        this.botFlows.set(r.data.filter(f => f.status === 'active' && f.start_template && (!f.phone_number || f.phone_number.id === c.phone_number_id)));
+      },
+      error: err => { this.botLoading.set(false); this.toast.error('Could not load chat bots', firstError(err)); },
+    });
+  }
+
+  startBot(f: CbFlowSummary): void {
+    const c = this.active();
+    const to = c?.contact?.wa_id;
+    if (!c || !to || this.botStarting() !== null) return;
+    this.botStarting.set(f.id);
+    this.bot.startFlow(f.id, { phone_number_id: c.phone_number_id, to, name: c.contact?.name ?? null }).subscribe({
+      next: r => {
+        this.botStarting.set(null);
+        this.botPanel.set(false);
+        this.toast.success('Chat bot started', r.message);
+        this.refreshChat();
+      },
+      error: err => { this.botStarting.set(null); this.toast.error('Chat bot not started', firstError(err)); },
     });
   }
 
