@@ -55,12 +55,24 @@
   background-size: 22px 22px;
   &:active { cursor: grabbing; } }
 .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.edges { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none;
+.edges { position: absolute; left: 0; top: 0; width: 1px; height: 1px; min-width: 1px; max-width: none; overflow: visible; z-index: 0; pointer-events: none;
   .hit { fill: none; stroke: transparent; stroke-width: 16px; pointer-events: stroke; cursor: pointer; }
   .line { fill: none; stroke: #128c7e; stroke-width: 2.2px; }
   .edge.sel .line { stroke: #0d6efd; stroke-width: 3px; }
   .edge:hover .line { stroke-width: 3px; }
-  .temp { stroke: #0d6efd; stroke-dasharray: 5 4; } }
+  .temp { stroke: #0d6efd; stroke-dasharray: 5 4; }
+  .line.anim { stroke-dasharray: 8 6; animation: dash 0.8s linear infinite; }
+  .elabel { cursor: pointer; pointer-events: all;
+    rect { fill: var(--app-surface-solid, #fff); stroke: #128c7e; stroke-width: 1; }
+    text { font-size: 10.5px; font-weight: 700; fill: #128c7e; } }
+  .edge.sel .elabel rect { stroke: #0d6efd; }
+  .edge.sel .elabel text { fill: #0d6efd; } }
+@keyframes dash { to { stroke-dashoffset: -14; } }
+.canvas.nogrid { background-image: none; }
+.adv { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; padding: 8px 12px;
+  .wa-field { min-width: 150px; }
+  .chk { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-dark); cursor: pointer; } }
+.wa-btn.on { border-color: var(--wa-teal); background: var(--wa-tint); }
 
 .node { --accent: var(--wa-teal); position: absolute; border-radius: 14px; background: var(--app-surface-solid); border: 1.5px solid var(--card-border); cursor: move;
   box-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 12px 26px -16px rgba(16, 24, 40, .35);

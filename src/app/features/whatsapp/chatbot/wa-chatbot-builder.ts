@@ -23,6 +23,10 @@ const PORT_H = 32;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 1.6;
 
+type LineStyle = 'curve' | 'step' | 'straight';
+interface Advanced { lineStyle: LineStyle; showLabels: boolean; animate: boolean; snap: boolean; grid: boolean; }
+const ADV_KEY = 'wa-chatbot-advanced';
+const GRID = 20;
 interface Edge { source: string; button_index: number; target: string; }
 type Selection = { kind: 'node'; key: string } | { kind: 'edge'; index: number } | null;
 type Drag =
@@ -79,6 +83,10 @@ export class WaChatbotBuilder implements OnInit {
   readonly connecting = signal<{ from: string; index: number; x: number; y: number } | null>(null);
   readonly issues = signal<{ errors: CbIssue[]; warnings: CbIssue[] } | null>(null);
   readonly simulation = signal<CbPreview | null>(null);
+
+  /** Advanced canvas options (view only, remembered in this browser; not part of the saved flow). */
+  readonly advanced = signal<Advanced>(this.loadAdvanced());
+  readonly advancedOpen = signal(false);
 
   // settings
   readonly flowName = signal('');
@@ -499,7 +507,7 @@ export class WaChatbotBuilder implements OnInit {
     } else if (d.mode === 'node') {
       const p = this.toWorld(ev.clientX, ev.clientY);
       d.moved = true;
-      this.nodes.update(list => list.map(n => (n.key === d.key ? { ...n, x: Math.round(p.x - d.dx), y: Math.round(p.y - d.dy) } : n)));
+      this.nodes.update(list => list.map(n => (n.key === d.key ? { ...n, x: this.snap(p.x - d.dx), y: this.snap(p.y - d.dy) } : n)));
     } else {
       const p = this.toWorld(ev.clientX, ev.clientY);
       this.connecting.update(c => (c ? { ...c, x: p.x, y: p.y } : c));
@@ -582,6 +590,31 @@ export class WaChatbotBuilder implements OnInit {
     if (this.dirty() && this.canEdit()) ev.preventDefault();
   }
 
+  // ------------------------------------------------------------------ advanced options
+
+  private loadAdvanced(): Advanced {
+    const def: Advanced = { lineStyle: 'curve', showLabels: true, animate: false, snap: false, grid: true };
+    try { return { ...def, ...JSON.parse(localStorage.getItem(ADV_KEY) ?? '{}') }; } catch { return def; }
+  }
+
+  setAdvanced<K extends keyof Advanced>(key: K, value: Advanced[K]): void {
+    this.advanced.update(a => ({ ...a, [key]: value }));
+    try { localStorage.setItem(ADV_KEY, JSON.stringify(this.advanced())); } catch { /* storage blocked */ }
+  }
+
+  private snap(v: number): number {
+    return this.advanced().snap ? Math.round(v / GRID) * GRID : Math.round(v);
+  }
+
+  /** Removes every connection of the flow (after confirming). */
+  async clearConnections(): Promise<void> {
+    if (!this.canEdit() || !this.edges().length) return;
+    if (!(await this.toast.confirm('Remove all connections?', 'Templates stay on the canvas; every button will end the conversation.', 'Remove'))) return;
+    this.edges.set([]);
+    this.selection.set(null);
+    this.changed();
+  }
+
   // ------------------------------------------------------------------ view helpers
 
   templateOf(n: CbNode | null | undefined): WaTemplate | null {
@@ -654,6 +687,9 @@ export class WaChatbotBuilder implements OnInit {
       const dy = Math.max(80, Math.abs(y2 - y1) / 2);
       return `M ${x1} ${y1} C ${x1 + 120} ${y1 + dy}, ${x2 - 120} ${y2 + dy}, ${x2} ${y2}`;
     }
+    const style = this.advanced().lineStyle;
+    if (style === 'straight') return `M ${x1} ${y1} L ${x2} ${y2}`;
+    if (style === 'step') { const mx = (x1 + x2) / 2; return `M ${x1} ${y1} L ${mx} ${y1} L ${mx} ${y2} L ${x2} ${y2}`; }
     const dx = Math.max(60, Math.abs(x2 - x1) / 2);
     return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
   }

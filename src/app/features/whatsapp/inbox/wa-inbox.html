@@ -378,15 +378,18 @@
           <button type="button" class="ico" [class.on]="emojiOpen()" (click)="emojiOpen.set(!emojiOpen()); attachOpen.set(false)" [disabled]="!windowLabel().open" title="Emoji" aria-label="Emoji"><i class="bi bi-emoji-smile"></i></button>
           <button type="button" class="ico" [class.on]="attachOpen()" (click)="attachOpen.set(!attachOpen()); emojiOpen.set(false)" title="Attach" aria-label="Attach"><i class="bi bi-plus-lg"></i></button>
           <button type="button" class="ico" [class.on]="templatePanel()" (click)="$event.stopPropagation(); templatePanel() ? templatePanel.set(false) : openTemplates()" title="Send a template" aria-label="Send a template"><i class="bi bi-file-earmark-richtext"></i></button>
+          @if (canBot()) {
+            <button type="button" class="ico" [class.on]="botPanel()" (click)="$event.stopPropagation(); botPanel() ? botPanel.set(false) : openBot()" title="Send chat bot message" aria-label="Send chat bot message"><i class="bi bi-robot"></i></button>
+          }
           <div class="input-wrap" [class.locked]="!windowLabel().open">
             <textarea #composer rows="1" [(ngModel)]="text" (keydown)="onKey($event)" (input)="autoGrow()" (paste)="onPaste($event)" [disabled]="!windowLabel().open"
                       [placeholder]="windowLabel().open ? 'Type a message' : 'Reply window closed. Send a template to restart the chat.'" aria-label="Message"></textarea>
           </div>
-          @if (text.trim() || !windowLabel().open) {
-            <button type="button" class="send" (click)="windowLabel().open ? sendText() : openTemplates()" [disabled]="sending() && windowLabel().open" [attr.aria-label]="windowLabel().open ? 'Send' : 'Send a template'">
-              <i class="bi" [class.bi-send-fill]="windowLabel().open" [class.bi-file-earmark-richtext-fill]="!windowLabel().open"></i>
+          @if (windowLabel().open && text.trim()) {
+            <button type="button" class="send" (click)="sendText()" [disabled]="sending()" aria-label="Send">
+              <i class="bi bi-send-fill"></i>
             </button>
-          } @else {
+          } @else if (windowLabel().open) {
             <label class="send soft" title="Send a photo or file">
               <input type="file" multiple (change)="pickFiles($any($event.target))" />
               <i class="bi" [class.bi-paperclip]="!uploading()" [class.bi-hourglass-split]="uploading()"></i>
