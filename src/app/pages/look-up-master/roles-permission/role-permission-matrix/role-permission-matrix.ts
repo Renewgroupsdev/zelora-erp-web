@@ -24,6 +24,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { PageLoader } from '../../../../shared/components/page-loader/page-loader';
 import { RecordHistory } from '../../../../shared/components/record-history/record-history';
 import { AutoModuleTabs } from '../../../../shared/components/module-tabs/auto-module-tabs';
+import { SearchSelect, SelectOption } from '../../../../shared/components/search-select/search-select';
 
 /** One screen to grant a single role access across the entire existing module/sub-module/action
  *  tree in one pass, instead of reopening "Add Module & Permissions" per module - checking a
@@ -31,7 +32,7 @@ import { AutoModuleTabs } from '../../../../shared/components/module-tabs/auto-m
 @Component({
   selector: 'app-role-permission-matrix',
   standalone: true,
-  imports: [AutoModuleTabs, CommonModule, FormsModule, DragDropModule, CommonFilterCard, MatrixTreeNode, PageLoader, RecordHistory],
+  imports: [AutoModuleTabs, CommonModule, FormsModule, DragDropModule, CommonFilterCard, MatrixTreeNode, PageLoader, RecordHistory, SearchSelect],
   templateUrl: './role-permission-matrix.html',
   styleUrl: './role-permission-matrix.scss',
 })
@@ -104,6 +105,10 @@ export class RolePermissionMatrix implements OnInit {
     const term = this.searchTerm.trim().toLowerCase();
     if (!term) return this.tree;
     return this.tree.filter((node) => nodeMatchesSearch(node, term));
+  }
+
+  get roleOptions(): SelectOption[] {
+    return this.roles.map((role) => ({ value: role.id, label: role.name }));
   }
 
   get selectedRoleName(): string {

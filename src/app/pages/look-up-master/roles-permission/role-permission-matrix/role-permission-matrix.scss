@@ -211,53 +211,10 @@
   letter-spacing: 0.3px;
 }
 
+/* the searchable dropdown (app-search-select) draws its own box, search field and list */
 .role-select-control {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 34px;
-  min-width: 180px;
-  border: 1px solid var(--border-soft-strong);
-  border-radius: 9px;
-  background: var(--input-bg);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-
-  i {
-    flex: 0 0 auto;
-    font-size: 13px;
-    color: var(--text-muted);
-    pointer-events: none;
-  }
-
-  i:first-child {
-    margin-left: 10px;
-  }
-
-  .chevron {
-    font-size: 10px;
-    margin-right: 10px;
-  }
-
-  &:focus-within {
-    border-color: var(--primary-border-strong);
-    box-shadow: 0 0 0 3px var(--primary-soft);
-  }
-}
-
-.role-select-control select {
-  flex: 1 1 auto;
-  height: 100%;
-  min-width: 0;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: var(--text-dark);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: var(--fw-medium);
-  cursor: pointer;
-  appearance: none;
-  outline: none;
+  display: block;
+  min-width: 220px;
 }
 
 /* Search bar shares the toolbar's top row with the role picker and bulk-action buttons,
