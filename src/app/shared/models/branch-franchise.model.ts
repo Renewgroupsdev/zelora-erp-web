@@ -77,6 +77,8 @@ export interface FranchiseRecord {
   inventoryValue?: number;
   /** Storefront photo (downscaled data URL) shown on the details page. */
   photo?: string;
+  /** Brand colour (#rrggbb): this franchise's logins see the whole app in it. Empty = the Renew default. */
+  themeColor?: string;
   /** Geo location (decimal degrees), set from the form's map tools. */
   latitude?: number | null;
   longitude?: number | null;

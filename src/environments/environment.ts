@@ -13,7 +13,7 @@ export const environment = {
     host: '192.168.0.242',
     // The app is served over https (cert.pem), so the socket must be wss://. It goes through the local proxy on 6001
     // (zelora-ERP-Backend/dev/reverb-proxy/start.bat), which forwards to Reverb on ws://127.0.0.1:8080.
-    port: 6001,
+    port: 8080,
     scheme: 'https' as 'http' | 'https',
   },
 

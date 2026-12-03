@@ -33,11 +33,15 @@
         </div>
       </section>
 
-      <ol class="rv-steps">
+      <ol class="rv-track" aria-label="Progress" [style.--rv-p]="progress()">
         @for (s of steps(); track s.label; let i = $index) {
-          <li [class.done]="s.done" [class.bad]="s.bad">
-            <span class="rv-dot">@if (s.bad) { <i class="bi bi-x-lg"></i> } @else if (s.done) { <i class="bi bi-check-lg"></i> } @else { {{ i + 1 }} }</span>
-            <div><strong>{{ s.label }}</strong><small>{{ s.note }}</small></div>
+          <li class="rv-step" [class.done]="s.done && !s.bad" [class.bad]="s.bad" [class.active]="i === activeIdx()" [attr.aria-current]="i === activeIdx() ? 'step' : null">
+            <span class="rv-node"><i class="bi" [ngClass]="s.bad ? 'bi-x-lg' : s.done ? 'bi-check-lg' : s.icon"></i></span>
+            <div class="rv-tcard">
+              <span class="rv-chip">{{ s.bad ? 'Rejected' : s.done ? 'Done' : i === activeIdx() ? 'In progress' : 'Upcoming' }}</span>
+              <strong><i class="bi" [ngClass]="s.icon"></i> {{ s.label }}</strong>
+              <span class="rv-tnote">{{ s.note || (s.done ? '' : 'Not started yet') }}</span>
+            </div>
           </li>
         }
       </ol>

@@ -68,10 +68,22 @@ export class AppraisalReview {
     if (!a) return [];
     const rejected = a.status === 'Rejected';
     return [
-      { label: 'Submitted', done: true, at: a.createdAt, note: `${a.cycle} · by ${a.reviewer || 'the employee'}` },
-      { label: rejected ? 'Rejected by admin' : 'Approved by admin', done: a.status !== 'Draft', bad: rejected, at: a.approvedAt, note: a.approvalRemarks || (a.status === 'Draft' ? 'Waiting for the admin' : '') },
-      { label: 'Released by HR', done: a.status === 'Released', at: a.releasedAt, note: a.status === 'Approved' ? 'Waiting for HR' : a.status === 'Released' ? 'Salary revised' : '' },
+      { icon: 'bi-send-fill', label: 'Submitted', done: true, at: a.createdAt, note: `${a.cycle} · by ${a.reviewer || 'the employee'}` },
+      { icon: 'bi-shield-check', label: rejected ? 'Rejected by admin' : 'Approved by admin', done: a.status !== 'Draft', bad: rejected, at: a.approvedAt, note: a.approvalRemarks || (a.status === 'Draft' ? 'Waiting for the admin' : '') },
+      { icon: 'bi-wallet2', label: 'Released by HR', done: a.status === 'Released', at: a.releasedAt, note: a.status === 'Approved' ? 'Waiting for HR' : a.status === 'Released' ? 'Salary revised' : '' },
     ];
+  });
+
+  /** Index of the first unfinished step (-1 when all done or rejected); drives the pulse. */
+  readonly activeIdx = computed(() => {
+    const s = this.steps();
+    return s.some(x => x.bad) ? -1 : s.findIndex(x => !x.done);
+  });
+  /** Share of the track that is filled, 0-100. */
+  readonly progress = computed(() => {
+    const s = this.steps();
+    const lastDone = s.reduce((n, x, i) => (x.done && !x.bad ? i : n), 0);
+    return s.length < 2 ? 0 : (lastDone / (s.length - 1)) * 100;
   });
 
   readonly grade = (r: number) => GRADES[r] ?? '';

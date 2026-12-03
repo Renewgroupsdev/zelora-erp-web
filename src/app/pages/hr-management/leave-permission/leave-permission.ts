@@ -10,12 +10,11 @@ import { CommonTableCard } from '../../../shared/components/common-table-card/co
 import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { DetailCardData, QuickAction, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { LEAVE_QUOTA, LeaveType } from '../../../shared/models/hr.model';
-import { downloadExcel, fileStamp } from '../../../shared/utils/export.util';
 import { displayDate } from '../../../shared/utils/format.util';
-import { reviewPrompt } from '../../../shared/utils/prompt.util';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { HrListBase } from '../hr-list-base';
 import { LeaveForm } from './leave-form/leave-form';
+import { LeaveReview } from './leave-review/leave-review';
 
 type View = 'Leave' | 'Permission' | 'Balance';
 
@@ -116,7 +115,10 @@ export class LeavePermission extends HrListBase implements OnInit {
     return this.hr.leaves().filter(l => l.kind === this.view()).map(l => {
       const e = l.employee;
       const actions: QuickAction[] = [];
-      if (l.status === 'Pending' && canApprove) actions.push({ key: 'review', icon: 'bi-check2-square', label: 'Approve / Reject', variant: 'primary' });
+      const canReview = l.status === 'Pending' && canApprove;
+      if (canReview) actions.push({ key: 'review', icon: 'bi-check2-square', label: 'Approve / Reject', variant: 'primary' });
+      // read-only details for every other row (a row that can be reviewed opens the same dialog from the review button)
+      else actions.push({ key: 'view', icon: 'bi-eye', label: 'View full details' });
       if (l.status === 'Pending') actions.push({ key: 'withdraw', icon: 'bi-trash3', label: 'Withdraw request', variant: 'danger' });
       const days = this.hr.leaveDays(l);
       return {
@@ -161,16 +163,7 @@ export class LeavePermission extends HrListBase implements OnInit {
       });
       return;
     }
-    const decision = await reviewPrompt(`${event.row['requestNo']} · ${event.row['employee']}`, `${event.row['type']}: ${event.row['from']} → ${event.row['to']} (${event.row['duration']}). ${event.row['reason']}`);
-    if (decision) {
-      this.hr.reviewLeave(String(event.row['id']), decision.approve, decision.remarks).subscribe({
-        next: () => Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: decision.approve ? 'Request approved' : 'Request rejected', showConfirmButton: false, timer: 3000 }),
-        error: err => this.fail(err, 'Could not review the request'),
-      });
-    }
-  }
-
-  exportExcel(): void {
-    downloadExcel(`${this.view().toLowerCase()}-${fileStamp()}`, [this.exportSheet(this.view() === 'Balance' ? 'Leave Balance' : `${this.view()} Requests`)]);
+    // review and view both open the full request: the decision buttons there follow the role
+    this.openDialog(LeaveReview, { id: String(event.row['id']) }, '720px');
   }
 }

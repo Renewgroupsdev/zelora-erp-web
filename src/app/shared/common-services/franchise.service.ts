@@ -134,7 +134,7 @@ export class FranchiseService {
       owner_email: input.ownerEmail || null, city: input.city, state: input.state || null, gstin: input.gstin || null, status: input.status,
       agreement_from: input.agreementFrom || null, agreement_to: input.agreementTo || null,
       share_percent: input.sharePercent, share_effective_from: input.shareEffectiveFrom || null,
-      employees: input.employees || 0, inventory_value: input.inventoryValue || 0, photo: input.photo || null,
+      employees: input.employees || 0, inventory_value: input.inventoryValue || 0, photo: input.photo || null, theme_color: input.themeColor || null,
       latitude: input.latitude ?? null, longitude: input.longitude ?? null,
       additional_owners: (input.additionalOwners ?? []).map(o => ({ name: o.name, company: o.company || null, phone: o.phone || null, email: o.email || null })),
     };
@@ -236,7 +236,7 @@ export function franchiseFromApi(r: any): FranchiseRecord {
     agreementFrom: r.agreement_from ?? '', agreementTo: r.agreement_to ?? '',
     sharePercent: Number(r.share_percent ?? 0), shareEffectiveFrom: r.share_effective_from ?? '',
     employees: Number(r.employees ?? 0), inventoryValue: Number(r.inventory_value ?? 0),
-    photo: r.photo || undefined, latitude: r.latitude ?? null, longitude: r.longitude ?? null,
+    photo: r.photo || undefined, themeColor: r.theme_color || undefined, latitude: r.latitude ?? null, longitude: r.longitude ?? null,
     totalSales: r.total_sales, franchiseShareTotal: r.franchise_share_total, renewShareTotal: r.renew_share_total,
     invoicesCount: r.invoices_count, paidCount: r.paid_count,
   };

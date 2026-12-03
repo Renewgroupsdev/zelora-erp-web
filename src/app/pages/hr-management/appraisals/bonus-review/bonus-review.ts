@@ -59,10 +59,22 @@ export class BonusReview {
     const decided = b.status !== 'Pending';
     const released = b.status === 'Released' || b.status === 'Paid';
     return [
-      { label: 'Submitted', done: true, bad: false, note: b.appraisalId ? 'With an appraisal' : 'Added by HR' },
-      { label: rejected ? 'Rejected by admin' : 'Approved by admin', done: decided, bad: rejected, note: b.reviewRemarks || (decided ? '' : 'Waiting for the admin') },
-      { label: 'Released by HR', done: released, bad: false, note: released ? 'Payroll pays it' : b.status === 'Approved' ? 'Waiting for HR' : '' },
+      { icon: 'bi-send-fill', label: 'Submitted', done: true, bad: false, note: b.appraisalId ? 'With an appraisal' : 'Added by HR' },
+      { icon: 'bi-shield-check', label: rejected ? 'Rejected by admin' : 'Approved by admin', done: decided, bad: rejected, note: b.reviewRemarks || (decided ? '' : 'Waiting for the admin') },
+      { icon: 'bi-wallet2', label: 'Released by HR', done: released, bad: false, note: released ? 'Payroll pays it' : b.status === 'Approved' ? 'Waiting for HR' : '' },
     ];
+  });
+
+  /** Index of the first unfinished step (-1 when all done or rejected); drives the pulse. */
+  readonly activeIdx = computed(() => {
+    const s = this.steps();
+    return s.some(x => x.bad) ? -1 : s.findIndex(x => !x.done);
+  });
+  /** Share of the track that is filled, 0-100. */
+  readonly progress = computed(() => {
+    const s = this.steps();
+    const lastDone = s.reduce((n, x, i) => (x.done && !x.bad ? i : n), 0);
+    return s.length < 2 ? 0 : (lastDone / (s.length - 1)) * 100;
   });
 
   approve(): void {
