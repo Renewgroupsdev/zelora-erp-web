@@ -173,8 +173,25 @@ export class WaInbox implements OnInit, OnDestroy {
     if (!t) return null;
     const base = templatePreview(t, this.active()?.phone_number?.label);
     if (t.category === 'AUTHENTICATION') return base;
-    return { ...base, body: base.body.replace(/\{\{(\d+)\}\}/g, (m, n) => this.tValues.body[Number(n) - 1]?.trim() || m) };
+    const model = { ...base, body: base.body.replace(/\{\{(\d+)\}\}/g, (m, n) => this.tValues.body[Number(n) - 1]?.trim() || m) };
+    // a pasted header link previews like the uploaded picture
+    if (model.header && this.headerMode === 'url' && this.validHeaderLink()) model.header = { ...model.header, mediaUrl: this.tValues.header.link.trim() };
+    return model;
   });
+
+  /** Header media source in the template sheet: upload a file, or paste a public https link. */
+  headerMode: 'upload' | 'url' = 'upload';
+
+  validHeaderLink(): boolean {
+    return /^https:\/\/[^\s/$.?#][^\s]*$/i.test((this.tValues.header.link ?? '').trim());
+  }
+
+  setHeaderMode(mode: 'upload' | 'url'): void {
+    this.headerMode = mode;
+    if (mode === 'url') { this.tValues.header.media_id = ''; this.tValues.header.filename = ''; }
+    else this.tValues.header.link = '';
+    this.tick.update(v => v + 1);
+  }
 
   readonly windowLabel = computed(() => {
     const c = this.active();
@@ -857,6 +874,7 @@ export class WaInbox implements OnInit, OnDestroy {
   pickTemplate(id: number | null): void {
     this.templateId.set(id);
     this.tValues = blankValues();
+    this.headerMode = 'upload';
     const p = this.template()?.parameters;
     if (p) this.tValues.body = Array.from({ length: p.body }, (_, i) => (i === 0 ? this.active()?.contact?.name ?? '' : ''));
     this.confirmOptIn = this.active()?.contact?.opt_in_status === 'opted_in';

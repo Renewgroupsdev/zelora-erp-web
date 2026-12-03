@@ -268,6 +268,15 @@
 .var { display: inline-grid; place-items: center; padding: 6px 0; border-radius: 8px; background: var(--w-chip-on); color: var(--w-chip-on-text); font-weight: 700; font-size: 12px; }
 .file { position: relative; display: flex; gap: 8px; align-items: center; padding: 10px; border: 1.5px dashed var(--w-line); border-radius: 10px; font-size: 13px; cursor: pointer;
   input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } }
+.hdr-media-box { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--w-line); border-radius: 12px;
+  .hdr-media-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; text-transform: capitalize; color: var(--w-text); i { color: var(--w-green); } }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border-radius: 10px; background: var(--w-chip-on, rgba(0, 0, 0, .06));
+    button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent;
+      color: var(--w-text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      &.on { background: var(--w-green); color: #fff; }
+      &:focus-visible { outline: 2px solid var(--w-green); outline-offset: 1px; } } }
+  .hdr-hint { font-size: 11.5px; opacity: .7; }
+  .hdr-err { font-size: 11.5px; color: #c0392b; display: flex; gap: 4px; align-items: center; } }
 .optin { padding: 8px 10px; border-radius: 8px; background: var(--w-notice); color: var(--w-text); }
 
 // ---- composer ----

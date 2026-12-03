@@ -61,6 +61,11 @@
   .edge.sel .line { stroke: #0d6efd; stroke-width: 3px; }
   .edge:hover .line { stroke-width: 3px; }
   .temp { stroke: #0d6efd; stroke-dasharray: 5 4; }
+  .edge.dim .line { opacity: .12; }
+  .edge.out .line { stroke: #128c7e; stroke-width: 3.4px; }
+  .edge.in .line { stroke: #e67e22; stroke-width: 3.4px; }
+  .edge.sel .line { stroke: #0d6efd; stroke-width: 3.4px; }
+  .line { stroke-linejoin: round; stroke-linecap: round; }
   .line.anim { stroke-dasharray: 8 6; animation: dash 0.8s linear infinite; }
   .elabel { cursor: pointer; pointer-events: all;
     rect { fill: var(--app-surface-solid, #fff); stroke: #128c7e; stroke-width: 1; }
@@ -79,6 +84,7 @@
   &.start { --accent: #1f7a3a; border-color: color-mix(in srgb, #25d366 60%, var(--card-border)); }
   &.sel { border-color: #0d6efd; box-shadow: 0 0 0 3px color-mix(in srgb, #0d6efd 25%, transparent), 0 12px 26px -16px rgba(16, 24, 40, .35); }
   &.err { border-color: #c0392b; }
+  &.dim { opacity: .45; }
   &.drop { outline: 2px dashed color-mix(in srgb, #0d6efd 55%, transparent); outline-offset: 3px; }
   .in { position: absolute; left: -7px; top: 16px; width: 12px; height: 12px; border-radius: 50%; background: var(--app-surface-solid); border: 2px solid var(--accent); } }
 .nhead { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--border-soft); box-sizing: border-box;

@@ -323,7 +323,23 @@
                   } @else {
                     @if (t.parameters.header?.type === 'text') { <input class="wa-input" [(ngModel)]="tValues.header.text" placeholder="Header value" maxlength="60" /> }
                     @else if (t.parameters.header) {
-                      <label class="file"><input type="file" (change)="onTemplateHeaderFile($event)" /><i class="bi bi-paperclip"></i> {{ tValues.header.media_id ? (tValues.header.filename || 'Attached') : 'Attach header ' + t.parameters.header.type }}</label>
+                      <div class="hdr-media-box">
+                        <div class="hdr-media-title"><i class="bi bi-image"></i> Header {{ t.parameters.header.type }}</div>
+                        <div class="seg" role="tablist" aria-label="Header source">
+                          <button type="button" role="tab" [class.on]="headerMode === 'upload'" [attr.aria-selected]="headerMode === 'upload'" (click)="setHeaderMode('upload')"><i class="bi bi-upload"></i> Upload file</button>
+                          <button type="button" role="tab" [class.on]="headerMode === 'url'" [attr.aria-selected]="headerMode === 'url'" (click)="setHeaderMode('url')"><i class="bi bi-link-45deg"></i> Paste URL</button>
+                        </div>
+                        @if (headerMode === 'upload') {
+                          <label class="file"><input type="file" (change)="onTemplateHeaderFile($event)" /><i class="bi bi-paperclip"></i> {{ tValues.header.media_id ? (tValues.header.filename || 'Attached') : 'Choose ' + t.parameters.header.type + ' from your device' }}</label>
+                        } @else {
+                          <input class="wa-input" type="url" inputmode="url" [(ngModel)]="tValues.header.link" placeholder="https://example.com/image.jpg" aria-label="Header media URL" />
+                          @if (tValues.header.link.trim() && !validHeaderLink()) {
+                            <small class="hdr-err"><i class="bi bi-exclamation-circle"></i> Enter a public link starting with https://</small>
+                          } @else {
+                            <small class="hdr-hint">Public https link that WhatsApp can open (no login).</small>
+                          }
+                        }
+                      </div>
                     }
                     @for (v of tValues.body; track $index; let i = $index) {
                       <label class="pv"><span class="var">{{ varLabel(i + 1) }}</span><input class="wa-input" [(ngModel)]="tValues.body[i]" maxlength="1024" /></label>
@@ -335,7 +351,7 @@
                   @if (t.category === 'MARKETING') {
                     <label class="wa-check optin"><input type="checkbox" [(ngModel)]="confirmOptIn" /><span>Customer agreed to receive marketing messages</span></label>
                   }
-                  <button type="button" class="wa-btn primary" (click)="sendTemplate()" [disabled]="uploading() || (t.category === 'MARKETING' && !confirmOptIn)"><i class="bi bi-send-fill"></i> Send template</button>
+                  <button type="button" class="wa-btn primary" (click)="sendTemplate()" [disabled]="uploading() || (t.category === 'MARKETING' && !confirmOptIn) || (headerMode === 'url' && !!tValues.header.link.trim() && !validHeaderLink())"><i class="bi bi-send-fill"></i> Send template</button>
                 }
               </div>
               @if (templatePreviewModel(); as p) { <div class="tpl-preview"><app-wa-template-preview [model]="p" /></div> }

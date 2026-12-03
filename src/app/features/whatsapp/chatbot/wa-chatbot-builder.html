@@ -39,8 +39,8 @@
       <div class="wa-card adv" role="group" aria-label="Advanced options">
         <label class="wa-field"><span>Line style</span>
           <select class="wa-input sm" [ngModel]="advanced().lineStyle" (ngModelChange)="setAdvanced('lineStyle', $event)">
+            <option value="wire">Circuit wire (right angles)</option>
             <option value="curve">Curved</option>
-            <option value="step">Right angle</option>
             <option value="straight">Straight</option>
           </select>
         </label>
@@ -109,13 +109,17 @@
               <marker id="cb-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="#0d6efd" />
               </marker>
+              <marker id="cb-arrow-in" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#e67e22" />
+              </marker>
             </defs>
             @for (p of paths(); track p.index) {
-              <g class="edge" [class.sel]="selection()?.kind === 'edge' && $any(selection()).index === p.index">
+              <g class="edge" [class.sel]="selection()?.kind === 'edge' && $any(selection()).index === p.index"
+                [class.out]="p.dir === 'out'" [class.in]="p.dir === 'in'" [class.dim]="p.dim">
                 <path class="hit" [attr.d]="p.d" fill="none" stroke="transparent" stroke-width="16" (pointerdown)="onEdgeDown($event, p.index)" />
-                <path class="line" [class.anim]="advanced().animate" [attr.d]="p.d" fill="none" stroke="#128c7e" stroke-width="2.2"
-                  [attr.marker-end]="'url(#' + (selection()?.kind === 'edge' && $any(selection()).index === p.index ? 'cb-arrow-sel' : 'cb-arrow') + ')'" />
-                @if (advanced().showLabels && p.label) {
+                <path class="line" [class.anim]="advanced().animate || p.dir !== null" [attr.d]="p.d" fill="none" stroke="#128c7e" stroke-width="2.2"
+                  [attr.marker-end]="'url(#' + (selection()?.kind === 'edge' && $any(selection()).index === p.index ? 'cb-arrow-sel' : p.dir === 'in' ? 'cb-arrow-in' : 'cb-arrow') + ')'" />
+                @if (advanced().showLabels && p.label && !p.dim) {
                   <g class="elabel" [attr.transform]="'translate(' + p.mx + ',' + p.my + ')'" (pointerdown)="onEdgeDown($event, p.index)">
                     <rect x="-44" y="-10" width="88" height="20" rx="10" />
                     <text text-anchor="middle" dominant-baseline="central">{{ p.label.length > 12 ? p.label.slice(0, 11) + '…' : p.label }}</text>
@@ -129,7 +133,7 @@
           @for (n of nodes(); track n.key) {
             @let t = templateOf(n);
             <div class="node" [attr.data-node]="n.key" [class.sel]="selection()?.kind === 'node' && $any(selection()).key === n.key"
-              [class.err]="errorsByNode().has(n.key)" [class.start]="startKey() === n.key" [class.drop]="!!connecting() && connecting()!.from !== n.key"
+              [class.err]="errorsByNode().has(n.key)" [class.dim]="!!focus() && !focus()!.nodes.has(n.key)" [class.start]="startKey() === n.key" [class.drop]="!!connecting() && connecting()!.from !== n.key"
               [style.left.px]="n.x" [style.top.px]="n.y" [style.width.px]="NODE_W" (pointerdown)="onNodeDown($event, n)">
               <span class="in" aria-hidden="true"></span>
               <div class="nhead" [style.height.px]="HEADER_H">

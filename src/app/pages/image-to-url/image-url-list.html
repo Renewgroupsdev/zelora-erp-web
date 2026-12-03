@@ -1,0 +1,178 @@
+<div class="bn-page">
+  <div class="bn-head">
+    <div>
+      <h1 class="bn-title">Image to URL</h1>
+      <p class="bn-sub">Upload a picture and copy its public link. Use the link as the header image of a WhatsApp template message. Pictures are stored on the server selected in the system settings.</p>
+    </div>
+    <button *appCan="'add-image-url'" type="button" class="bn-btn primary" (click)="openAdd()"><i class="bi bi-cloud-arrow-up"></i> Upload image</button>
+  </div>
+
+  <div class="bn-stats">
+    <div class="bn-stat"><span>Images</span><b>{{ total }}</b></div>
+  </div>
+
+  <section class="bn-card">
+    <div class="bn-filters">
+      <div class="bn-field grow">
+        <label class="bn-label" for="iu-search">Search</label>
+        <input id="iu-search" class="bn-input" type="search" [(ngModel)]="search" (ngModelChange)="onSearch()" placeholder="Search by title or file name...">
+      </div>
+      <div class="bn-field">
+        <label class="bn-label" for="iu-from">Uploaded from</label>
+        <input id="iu-from" class="bn-input" type="date" [(ngModel)]="dateFrom" (ngModelChange)="changed()">
+      </div>
+      <div class="bn-field">
+        <label class="bn-label" for="iu-to">Uploaded to</label>
+        <input id="iu-to" class="bn-input" type="date" [(ngModel)]="dateTo" (ngModelChange)="changed()">
+      </div>
+      <div class="bn-field">
+        <label class="bn-label" for="iu-sort">Sort by</label>
+        <select id="iu-sort" class="bn-select" [(ngModel)]="sort" (ngModelChange)="changed()">
+          @for (s of sorts; track s.value) { <option [value]="s.value">{{ s.label }}</option> }
+        </select>
+      </div>
+      @if (filtered) { <button type="button" class="bn-btn" (click)="clear()"><i class="bi bi-x-lg"></i> Clear</button> }
+    </div>
+  </section>
+
+  @if (loading) {
+    <section class="bn-card"><div class="bn-skel"></div><div class="bn-skel"></div><div class="bn-skel"></div></section>
+  } @else if (error) {
+    <div class="bn-alert" role="alert"><i class="bi bi-exclamation-triangle"></i> {{ error }} <button type="button" class="bn-btn sm ms-auto" (click)="load()">Try again</button></div>
+  } @else if (items.length === 0) {
+    <section class="bn-card bn-state">
+      <i class="bi bi-image"></i>
+      <p>{{ filtered ? 'No images match these filters.' : 'No images yet. Upload a picture to get its link.' }}</p>
+      @if (filtered) { <button type="button" class="bn-btn" (click)="clear()">Clear filters</button> }
+      @else { <button *appCan="'add-image-url'" type="button" class="bn-btn primary" (click)="openAdd()">Upload image</button> }
+    </section>
+  } @else {
+    <div class="iu-grid">
+      @for (i of items; track i.id) {
+        <article class="iu-card">
+          <button type="button" class="iu-thumb" (click)="viewing = i" [attr.aria-label]="'View ' + i.title">
+            @if (i.image_url) { <img [src]="i.image_url" [alt]="i.title" loading="lazy" (error)="imgError($event)"> } @else { <i class="bi bi-image"></i> }
+          </button>
+          <div class="iu-body">
+            <b class="iu-name" [title]="i.title">{{ i.title }}</b>
+            <span class="iu-meta">{{ i.width && i.height ? i.width + ' x ' + i.height + ' px · ' : '' }}{{ fileSize(i.size_kb) }} · {{ i.created_at | date: 'dd MMM yyyy' }}</span>
+            <div class="iu-link">
+              <input class="bn-input" readonly [value]="i.image_url" (focus)="selectAll($event)" [attr.aria-label]="'Link of ' + i.title">
+              <button type="button" class="bn-btn sm" [class.primary]="copiedId === i.id" (click)="copy(i)">
+                <i class="bi" [class.bi-clipboard]="copiedId !== i.id" [class.bi-check2]="copiedId === i.id"></i> {{ copiedId === i.id ? 'Copied' : 'Copy' }}
+              </button>
+            </div>
+            <div class="bn-actions iu-actions">
+              <button type="button" class="bn-icon" title="View" aria-label="View image" (click)="viewing = i"><i class="bi bi-eye"></i></button>
+              <button *appCan="'edit-image-url'" type="button" class="bn-icon" title="Edit" aria-label="Edit image" (click)="openEdit(i)"><i class="bi bi-pencil"></i></button>
+              <button *appCan="'delete-image-url'" type="button" class="bn-icon danger" title="Delete" aria-label="Delete image" (click)="remove(i)"><i class="bi bi-trash3"></i></button>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+    @if (pagination) {
+      <section class="bn-card p-0">
+        <div class="bn-pager" style="border-top: 0">
+          <span>Showing {{ pagination.from || 0 }}-{{ pagination.to || 0 }} of {{ pagination.total }} images</span>
+          <span class="d-flex gap-2 align-items-center">
+            <label class="bn-per">Per page
+              <select class="bn-select sm" [(ngModel)]="perPage" (ngModelChange)="changed()">@for (s of sizes; track s) { <option [value]="s">{{ s }}</option> }</select>
+            </label>
+            <button type="button" class="bn-btn sm" [disabled]="pagination.current_page === 1" (click)="goTo(pagination.current_page - 1)"><i class="bi bi-chevron-left"></i> Previous</button>
+            <span class="bn-pg">Page {{ pagination.current_page }} / {{ pagination.last_page }}</span>
+            <button type="button" class="bn-btn sm" [disabled]="pagination.current_page === pagination.last_page" (click)="goTo(pagination.current_page + 1)">Next <i class="bi bi-chevron-right"></i></button>
+          </span>
+        </div>
+      </section>
+    }
+  }
+
+  <!-- upload / edit -->
+  @if (formOpen) {
+    <div class="bn-modal" role="dialog" aria-modal="true" aria-label="Upload image" (click)="closeForm()">
+      <div class="bn-dialog" (click)="$event.stopPropagation()">
+        <div class="bn-dialog-head">
+          <h2>{{ justSaved ? 'Your image link' : editing ? 'Edit image' : 'Upload image' }}</h2>
+          <button type="button" class="bn-icon" aria-label="Close" (click)="closeForm()"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        @if (justSaved; as s) {
+          <div class="bn-preview"><img [src]="s.image_url" [alt]="s.title"></div>
+          <div class="bn-field">
+            <label class="bn-label" for="iu-new-link">Public link</label>
+            <div class="iu-link">
+              <input id="iu-new-link" class="bn-input" readonly [value]="s.image_url" (focus)="selectAll($event)">
+              <button type="button" class="bn-btn primary" (click)="copy(s)"><i class="bi bi-clipboard"></i> Copy</button>
+            </div>
+            <p class="bn-help">Paste this link as the header image of your WhatsApp template message.</p>
+          </div>
+          <div class="bn-dialog-foot">
+            <button type="button" class="bn-btn" (click)="openAdd()">Upload another</button>
+            <button type="button" class="bn-btn primary" (click)="closeForm()">Done</button>
+          </div>
+        } @else {
+          <div class="iu-drop" [class.on]="dragging" [class.has]="preview || editing?.image_url"
+            (dragover)="$event.preventDefault(); dragging = true" (dragleave)="dragging = false" (drop)="onDrop($event)">
+            @if (preview || editing?.image_url) {
+              <img [src]="preview || editing?.image_url" alt="Selected picture">
+            } @else {
+              <div><i class="bi bi-cloud-arrow-up"></i><b>Drag a picture here</b><span>JPG or PNG, up to 5 MB</span></div>
+            }
+            <label class="bn-btn sm iu-choose"><input type="file" accept="image/png,image/jpeg" (change)="onFile($event)" hidden>
+              <i class="bi bi-folder2-open"></i> {{ preview || editing ? 'Change picture' : 'Choose picture' }}</label>
+          </div>
+          @if (fileError) { <p class="bn-error">{{ fileError }}</p> }
+
+          <div class="bn-field">
+            <label class="bn-label" for="iu-title">Title <span class="req">*</span></label>
+            <input id="iu-title" class="bn-input" [(ngModel)]="title" maxlength="150" placeholder="e.g. Hair treatment offer">
+          </div>
+          <div class="bn-field">
+            <label class="bn-label" for="iu-desc">Note (optional)</label>
+            <textarea id="iu-desc" class="bn-textarea" rows="2" [(ngModel)]="description" maxlength="1000" placeholder="Where this picture is used"></textarea>
+          </div>
+          @if (editing && !file) { <p class="bn-help">Keep the same picture to keep the same link. A new picture gets a new link.</p> }
+          @if (formError) { <div class="bn-alert" role="alert"><i class="bi bi-exclamation-triangle"></i> {{ formError }}</div> }
+          <div class="bn-dialog-foot">
+            <button type="button" class="bn-btn" (click)="closeForm()" [disabled]="saving">Cancel</button>
+            <button type="button" class="bn-btn primary" (click)="save()" [disabled]="!canSave">
+              <i class="bi" [class.bi-cloud-arrow-up]="!saving" [class.bi-arrow-repeat]="saving"></i> {{ saving ? 'Saving...' : editing ? 'Save changes' : 'Upload & get link' }}
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- view -->
+  @if (viewing; as v) {
+    <div class="bn-modal" role="dialog" aria-modal="true" [attr.aria-label]="'Image ' + v.title" (click)="viewing = null">
+      <div class="bn-dialog" (click)="$event.stopPropagation()">
+        <div class="bn-dialog-head">
+          <h2>{{ v.title }}</h2>
+          <button type="button" class="bn-icon" aria-label="Close" (click)="viewing = null"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="bn-preview iu-view">@if (v.image_url) { <img [src]="v.image_url" [alt]="v.title"> }</div>
+        <div class="bn-field">
+          <label class="bn-label" for="iu-view-link">Public link</label>
+          <div class="iu-link">
+            <input id="iu-view-link" class="bn-input" readonly [value]="v.image_url" (focus)="selectAll($event)">
+            <button type="button" class="bn-btn primary" (click)="copy(v)"><i class="bi bi-clipboard"></i> Copy</button>
+          </div>
+        </div>
+        <dl class="bn-dl">
+          <div><dt>File</dt><dd>{{ v.original_name || '-' }}</dd></div>
+          <div><dt>Size</dt><dd>{{ fileSize(v.size_kb) }}{{ v.width && v.height ? ' · ' + v.width + ' x ' + v.height + ' px' : '' }}</dd></div>
+          <div class="wide"><dt>Note</dt><dd>{{ v.description || '-' }}</dd></div>
+          <div><dt>Uploaded</dt><dd>{{ v.created_at | date: 'dd MMM yyyy, h:mm a' }}</dd></div>
+          <div><dt>By</dt><dd>{{ v.created_by || '-' }}</dd></div>
+        </dl>
+        <div class="bn-dialog-foot">
+          <button *appCan="'edit-image-url'" type="button" class="bn-btn" (click)="openEdit(v)"><i class="bi bi-pencil"></i> Edit</button>
+          <button type="button" class="bn-btn" (click)="viewing = null">Close</button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

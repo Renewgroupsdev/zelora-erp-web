@@ -62,6 +62,8 @@ export const routes: Routes = [
       { path: 'masters/task-type', loadComponent: () => import('./pages/look-up-master/task-type/task-type').then(m => m.TaskTypeMaster) },
       { path: 'masters/lead-status', loadComponent: () => import('./pages/look-up-master/lead-status/lead-status').then(m => m.LeadStatus) },
       { path: 'masters/users', loadComponent: () => import('./pages/look-up-master/users/users').then(m => m.Users) },
+      // Image to URL: upload a picture, copy its public link (each button checks its own action, the API authorises every call).
+      { path: 'masters/image-to-url', loadComponent: () => import('./pages/image-to-url/image-url-list').then(m => m.ImageUrlList) },
       { path: 'masters/roles', loadComponent: () => import('./pages/look-up-master/roles/roles').then(m => m.Roles) },
       { path: 'masters/roles-and-permission', loadComponent: () => import('./pages/look-up-master/roles-permission/roles-permission').then(m => m.RolesPermission) },
       { path: 'masters/roles-and-permission/add', loadComponent: () => import('./pages/look-up-master/roles-permission/add-roles-permission-form/add-roles-permission-form').then(m => m.AddRolesPermissionForm) },

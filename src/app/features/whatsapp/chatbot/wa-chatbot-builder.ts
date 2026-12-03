@@ -23,7 +23,7 @@ const PORT_H = 32;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 1.6;
 
-type LineStyle = 'curve' | 'step' | 'straight';
+type LineStyle = 'wire' | 'curve' | 'straight';
 interface Advanced { lineStyle: LineStyle; showLabels: boolean; animate: boolean; snap: boolean; grid: boolean; }
 const ADV_KEY = 'wa-chatbot-advanced';
 const GRID = 20;
@@ -154,14 +154,41 @@ export class WaChatbotBuilder implements OnInit {
   readonly paths = computed(() => {
     const byKey = this.nodeByKey();
     const ports = this.ports();
-    return this.edges().map((e, index) => {
+    const focus = this.focus();
+    const lanes = new Map<string, number>();
+    const out = this.edges().map((e, index) => {
       const a = byKey.get(e.source);
       const b = byKey.get(e.target);
       const p = ports.get(e.source)?.find(x => x.index === e.button_index);
       if (!a || !b || !p) return null;
       const x1 = a.x + NODE_W, y1 = a.y + p.y, x2 = b.x, y2 = b.y + HEADER_H / 2;
-      return { index, d: this.curve(x1, y1, x2, y2), label: p.text, mx: (x1 + x2) / 2, my: (y1 + y2) / 2 };
+      const lane = lanes.get(e.source) ?? 0;
+      lanes.set(e.source, lane + 1);
+      const route = this.wire(x1, y1, x2, y2, lane, a, b);
+      const dir: 'out' | 'in' | null = !focus ? null : focus.out.has(index) ? 'out' : focus.in.has(index) ? 'in' : focus.edge === index ? 'out' : null;
+      return { index, d: route.d, label: p.text, mx: route.lx, my: route.ly, dir, dim: !!focus && !dir };
     }).filter((p): p is NonNullable<typeof p> => p !== null);
+    // highlighted wires are drawn last, on top
+    return out.sort((x, y) => Number(!!x.dir) - Number(!!y.dir));
+  });
+
+  /** What is lit up: the selected template's wires (out = it sends, in = leads to it) and the templates on the other end. */
+  readonly focus = computed(() => {
+    const s = this.selection();
+    const edges = this.edges();
+    if (!s) return null;
+    const out = new Set<number>(), inn = new Set<number>(), nodes = new Set<string>();
+    if (s.kind === 'node') {
+      nodes.add(s.key);
+      edges.forEach((e, i) => {
+        if (e.source === s.key) { out.add(i); nodes.add(e.target); }
+        else if (e.target === s.key) { inn.add(i); nodes.add(e.source); }
+      });
+      return { out, in: inn, nodes, edge: -1 };
+    }
+    const e = edges[s.index];
+    if (!e) return null;
+    return { out, in: inn, nodes: new Set([e.source, e.target]), edge: s.index };
   });
 
   readonly connectPath = computed(() => {
@@ -593,8 +620,11 @@ export class WaChatbotBuilder implements OnInit {
   // ------------------------------------------------------------------ advanced options
 
   private loadAdvanced(): Advanced {
-    const def: Advanced = { lineStyle: 'curve', showLabels: true, animate: false, snap: false, grid: true };
-    try { return { ...def, ...JSON.parse(localStorage.getItem(ADV_KEY) ?? '{}') }; } catch { return def; }
+    const def: Advanced = { lineStyle: 'wire', showLabels: true, animate: false, snap: false, grid: true };
+    try {
+      const a = { ...def, ...JSON.parse(localStorage.getItem(ADV_KEY) ?? '{}') };
+      return ['wire', 'curve', 'straight'].includes(a.lineStyle) ? a : { ...a, lineStyle: 'wire' };
+    } catch { return def; }
   }
 
   setAdvanced<K extends keyof Advanced>(key: K, value: Advanced[K]): void {
@@ -689,9 +719,41 @@ export class WaChatbotBuilder implements OnInit {
     }
     const style = this.advanced().lineStyle;
     if (style === 'straight') return `M ${x1} ${y1} L ${x2} ${y2}`;
-    if (style === 'step') { const mx = (x1 + x2) / 2; return `M ${x1} ${y1} L ${mx} ${y1} L ${mx} ${y2} L ${x2} ${y2}`; }
+    if (style === 'wire') { const mx = (x1 + x2) / 2; return this.rounded([[x1, y1], [mx, y1], [mx, y2], [x2, y2]]); }
     const dx = Math.max(60, Math.abs(x2 - x1) / 2);
     return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+  }
+
+  /**
+   * Wire for one connection. "wire" = circuit-board routing: horizontal out of the button, a vertical run in its own lane (so
+   * wires of one template do not sit on each other), horizontal into the target, rounded corners. A wire going back
+   * (loop) leaves below both templates. Curved / straight keep the older look.
+   */
+  private wire(x1: number, y1: number, x2: number, y2: number, lane: number, a: CbNode, b: CbNode): { d: string; lx: number; ly: number } {
+    const style = this.advanced().lineStyle;
+    if (style !== 'wire') return { d: this.curve(x1, y1, x2, y2), lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 };
+    const stub = 26;
+    if (x2 >= x1 + stub * 2) {
+      const mx = Math.min(x2 - stub, x1 + stub + lane * 12);
+      return { d: this.rounded([[x1, y1], [mx, y1], [mx, y2], [x2, y2]]), lx: mx, ly: (y1 + y2) / 2 };
+    }
+    const yc = Math.max(a.y + this.nodeHeight(a), b.y + this.nodeHeight(b)) + 30 + lane * 12;
+    const pts: [number, number][] = [[x1, y1], [x1 + stub + lane * 6, y1], [x1 + stub + lane * 6, yc], [x2 - stub, yc], [x2 - stub, y2], [x2, y2]];
+    return { d: this.rounded(pts), lx: (x1 + x2) / 2, ly: yc };
+  }
+
+  /** Polyline with rounded corners. */
+  private rounded(pts: number[][], r = 12): string {
+    let d = `M ${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [px, py] = pts[i - 1], [cx, cy] = pts[i], [nx, ny] = pts[i + 1];
+      const l1 = Math.hypot(cx - px, cy - py), l2 = Math.hypot(nx - cx, ny - cy);
+      const k = Math.min(r, l1 / 2, l2 / 2);
+      if (k < 1) { d += ` L ${cx} ${cy}`; continue; }
+      d += ` L ${cx + ((px - cx) / l1) * k} ${cy + ((py - cy) / l1) * k} Q ${cx} ${cy} ${cx + ((nx - cx) / l2) * k} ${cy + ((ny - cy) / l2) * k}`;
+    }
+    const last = pts[pts.length - 1];
+    return `${d} L ${last[0]} ${last[1]}`;
   }
 
   private toWorld(clientX: number, clientY: number): { x: number; y: number } {
