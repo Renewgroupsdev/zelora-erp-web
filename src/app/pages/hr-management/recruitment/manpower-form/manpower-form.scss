@@ -1,0 +1,45 @@
+// Key skills: one chip per skill inside a single bordered box, a suggestion row below.
+.skill-box {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  min-height: 46px; padding: 6px 12px; cursor: text;
+  background: #fff; border: 1px solid #cbd5e1; border-radius: 10px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:focus-within { border-color: #1e6fb8; box-shadow: 0 0 0 3px rgba(30, 111, 184, 0.15); }
+}
+.skill-lead { color: #1e6fb8; font-size: 16px; }
+.skill-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 6px 4px 10px; border-radius: 8px;
+  background: #e6f0fa; color: #14558f; font-size: 13px; font-weight: 600;
+}
+.skill-x {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer;
+
+  &:hover { background: rgba(20, 85, 143, 0.15); }
+  &:focus-visible { outline: 2px solid #1e6fb8; }
+}
+.skill-sep { align-self: stretch; width: 1px; margin: 6px 2px; background: #e2e8f0; }
+.skill-input {
+  flex: 1 1 140px; min-width: 120px; border: 0; outline: 0; background: transparent;
+  padding: 6px 0; font: inherit; color: #0f172a;
+
+  &::placeholder { color: #64748b; }
+}
+.skill-suggest {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  margin-top: 8px; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc;
+
+  > i { color: #1e6fb8; }
+}
+.skill-hint { color: #475569; font-size: 12px; font-weight: 600; margin-right: 2px; }
+.skill-add {
+  padding: 4px 10px; border: 1px dashed #94a3b8; border-radius: 999px; background: #fff;
+  color: #334155; font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+
+  &:hover { background: #e6f0fa; border-color: #1e6fb8; color: #14558f; }
+  &:focus-visible { outline: 2px solid #1e6fb8; outline-offset: 1px; }
+}
+@media (prefers-reduced-motion: reduce) { .skill-box, .skill-add { transition: none; } }

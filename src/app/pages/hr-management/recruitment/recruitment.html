@@ -11,6 +11,13 @@
         <button type="button" role="tab" [class.active]="view() === 'vacancies'" (click)="setView('vacancies')">Vacancies</button>
         <button type="button" role="tab" [class.active]="view() === 'candidates'" (click)="setView('candidates')">All Candidates</button>
       </div>
+      @if (hr.canApprove()) {
+        @if (linkedin().connected) {
+          <button type="button" class="ghost-btn li-connected" [disabled]="linkBusy()" (click)="disconnectLinkedIn()" title="Click to disconnect"><i class="bi bi-linkedin"></i> LinkedIn connected{{ linkedin().account ? ' · ' + linkedin().account : '' }}</button>
+        } @else {
+          <button type="button" class="ghost-btn" [disabled]="linkBusy()" (click)="connectLinkedIn()"><i class="bi bi-linkedin"></i> {{ linkBusy() ? 'Opening LinkedIn…' : 'Connect LinkedIn' }}</button>
+        }
+      }
       <button *appCan="'export-recruitment'" type="button" class="ghost-btn" (click)="exportExcel()"><i class="bi bi-file-earmark-excel"></i> Export Excel</button>
       @if (view() === 'requests') {
         <button *appCan="'add-manpower-request'" type="button" class="add-lead-btn" (click)="newRequest()"><i class="bi bi-plus-lg"></i> Add Manpower Request</button>

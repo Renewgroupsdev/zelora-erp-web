@@ -19,6 +19,7 @@ import { AddVendorForm } from './add-vendor-form/add-vendor-form';
 import { VendorView } from './vendor-view/vendor-view';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
+import { liveRefresh } from '../../../shared/common-services/live-refresh';
 
 /** Table column key -> vendors API `sort_by` value. */
 const SORT_FIELDS: Record<string, string> = {
@@ -36,6 +37,7 @@ const SORT_FIELDS: Record<string, string> = {
   styleUrl: './vendor-management.scss',
 })
 export class VendorManagement implements OnInit {
+  private readonly liveRefresh = liveRefresh(['vendors'], () => this.loadVendors(true));
   private readonly dialog = inject(MatDialog);
   private readonly inventory = inject(InventoryService);
   private readonly toast = inject(ToastService);
@@ -89,8 +91,8 @@ export class VendorManagement implements OnInit {
     this.loadVendors();
   }
 
-  loadVendors(): void {
-    this.isLoading = true;
+  loadVendors(quiet = false): void {
+    if (!quiet) this.isLoading = true;
 
     this.inventory.listVendors({
       page: this.currentPage,

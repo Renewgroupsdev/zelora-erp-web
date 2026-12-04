@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { EMPTY, Observable, expand, firstValueFrom, map, reduce } from 'rxjs';
+import { EMPTY, Observable, debounceTime, expand, firstValueFrom, map, reduce, tap } from 'rxjs';
+import { BellRealtimeService } from './bell-realtime.service';
 import Swal from 'sweetalert2';
 import { ApiDataService } from '../../core/http/api.service';
 import {
@@ -157,6 +158,23 @@ export class PurchaseService {
   private readonly api = inject(ApiDataService);
   private readonly notifications = inject(NotificationService);
   private readonly auth = inject(AuthService);
+  private readonly realtime = inject(BellRealtimeService);
+  /** Tables behind each list: a change there re-reads that list when the open tab shows it. */
+  private static readonly TABLES: Record<string, PurchaseCollection[]> = {
+    purchase_requests: ['requests'], purchase_request_items: ['requests'], purchase_request_quotes: ['requests'],
+    purchase_orders: ['orders'], purchase_order_items: ['orders'], goods_inwards: ['inwards'], goods_inward_lines: ['inwards'],
+    purchase_returns: ['returns'], purchase_return_lines: ['returns'], vendor_notes: ['notes'],
+    stock_batches: ['stock'], stock_movements: ['stock'], stock_transfers: ['transfers'], stock_transfer_lines: ['transfers'],
+  };
+  private readonly pendingTables = new Set<PurchaseCollection>();
+  private readonly watch = this.realtime.record$.pipe(
+    tap(c => (c.table === '*' ? Object.values(PurchaseService.TABLES).flat() : PurchaseService.TABLES[c.table] ?? []).forEach(k => this.pendingTables.add(k))),
+    debounceTime(800),
+  ).subscribe(() => {
+    const keys = [...this.pendingTables].filter(k => this.active.has(k));
+    this.pendingTables.clear();
+    if (keys.length) void this.fetch(keys); // quiet: no loading flag, the rows update in place
+  });
 
   private readonly state = signal<PurchaseState>(emptyState());
   readonly meta = signal<PurchaseMeta>(DEFAULT_META);

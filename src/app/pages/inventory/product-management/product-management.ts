@@ -19,6 +19,7 @@ import { AddProductForm } from './add-product-form/add-product-form';
 import { ProductView } from './product-view/product-view';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
+import { liveRefresh } from '../../../shared/common-services/live-refresh';
 
 /** Table column key -> products API `sort_by` value. */
 const SORT_FIELDS: Record<string, string> = {
@@ -40,6 +41,7 @@ const SORT_FIELDS: Record<string, string> = {
   styleUrl: './product-management.scss',
 })
 export class ProductManagement implements OnInit {
+  private readonly liveRefresh = liveRefresh(['products', 'stock_batches'], () => this.loadProducts(true));
   private readonly dialog = inject(MatDialog);
   private readonly inventory = inject(InventoryService);
   private readonly toast = inject(ToastService);
@@ -105,8 +107,8 @@ export class ProductManagement implements OnInit {
     this.loadProducts();
   }
 
-  loadProducts(): void {
-    this.isLoading = true;
+  loadProducts(quiet = false): void {
+    if (!quiet) this.isLoading = true;
     const vendor = this.vendors.find(v => v.name === this.filterState.source);
 
     this.inventory.listProducts({

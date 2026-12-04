@@ -17,6 +17,7 @@ import { ApiRoutesConstants } from '../../../shared/common-services/api-route-co
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { AddLeadStatusForm } from './add-lead-status-form/add-lead-status-form';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
+import { liveRefresh } from '../../../shared/common-services/live-refresh';
 
 @Component({
   selector: 'app-lead-status',
@@ -26,6 +27,7 @@ import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-modu
   styleUrl: './lead-status.scss',
 })
 export class LeadStatus implements OnInit {
+  private readonly liveRefresh = liveRefresh(['lead_status'], () => this.loadStatuses(true));
 
   constructor(
     private dialog: MatDialog,
@@ -73,9 +75,9 @@ export class LeadStatus implements OnInit {
     this.loadStatuses();
   }
 
-  loadStatuses(): void {
-    this.isLoading = true;
-    this.loading = true;
+  loadStatuses(quiet = false): void {
+    if (!quiet) this.isLoading = true;
+    if (!quiet) this.loading = true;
 
     // GetAllPages walks every page of the (paginated) endpoint so the list is always complete,
     // regardless of how many statuses exist relative to the API's page size.

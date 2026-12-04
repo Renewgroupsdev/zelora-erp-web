@@ -24,7 +24,7 @@
         <div class="form-field">
           <label for="mp-dept">Department</label>
           <div class="input-wrap"><i class="bi bi-diagram-3"></i>
-            <select id="mp-dept" name="department" [(ngModel)]="model.department"><option value="" disabled>Select department</option>@for (d of departments; track d) { <option [value]="d">{{ d }}</option> }</select>
+            <select id="mp-dept" name="department" [(ngModel)]="model.department" (ngModelChange)="onDepartment()"><option value="" disabled>Select department</option>@for (d of departments; track d) { <option [value]="d">{{ d }}</option> }</select>
             <i class="bi bi-chevron-down select-arrow"></i>
           </div>
         </div>
@@ -82,7 +82,23 @@
       <div class="form-grid">
         <div class="form-field full-width">
           <label for="mp-skills">Key Skills</label>
-          <div class="input-wrap"><i class="bi bi-stars"></i><input id="mp-skills" name="skills" maxlength="255" [(ngModel)]="model.skills" placeholder="e.g. Chemical peels, laser, customer handling" /></div>
+          <div class="skill-box" (click)="skillInput.focus()">
+            <i class="bi bi-headset skill-lead"></i>
+            @for (s of skillList(); track s) {
+              <span class="skill-chip">{{ s }}<button type="button" class="skill-x" [attr.aria-label]="'Remove ' + s" (click)="removeSkill(s); $event.stopPropagation()"><i class="bi bi-x"></i></button></span>
+            }
+            <span class="skill-sep"></span>
+            <input #skillInput id="mp-skills" name="skillDraft" class="skill-input" autocomplete="off" [(ngModel)]="skillDraft"
+              [placeholder]="skillList().length ? '+ Add more skills' : '+ Add a skill and press Enter'"
+              (keydown.enter)="addSkill($event)" (keydown)="onSkillKey($event)" (blur)="addSkill()" />
+          </div>
+          @if (suggestions().length) {
+            <div class="skill-suggest">
+              <i class="bi bi-stars"></i>
+              <span class="skill-hint">Suggested</span>
+              @for (s of suggestions(); track s) { <button type="button" class="skill-add" (click)="addSkill(undefined, s)">+ {{ s }}</button> }
+            </div>
+          }
         </div>
         <div class="form-field">
           <label for="mp-replace">Replacement For</label>

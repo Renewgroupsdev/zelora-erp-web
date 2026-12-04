@@ -19,6 +19,7 @@ import { AppraisalForm } from './appraisal-form/appraisal-form';
 import { AppraisalReview } from './appraisal-review/appraisal-review';
 import { BonusForm } from './bonus-form/bonus-form';
 import { BonusReview } from './bonus-review/bonus-review';
+import { hrSuccess } from '../hr-alert';
 
 type View = 'appraisals' | 'bonus';
 
@@ -96,7 +97,7 @@ export class Appraisals extends HrListBase implements OnInit {
 
   private done(source: import('rxjs').Observable<unknown>, message: string): void {
     source.subscribe({
-      next: () => Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: message, showConfirmButton: false, timer: 3000 }),
+      next: () => hrSuccess(message),
       error: err => this.fail(err, 'Action failed'),
     });
   }

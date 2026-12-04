@@ -27,7 +27,7 @@ export class AppraisalForm {
   readonly submitted = signal(false);
   readonly saving = signal(false);
 
-  readonly empId = signal(this.hr.activeEmployees().find(e => e.status === 'Active')?.id ?? '');
+  readonly empId = signal(this.hr.defaultEmployeeId());
 
   /** The employee's tasks for the chosen cycle and the rating / KPI they suggest (read from Task & Tracker). */
   readonly perf = signal<EmployeePerformance | null>(null);
@@ -54,6 +54,13 @@ export class AppraisalForm {
 
   constructor() {
     this.loadPerformance();
+    // The employee list can still be loading when the dialog opens: (re)load it and pick the first employee once it arrives.
+    this.hr.loadEmployees().subscribe({
+      next: () => {
+        if (!this.empId() && this.hr.defaultEmployeeId()) this.onEmployee(this.hr.defaultEmployeeId());
+      },
+      error: () => undefined,
+    });
   }
 
   onEmployee(id: string): void {
@@ -137,7 +144,10 @@ export class AppraisalForm {
       incrementPercent: Number(this.incrementPercent), effectiveFrom: this.effectiveFrom,
       bonus: this.withBonus ? { type: this.bonusType, amount: Number(this.bonusAmount), payMonth: this.bonusMonth } : null,
     }).pipe(finalize(() => this.saving.set(false))).subscribe({
-      next: () => this.dialogRef.close(true),
+      next: () => {
+        this.dialogRef.close(true);
+        Swal.fire({ icon: 'success', title: 'Appraisal submitted successfully', text: 'It was sent for approval - admin, HR and the branch / franchise head are alerted.', confirmButtonColor: '#6C63FF' });
+      },
       error: err => Swal.fire({ icon: 'error', title: 'Could not save the appraisal', text: err?.error?.message ?? 'Please try again.', confirmButtonColor: '#6C63FF' }),
     });
   }

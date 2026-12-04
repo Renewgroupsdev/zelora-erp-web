@@ -6,6 +6,7 @@ import Swal from 'sweetalert2';
 import { finalize } from 'rxjs';
 import { HrService } from '../../../../shared/common-services/hr.service';
 import { displayDate } from '../../../../shared/utils/format.util';
+import { hrSuccess } from '../../hr-alert';
 
 /**
  * Full view of one leave / permission request: who, what, when, and where it stands.
@@ -95,7 +96,7 @@ export class LeaveReview {
     this.busy.set(true);
     this.hr.reviewLeave(this.data.id, approve, this.remarks.trim()).pipe(finalize(() => this.busy.set(false))).subscribe({
       next: () => {
-        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: message, showConfirmButton: false, timer: 3000 });
+        hrSuccess(message);
         this.dialogRef.close(true);
       },
       error: err => this.formError.set(err?.error?.message ?? 'The action failed. Please try again.'),

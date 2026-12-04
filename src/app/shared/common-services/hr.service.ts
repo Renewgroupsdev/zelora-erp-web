@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import Swal from 'sweetalert2';
 import { Observable, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { BellRealtimeService } from './bell-realtime.service';
 import { ApiDataService } from '../../core/http/api.service';
 import { ApiRoutesConstants } from './api-route-constants';
 import { FileUploadService } from './file-upload.service';
@@ -41,6 +42,7 @@ import {
   ManpowerRequest,
   ONBOARDING_CHECKLIST,
   Onboarding,
+  ResignationRequest,
   Payslip,
   SHIFT_START,
   VERIFICATION_DOCUMENTS,
@@ -103,6 +105,9 @@ export type NewAppraisalInput = Omit<Appraisal, 'id' | 'status' | 'createdAt' | 
 @Injectable({ providedIn: 'root' })
 export class HrService {
   private readonly auth = inject(AuthService);
+  private readonly realtime = inject(BellRealtimeService);
+  /** Tables whose list a page has loaded: only those are re-read when a record of that table changes elsewhere. */
+  private readonly loaded = new Set<string>();
   private readonly notifications = inject(NotificationService);
   private readonly alertStack = inject(AlertStackService);
   private readonly api = inject(ApiDataService);
@@ -123,6 +128,7 @@ export class HrService {
   readonly bonuses = computed(() => this.state().bonuses);
   readonly onboarding = computed(() => this.state().onboarding);
   readonly exits = computed(() => this.state().exits);
+  readonly resignations = signal<ResignationRequest[]>([]);
 
   /** Branch names from GET /branches/options (one live array, refilled when the options load). */
   readonly branches = this.branchList.nameList;
@@ -140,7 +146,125 @@ export class HrService {
   readonly canReleaseAppraisal = computed(() => this.auth.hasActionAccess('release-appraisal'));
   readonly canApprove = computed(() => ['approve-leave', 'approve-manpower-request', 'approve-appraisal', 'approve-attendance-correction'].some(a => this.auth.hasActionAccess(a)));
 
+  /**
+   * A record changed on the server (another role approved a request, an employee withdrew one, a status moved...): re-read just the
+   * lists a page has loaded, quietly (no loader), so the changed row updates on the common table without a reload.
+   */
+  private watchChanges(): void {
+    // Tables with a single-record endpoint: only the changed record is read and put into (or taken out of) the store.
+    const single: Record<string, { url: string; put: (r: any) => void; drop: (id: string) => void }> = {
+      hr_leave_requests: {
+        url: ApiRoutesConstants.HR_LEAVE_REQUESTS,
+        put: r => { const x = this.leaveFromApi(r); this.patch({ leaves: this.upsert(this.leaves(), x) }); },
+        drop: id => this.patch({ leaves: this.leaves().filter(x => x.id !== id) }),
+      },
+      hr_manpower_requests: {
+        url: ApiRoutesConstants.HR_MANPOWER,
+        put: r => { const x = this.manpowerFromApi(r?.vacancy ?? r); this.patch({ manpower: this.upsert(this.manpower(), x) }); },
+        drop: id => this.patch({ manpower: this.manpower().filter(x => x.id !== id) }),
+      },
+      hr_candidates: {
+        url: ApiRoutesConstants.HR_CANDIDATES,
+        put: r => { const x = this.candidateFromApi(r, this.candidates().find(c => c.id === String(r.id))); this.patch({ candidates: this.upsert(this.candidates(), x) }); },
+        drop: id => this.patch({ candidates: this.candidates().filter(x => x.id !== id) }),
+      },
+      hr_appraisals: {
+        url: ApiRoutesConstants.HR_APPRAISALS,
+        put: r => { const x = this.appraisalFromApi(r); this.patch({ appraisals: this.upsert(this.appraisals(), x) }); },
+        drop: id => this.patch({ appraisals: this.appraisals().filter(x => x.id !== id) }),
+      },
+      hr_onboardings: {
+        url: ApiRoutesConstants.HR_ONBOARDINGS,
+        put: r => { const x = this.onboardingFromApi(r); this.patch({ onboarding: this.upsert(this.onboarding(), x) }); },
+        drop: id => this.patch({ onboarding: this.onboarding().filter(x => x.id !== id) }),
+      },
+      hr_exit_cases: {
+        url: ApiRoutesConstants.HR_EXITS,
+        put: r => { const x = this.exitFromApi(r); this.patch({ exits: this.upsert(this.exits(), x) }); },
+        drop: id => this.patch({ exits: this.exits().filter(x => x.id !== id) }),
+      },
+    };
+    // The rest (no single-record endpoint, or masked list fields) re-read their list once, quietly.
+    const lists: Record<string, () => Observable<unknown>> = {
+      hr_employees: () => this.loadEmployees(),
+      hr_resignation_requests: () => this.loadResignations(),
+      hr_bonuses: () => this.loadBonuses(),
+    };
+    const pending = new Set<string>();
+    this.realtime.record$.subscribe(c => {
+      const keys = c.table === '*' ? [...Object.keys(single), ...Object.keys(lists)] : [c.table];
+      for (const table of keys) {
+        if (!this.loaded.has(table)) continue;
+        const one = single[table];
+        if (one && c.id && c.table !== '*') {
+          if (c.action === 'deleted') one.drop(c.id);
+          else {
+            (this.api.GET(`${one.url}/${c.id}`) as Observable<any>).subscribe({
+              next: res => one.put(res?.data),
+              error: () => one.drop(c.id!), // no longer visible to this login
+            });
+          }
+        } else if (one) {
+          // after a reconnect: the whole list once
+          this.reloadOne(table);
+        } else if (lists[table]) {
+          pending.add(table);
+        }
+      }
+      if (pending.size) this.scheduleLists(pending, lists);
+    });
+  }
+
+  private listTimer: ReturnType<typeof setTimeout> | undefined;
+  private scheduleLists(pending: Set<string>, lists: Record<string, () => Observable<unknown>>): void {
+    clearTimeout(this.listTimer);
+    this.listTimer = setTimeout(() => {
+      const tables = [...pending];
+      pending.clear();
+      for (const t of tables) lists[t]?.().subscribe({ error: () => undefined });
+    }, 400);
+  }
+
+  private reloadOne(table: string): void {
+    const reload: Record<string, () => Observable<unknown>> = {
+      hr_leave_requests: () => forkJoin([this.loadLeaves(), this.loadLeaveBalances()]),
+      hr_manpower_requests: () => this.loadManpower(),
+      hr_candidates: () => this.loadCandidates(),
+      hr_appraisals: () => this.loadAppraisals(),
+      hr_onboardings: () => this.loadOnboardings(),
+      hr_exit_cases: () => this.loadExits(),
+    };
+    reload[table]?.().subscribe({ error: () => undefined });
+  }
+
+  /** The record replaced in place (same id) or added at the top. */
+  private upsert<T extends { id: string }>(list: T[], item: T): T[] {
+    return list.some(x => x.id === item.id) ? list.map(x => (x.id === item.id ? item : x)) : [item, ...list];
+  }
+
+  /** The signed-in user's own employee record (matched on e-mail, then name). Employee logins only receive their own record, so it is also their only one. */
+  readonly myEmployee = computed<Employee | null>(() => {
+    const user = this.auth.currentUser();
+    const list = this.employees();
+    const email = (user?.email ?? '').toLowerCase();
+    const name = (user?.name ?? '').toLowerCase();
+    return list.find(e => e.email.toLowerCase() === email) ?? list.find(e => e.name.toLowerCase() === name) ?? null;
+  });
+  /** Admin, super admin and the approving roles (HR) may file / log for any employee; everyone else only for themselves. */
+  readonly canPickEmployee = computed(() => {
+    const slug = this.auth.currentUser()?.role?.slug ?? '';
+    return this.canApprove() || ['admin', 'super_admin'].includes(slug);
+  });
+  /** What an Employee dropdown offers: every active employee for those who may pick, else only the signed-in employee (the dropdown is then disabled). */
+  readonly pickableEmployees = computed<Employee[]>(() => (this.canPickEmployee() ? this.activeEmployees() : this.myEmployee() ? [this.myEmployee()!] : []));
+  /** The employee a form starts on: the first active one for pickers, the signed-in employee for everyone else. */
+  readonly defaultEmployeeId = computed(() => {
+    if (!this.canPickEmployee()) return this.myEmployee()?.id ?? '';
+    return (this.activeEmployees().find(e => e.status === 'Active') ?? this.activeEmployees()[0])?.id ?? '';
+  });
+
   constructor() {
+    this.watchChanges();
     this.branchList.ensure();
     this.departmentList.ensure();
   }
@@ -201,7 +325,7 @@ export class HrService {
         return rest.pipe(map(more => [first, ...more].flatMap(r => (r?.data ?? []) as any[])));
       }),
       map(rows => rows.map(r => this.employeeFromApi(r))),
-      tap(list => this.patch({ employees: list })),
+      tap(list => { this.loaded.add('hr_employees'); this.patch({ employees: list }); }),
     );
   }
 
@@ -545,7 +669,7 @@ export class HrService {
         return rest.pipe(map(more => [first, ...more].flatMap(r => (r?.data ?? []) as any[])));
       }),
       map(rows => rows.map(r => this.leaveFromApi(r))),
-      tap(list => this.patch({ leaves: list })),
+      tap(list => { this.loaded.add('hr_leave_requests'); this.patch({ leaves: list }); }),
     );
   }
 
@@ -635,7 +759,7 @@ export class HrService {
   loadManpower(): Observable<ManpowerRequest[]> {
     return this.fetchAll(ApiRoutesConstants.HR_MANPOWER).pipe(
       map(rows => rows.map(r => this.manpowerFromApi(r))),
-      tap(list => this.patch({ manpower: list })),
+      tap(list => { this.loaded.add('hr_manpower_requests'); this.patch({ manpower: list }); }),
     );
   }
 
@@ -643,7 +767,7 @@ export class HrService {
   loadCandidates(): Observable<Candidate[]> {
     return this.fetchAll(ApiRoutesConstants.HR_CANDIDATES).pipe(
       map(rows => rows.map(r => this.candidateFromApi(r, this.candidates().find(c => c.id === String(r.id))))),
-      tap(list => this.patch({ candidates: list })),
+      tap(list => { this.loaded.add('hr_candidates'); this.patch({ candidates: list }); }),
     );
   }
 
@@ -657,8 +781,12 @@ export class HrService {
     return m;
   }
 
+  /** The server's message of the last manpower action (an approval reports where the job was posted). */
+  lastManpowerMessage = '';
+
   private manpowerAction(id: string, path: string, body: unknown): Observable<ManpowerRequest> {
     return (this.api.POST(`${ApiRoutesConstants.HR_MANPOWER}/${id}/${path}`, body) as Observable<any>).pipe(
+      tap(res => { this.lastManpowerMessage = String(res?.message ?? ''); }),
       map(res => this.putManpower(this.manpowerFromApi(res.data?.vacancy ?? res.data))),
     );
   }
@@ -1001,7 +1129,7 @@ export class HrService {
   loadAppraisals(): Observable<Appraisal[]> {
     return this.fetchAllPages(ApiRoutesConstants.HR_APPRAISALS).pipe(
       map(rows => rows.map(r => this.appraisalFromApi(r))),
-      tap(list => this.patch({ appraisals: list })),
+      tap(list => { this.loaded.add('hr_appraisals'); this.patch({ appraisals: list }); }),
     );
   }
 
@@ -1009,7 +1137,7 @@ export class HrService {
   loadBonuses(): Observable<BonusRecord[]> {
     return this.fetchAllPages(ApiRoutesConstants.HR_BONUSES).pipe(
       map(rows => rows.map(r => this.bonusFromApi(r))),
-      tap(list => this.patch({ bonuses: list })),
+      tap(list => { this.loaded.add('hr_bonuses'); this.patch({ bonuses: list }); }),
     );
   }
 
@@ -1113,7 +1241,7 @@ export class HrService {
   loadOnboardings(): Observable<Onboarding[]> {
     return this.fetchAllPages(ApiRoutesConstants.HR_ONBOARDINGS).pipe(
       map(rows => rows.map(r => this.onboardingFromApi(r))),
-      tap(list => this.patch({ onboarding: list })),
+      tap(list => { this.loaded.add('hr_onboardings'); this.patch({ onboarding: list }); }),
     );
   }
 
@@ -1121,7 +1249,58 @@ export class HrService {
   loadExits(): Observable<ExitCase[]> {
     return this.fetchAllPages(ApiRoutesConstants.HR_EXITS).pipe(
       map(rows => rows.map(r => this.exitFromApi(r))),
-      tap(list => this.patch({ exits: list })),
+      tap(list => { this.loaded.add('hr_exit_cases'); this.patch({ exits: list }); }),
+    );
+  }
+
+  resignationFromApi(r: any): ResignationRequest {
+    return {
+      id: String(r.id), requestNo: r.request_no || `NT-${String(r.id).padStart(4, '0')}`, exitCaseId: r.exit_case_id ? String(r.exit_case_id) : undefined, exitStatus: r.exit_status ?? undefined,
+      empId: String(r.employee_id), resignationDate: r.resignation_date, lastWorkingDay: r.last_working_day,
+      reason: r.reason ?? '', status: r.status, reviewRemarks: r.review_remarks ?? undefined, letterName: r.letter_name ?? undefined,
+      appliedAt: r.created_at ?? undefined, reviewedAt: r.reviewed_at ?? undefined, reviewedBy: r.reviewed_by ?? undefined, employee: this.caseEmployee(r.employee),
+    };
+  }
+
+  /** GET /hr/resignations (all pages). Employees only receive their own requests. */
+  loadResignations(): Observable<ResignationRequest[]> {
+    return this.fetchAllPages(ApiRoutesConstants.HR_RESIGNATIONS).pipe(
+      map(rows => rows.map(r => this.resignationFromApi(r))),
+      tap(list => { this.loaded.add('hr_resignation_requests'); this.resignations.set(list); }),
+    );
+  }
+
+  /** POST /hr/resignations: files the signed-in employee's own request; the server alerts admin, super admin and HR. */
+  requestResignation(input: { empId?: string; resignationDate: string; lastWorkingDay: string; reason: string; letter: File }): Observable<unknown> {
+    const body = new FormData();
+    if (input.empId) body.append('employee_id', input.empId);
+    body.append('resignation_date', input.resignationDate);
+    body.append('last_working_day', input.lastWorkingDay);
+    body.append('reason', input.reason);
+    body.append('letter', input.letter);
+    return (this.api.POST(ApiRoutesConstants.HR_RESIGNATIONS, body) as Observable<unknown>).pipe(switchMap(() => this.loadResignations()));
+  }
+
+  /** DELETE /hr/resignations/{id}: withdraws a notice that has not been reviewed yet. */
+  withdrawResignation(id: string): Observable<unknown> {
+    return (this.api.Delete(`${ApiRoutesConstants.HR_RESIGNATIONS}/${id}`, {}) as Observable<unknown>).pipe(switchMap(() => this.loadResignations()));
+  }
+
+  /** Opens the relieving & experience letter of a settled exit in a new tab. */
+  viewRelievingLetter(exitCaseId: string): void {
+    this.openPdf(`${ApiRoutesConstants.HR_EXITS}/${exitCaseId}/relieving-letter`, 'Could not open the relieving letter');
+  }
+
+  /** Opens the uploaded resignation letter (PDF) in a new tab. */
+  viewResignationLetter(id: string): void {
+    this.openPdf(`${ApiRoutesConstants.HR_RESIGNATIONS}/${id}/letter`, 'Could not open the resignation letter');
+  }
+
+  /** POST /hr/resignations/{id}/review: approving opens the exit case and sets the employee On Notice. */
+  reviewResignation(id: string, input: { approve: boolean; lastWorkingDay?: string; remarks?: string }): Observable<unknown> {
+    const body = { approve: input.approve, last_working_day: input.lastWorkingDay, remarks: input.remarks };
+    return (this.api.POST(`${ApiRoutesConstants.HR_RESIGNATIONS}/${id}/review`, body) as Observable<unknown>).pipe(
+      switchMap(() => forkJoin([this.loadResignations(), this.loadExits(), this.loadEmployees()])),
     );
   }
 

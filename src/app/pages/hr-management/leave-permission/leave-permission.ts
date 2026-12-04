@@ -4,6 +4,7 @@ import Swal from 'sweetalert2';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { MatDialogModule } from '@angular/material/dialog';
+import { ActivatedRoute, Router } from '@angular/router';
 import { CommonDetailCard } from '../../../shared/components/common-detail-card/common-detail-card';
 import { CommonFilterCard } from '../../../shared/components/common-filter-card/common-filter-card';
 import { CommonTableCard } from '../../../shared/components/common-table-card/common-table-card';
@@ -15,8 +16,11 @@ import { CanActionDirective } from '../../../shared/directives/can-action.direct
 import { HrListBase } from '../hr-list-base';
 import { LeaveForm } from './leave-form/leave-form';
 import { LeaveReview } from './leave-review/leave-review';
+import { NoticeForm } from './notice-form/notice-form';
+import { NoticeReview } from './notice-review/notice-review';
+import { hrSuccess } from '../hr-alert';
 
-type View = 'Leave' | 'Permission' | 'Balance';
+type View = 'Leave' | 'Permission' | 'Notice' | 'Balance';
 
 const REQUEST_COLUMNS: TableColumn[] = [
   { key: 'requestNo', header: 'Request No', width: '10%' },
@@ -29,6 +33,19 @@ const REQUEST_COLUMNS: TableColumn[] = [
   { key: 'reason', header: 'Reason', width: '14%' },
   { key: 'status', header: 'Status', type: 'badge', width: '8%' },
   { key: 'actions', header: 'Action', type: 'quickActions', width: '7%', sortable: false },
+];
+
+const NOTICE_COLUMNS: TableColumn[] = [
+  { key: 'requestNo', header: 'Request No', width: '9%' },
+  { key: 'employee', header: 'Employee', width: '15%' },
+  { key: 'branch', header: 'Branch', type: 'branch', width: '11%' },
+  { key: 'type', header: 'Type', width: '9%' },
+  { key: 'from', header: 'Notice Date', width: '10%' },
+  { key: 'to', header: 'Last Working Day', width: '11%' },
+  { key: 'duration', header: 'Notice Period', width: '8%' },
+  { key: 'reason', header: 'Reason', width: '15%' },
+  { key: 'status', header: 'Status', type: 'badge', width: '8%' },
+  { key: 'actions', header: 'Action', type: 'quickActions', width: '6%', sortable: false },
 ];
 
 const BALANCE_COLUMNS: TableColumn[] = [
@@ -47,6 +64,8 @@ const BALANCE_COLUMNS: TableColumn[] = [
 })
 export class LeavePermission extends HrListBase implements OnInit {
   private readonly authService = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   protected readonly noun = 'requests';
   readonly view = signal<View>('Leave');
   /** True while the leave requests / balances load: the table shows the logo loader. */
@@ -63,9 +82,10 @@ export class LeavePermission extends HrListBase implements OnInit {
 
   readonly stats = computed<DetailCardData[]>(() => {
     const list = this.hr.leaves();
+    const notices = this.hr.resignations().filter(r => r.status === 'Pending').length;
     const today = new Date().toISOString().slice(0, 10);
     return [
-      { label: 'Pending Approval', value: list.filter(l => l.status === 'Pending').length, icon: 'bi-hourglass-split', iconVariant: 'orange' },
+      { label: 'Pending Approval', value: list.filter(l => l.status === 'Pending').length + notices, icon: 'bi-hourglass-split', iconVariant: 'orange' },
       { label: 'On Leave Today', value: list.filter(l => l.status === 'Approved' && l.kind === 'Leave' && l.fromDate <= today && l.toDate >= today).length, icon: 'bi-calendar2-x', iconVariant: 'blue' },
       { label: 'Permissions This Month', value: list.filter(l => l.kind === 'Permission' && l.status === 'Approved' && l.fromDate.startsWith(today.slice(0, 7))).length, icon: 'bi-clock', iconVariant: 'purple' },
       { label: 'Approved This Year', value: list.filter(l => l.status === 'Approved' && l.fromDate.startsWith(today.slice(0, 4))).length, icon: 'bi-check2-circle', iconVariant: 'green' },
@@ -83,7 +103,28 @@ export class LeavePermission extends HrListBase implements OnInit {
     forkJoin([
       this.hr.loadLeaves().pipe(catchError(err => { this.fail(err, 'Could not load leave requests'); return of(null); })),
       this.hr.loadLeaveBalances().pipe(catchError(() => of(null))),
-    ]).pipe(finalize(() => this.loading.set(false))).subscribe();
+      this.hr.loadResignations().pipe(catchError(() => of(null))),
+    ]).pipe(finalize(() => this.loading.set(false))).subscribe(() => this.openFromLink());
+    // A bell alert's Open button lands here with ?leave=<id> / ?notice=<id> (also while this page is already open).
+    this.route.queryParamMap.subscribe(() => { if (this.hr.leaves().length || this.hr.resignations().length) this.openFromLink(); });
+  }
+
+  /** Opens the approve / reject dialog of the request a notification points at, then clears the link from the address. */
+  private openFromLink(): void {
+    const q = this.route.snapshot.queryParamMap;
+    const leaveId = q.get('leave');
+    const noticeId = q.get('notice');
+    if (!leaveId && !noticeId) return;
+    void this.router.navigate([], { queryParams: { leave: null, notice: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    if (noticeId) {
+      this.setView('Notice');
+      this.openDialog(NoticeReview, { id: noticeId }, '720px');
+      return;
+    }
+    const leave = this.hr.leaves().find(l => l.id === leaveId);
+    if (!leave) return;
+    this.setView(leave.kind === 'Permission' ? 'Permission' : 'Leave');
+    this.openDialog(LeaveReview, { id: leaveId! }, '720px');
   }
 
   private fail(err: any, title: string): void {
@@ -92,7 +133,7 @@ export class LeavePermission extends HrListBase implements OnInit {
 
   setView(view: View): void {
     this.view.set(view);
-    this.columns = view === 'Balance' ? BALANCE_COLUMNS : REQUEST_COLUMNS;
+    this.columns = view === 'Balance' ? BALANCE_COLUMNS : view === 'Notice' ? NOTICE_COLUMNS : REQUEST_COLUMNS;
     this.sortActive = view === 'Balance' ? 'empCode' : '';
     this.sortDirection = view === 'Balance' ? 'asc' : 'desc';
     this.currentPage = 1;
@@ -110,6 +151,8 @@ export class LeavePermission extends HrListBase implements OnInit {
         return row;
       });
     }
+
+    if (this.view() === 'Notice') return this.noticeRows();
 
     const canApprove = this.hr.canApprove();
     return this.hr.leaves().filter(l => l.kind === this.view()).map(l => {
@@ -142,6 +185,38 @@ export class LeavePermission extends HrListBase implements OnInit {
     });
   }
 
+  /** Notice (resignation) requests: approved by admin / super admin / HR, which puts the employee On Notice. */
+  private noticeRows(): TableRow[] {
+    const canReview = this.can('approve-notice');
+    return this.hr.resignations().map(r => {
+      const e = r.employee;
+      const actions: QuickAction[] = [];
+      // same buttons as leave: approve / reject opens the review dialog, everyone else reads the details; pending ones can be withdrawn
+      // each button follows its own Roles & Permissions action: approve-notice, view-notice, withdraw-notice
+      if (r.status === 'Pending' && canReview) actions.push({ key: 'review', icon: 'bi-check2-square', label: 'Approve / Reject', variant: 'primary', permission: 'approve-notice' });
+      else actions.push({ key: 'view', icon: 'bi-eye', label: 'View full details', permission: 'view-notice' });
+      if (r.status === 'Pending') actions.push({ key: 'withdraw', icon: 'bi-trash3', label: 'Withdraw request', variant: 'danger', permission: 'withdraw-notice' });
+      const days = Math.max(0, Math.round((Date.parse(r.lastWorkingDay) - Date.parse(r.resignationDate)) / 86400000));
+      return {
+        id: r.id,
+        requestNo: r.requestNo,
+        employee: e?.name || '-',
+        branch: e?.branch || '-',
+        department: e?.department || '-',
+        type: 'Notice',
+        from: displayDate(r.resignationDate),
+        __from: r.resignationDate,
+        to: displayDate(r.lastWorkingDay),
+        __to: r.lastWorkingDay,
+        duration: `${days} day${days === 1 ? '' : 's'}`,
+        __duration: days,
+        reason: r.reviewRemarks ? `${r.reason} · ${r.reviewRemarks}` : r.reason,
+        status: r.status,
+        actions,
+      };
+    });
+  }
+
   private permissionHours(from: string | null, to: string | null): string {
     if (!from || !to) return '-';
     const [fh, fm] = from.split(':').map(Number);
@@ -150,15 +225,34 @@ export class LeavePermission extends HrListBase implements OnInit {
   }
 
   apply(): void {
+    if (this.view() === 'Notice') {
+      this.openDialog(NoticeForm, {}, '560px');
+      return;
+    }
     this.openDialog(LeaveForm, { kind: this.view() === 'Permission' ? 'Permission' : 'Leave' }, '620px');
   }
 
   async onQuickAction(event: { row: TableRow; action: string }): Promise<void> {
+    if (this.view() === 'Notice') {
+      const id = String(event.row['id']);
+      if (event.action === 'withdraw') {
+        const ask = await Swal.fire({ icon: 'warning', title: `Withdraw ${event.row['requestNo']}?`, text: 'The notice is removed and cannot be reviewed any more.', showCancelButton: true, confirmButtonText: 'Withdraw', confirmButtonColor: '#d33' });
+        if (!ask.isConfirmed) return;
+        this.hr.withdrawResignation(id).subscribe({
+          next: () => hrSuccess('Notice withdrawn'),
+          error: err => this.fail(err, 'Could not withdraw the notice'),
+        });
+        return;
+      }
+      // review and view both open the full request: the decision buttons there follow the role
+      this.openDialog(NoticeReview, { id }, '720px');
+      return;
+    }
     if (event.action === 'withdraw') {
       const ask = await Swal.fire({ icon: 'warning', title: `Withdraw ${event.row['requestNo']}?`, text: 'The request is removed and cannot be reviewed any more.', showCancelButton: true, confirmButtonText: 'Withdraw', confirmButtonColor: '#d33' });
       if (!ask.isConfirmed) return;
       this.hr.withdrawLeave(String(event.row['id'])).subscribe({
-        next: () => Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Request withdrawn', showConfirmButton: false, timer: 3000 }),
+        next: () => hrSuccess('Request withdrawn'),
         error: err => this.fail(err, 'Could not withdraw the request'),
       });
       return;

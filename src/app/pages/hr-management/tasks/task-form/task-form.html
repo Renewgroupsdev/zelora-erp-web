@@ -4,7 +4,7 @@
       <div class="title-icon"><i class="bi bi-list-check"></i></div>
       <div class="title-content">
         <h2>{{ readOnly ? 'Task details' : isEdit ? 'Update task' : 'Log task' }}</h2>
-        <p>{{ owner ? owner.name + ' · ' + owner.designation : 'Task' }}{{ readOnly ? ' · view only' : '' }}</p>
+        <p>{{ selectedEmployee() ? selectedEmployee()!.name + ' · ' + selectedEmployee()!.designation : 'Task' }}{{ readOnly ? ' · view only' : '' }}</p>
       </div>
     </div>
     @if (existing) { <app-record-history type="HrWorkTask" [recordId]="existing.id" [title]="existing.title" /> }
@@ -15,6 +15,17 @@
     <div class="modal-body-custom">
       <fieldset [disabled]="readOnly" style="border: 0; padding: 0; margin: 0; min-width: 0">
         <div class="form-grid cols-3">
+          <div class="form-field">
+            <label for="tk-emp">Employee <span>*</span></label>
+            <div class="input-wrap"><i class="bi bi-person"></i>
+              <select id="tk-emp" name="employee" [ngModel]="empId()" (ngModelChange)="onEmployeeChange($event)" [disabled]="employeeLocked" required>
+                <option value="" disabled>Select employee</option>
+                @for (e of employeeOptions(); track e.id) { <option [value]="e.id">{{ e.empCode }} · {{ e.name }} - {{ e.designation }}</option> }
+              </select>
+              <i class="bi bi-chevron-down select-arrow"></i>
+            </div>
+            @if (submitted() && !empId()) { <small class="error-text">Select an employee.</small> }
+          </div>
           <div class="form-field">
             <label for="tk-branch">Branch / Location</label>
             <div class="input-wrap"><i class="bi bi-building"></i>

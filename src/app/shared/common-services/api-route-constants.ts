@@ -146,10 +146,12 @@ export class ApiRoutesConstants {
 
    //HR Management
    public static HR_EMPLOYEES = "hr/employees";
+   public static HR_INTEGRATIONS = "hr/integrations";
    public static HR_ATTENDANCE = "hr/attendance";
    public static HR_PAYSLIPS = "hr/payslips";
    public static HR_ONBOARDINGS = "hr/onboardings";
    public static HR_EXITS = "hr/exits";
+   public static HR_RESIGNATIONS = "hr/resignations";
    public static HR_APPRAISALS = "hr/appraisals";
    public static HR_BONUSES = "hr/bonuses";
    public static HR_MANPOWER = "hr/manpower-requests";

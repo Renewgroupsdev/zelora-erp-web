@@ -10,6 +10,7 @@ import { addDays, daysBetween, displayDate, inr, initials, isoDate } from '../..
 import { AuthService } from '../../../core/auth/auth.service';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { injectHrTabs } from '../hr-list-base';
+import { hrSuccess } from '../hr-alert';
 
 /** HR "in and out": joining checklist for new hires, exit clearance + full & final settlement for leavers. */
 @Component({
@@ -34,7 +35,7 @@ export class OnboardingExit implements OnInit {
     this.auth.refreshMenus();
     this.hr.loadEmployees().subscribe({ error: () => undefined }); // the Initiate Exit employee list
     this.hr.loadOnboardings().subscribe({ error: err => this.fail(err, 'Could not load joiners') });
-    this.hr.loadExits().subscribe({ error: err => this.fail(err, 'Could not load exits') });
+    this.hr.loadExits().subscribe({ error: err => this.fail(err, 'Could not load exits') });
   }
 
   private fail(err: any, title: string): void {
@@ -43,7 +44,7 @@ export class OnboardingExit implements OnInit {
 
   private run(source: Observable<unknown>, message: string): void {
     source.subscribe({
-      next: () => Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: message, showConfirmButton: false, timer: 3000 }),
+      next: () => hrSuccess(message),
       error: err => this.fail(err, 'Action failed'),
     });
   }

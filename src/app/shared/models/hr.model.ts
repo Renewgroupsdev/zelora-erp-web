@@ -545,6 +545,28 @@ export interface ExitCase {
   employee?: { code: string; name: string; designation: string; department: string; branch: string };
 }
 
+/** An employee's resignation request: admin / super admin / HR approve it, which opens the exit and puts the employee On Notice. */
+export interface ResignationRequest {
+  id: string;
+  /** BR-NP-2026-001 (branch) / FR-NP-2026-001 (franchise); the year is the financial year. */
+  requestNo: string;
+  /** The exit case opened on approval, and its status - a Settled exit has a relieving letter. */
+  exitCaseId?: string;
+  exitStatus?: string;
+  empId: string;
+  resignationDate: string;
+  lastWorkingDay: string;
+  reason: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  reviewRemarks?: string;
+  /** File name of the uploaded resignation letter (PDF); opened through the API. */
+  letterName?: string;
+  appliedAt?: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+  employee?: { code: string; name: string; designation: string; department: string; branch: string };
+}
+
 export const ONBOARDING_CHECKLIST = [
   'Offer letter signed',
   'ID proof & address proof collected',

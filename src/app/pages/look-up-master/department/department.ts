@@ -14,6 +14,7 @@ import { CanActionDirective } from '../../../shared/directives/can-action.direct
 import { FilterOption, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { displayDate } from '../../../shared/utils/format.util';
 import { AddDepartmentForm } from './add-department-form/add-department-form';
+import { liveRefresh } from '../../../shared/common-services/live-refresh';
 
 /** Settings -> Department Module: the departments behind every Department dropdown and filter. */
 @Component({
@@ -24,6 +25,7 @@ import { AddDepartmentForm } from './add-department-form/add-department-form';
   styleUrl: './department.scss',
 })
 export class Department extends LocalListBase implements OnInit {
+  private readonly liveRefresh = liveRefresh(['departments'], () => this.loadDepartments(true));
   private readonly api = inject(ApiDataService);
   private readonly toast = inject(ToastService);
   private readonly departmentOptions = inject(DepartmentOptionsService);
@@ -51,8 +53,8 @@ export class Department extends LocalListBase implements OnInit {
     this.loadDepartments();
   }
 
-  loadDepartments(): void {
-    this.loading.set(true);
+  loadDepartments(quiet = false): void {
+    if (!quiet) this.loading.set(true);
     // GetAllPages walks every page of the paginated endpoint so the list is always complete.
     (this.api.GetAllPages(ApiRoutesConstants.DEPARTMENT_LIST) as Observable<any[]>)
       .pipe(finalize(() => this.loading.set(false)))

@@ -48,9 +48,19 @@ export class AuthService {
     // back to the tab (at most every 30 s), not only on the next reload / login.
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible' || !this.isAuthenticated()) return;
-      if (Date.now() - this.menusRefreshedAt < 30_000) return;
-      this.refreshMenus();
+      if (Date.now() - this.menusRefreshedAt < 10_000) return;
+      this.refreshMenus(true);
     });
+    // Focusing the window (e.g. clicking back from another browser window) also re-reads, and a visible tab re-reads
+    // every 30 s so permission changes show up even if the realtime socket is down. Cheap: one small GET.
+    window.addEventListener('focus', () => {
+      if (!this.isAuthenticated() || Date.now() - this.menusRefreshedAt < 10_000) return;
+      this.refreshMenus(true);
+    });
+    setInterval(() => {
+      if (document.visibilityState !== 'visible' || !this.isAuthenticated()) return;
+      this.refreshMenus(true);
+    }, 30_000);
   }
 
   private menusRefreshedAt = 0;

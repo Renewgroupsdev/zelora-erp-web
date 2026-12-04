@@ -18,6 +18,7 @@ import { displayDate, displayTime, isoDate } from '../../../shared/utils/format.
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { HrListBase } from '../hr-list-base';
 import { AttendanceView } from './attendance-view/attendance-view';
+import { hrSuccess } from '../hr-alert';
 
 const DAILY_COLUMNS: TableColumn[] = [
   { key: 'empCode', header: 'Emp Code', width: '8%' },
@@ -257,13 +258,13 @@ export class Attendance extends HrListBase implements OnInit {
 
   checkIn(): void {
     this.punch(this.hr.checkIn(), r => {
-      Swal.fire({ toast: true, position: 'top-end', icon: r.status === 'Late' ? 'warning' : 'success', title: r.status === 'Late' ? 'Checked in (late)' : 'Checked in', text: `At ${displayTime(r.checkIn)}`, showConfirmButton: false, timer: 3000 });
+      hrSuccess(r.status === 'Late' ? 'Checked in (late)' : 'Checked in', `At ${displayTime(r.checkIn)}`);
     });
   }
 
   checkOut(): void {
     this.punch(this.hr.checkOut(), r => {
-      Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Checked out', text: `Worked ${hoursLabel(workedHours(r))}`, showConfirmButton: false, timer: 3000 });
+      hrSuccess('Checked out', `Worked ${hoursLabel(workedHours(r))}`);
     });
   }
 

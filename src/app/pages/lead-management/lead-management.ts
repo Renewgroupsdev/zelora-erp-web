@@ -38,6 +38,7 @@ import { AutoModuleTabs } from '../../shared/components/module-tabs/auto-module-
 import { BranchContextService } from '../../shared/common-services/branch-context.service';
 import { environment } from '../../../environments/environment';
 import { toLeadAttribution } from '../../shared/common-services/meta-integration.service';
+import { liveRefresh } from '../../shared/common-services/live-refresh';
 
 /** While the WebSocket is down, the list re-reads this often so new Meta leads and call locks still show. */
 const FALLBACK_REFRESH_MS = 20_000;
@@ -50,6 +51,7 @@ const FALLBACK_REFRESH_MS = 20_000;
   styleUrl: './lead-management.scss',
 })
 export class LeadManagement implements OnInit {
+  private readonly liveRefresh = liveRefresh(['customer_leads'], () => this.loadLeadData(true));
   private readonly branchOptions = inject(BranchOptionsService);
   private readonly branchContext = inject(BranchContextService);
 

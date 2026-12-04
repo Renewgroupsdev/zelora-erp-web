@@ -1,0 +1,22 @@
+/* summary of the manpower approval dialog; the rest reuses the appraisal review styles */
+.mr-hero { display: grid; grid-template-columns: 1.6fr 1fr; gap: 12px; margin-top: 12px; }
+.mr-hero > div { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border-soft); min-width: 0; }
+.mr-hero small { font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); }
+.mr-budget { background: var(--status-purple-bg); }
+.mr-budget strong { font-size: 20px; line-height: 1.25; color: var(--status-purple-text); overflow-wrap: anywhere; }
+.mr-budget span { font-size: 12.5px; color: var(--text-muted); }
+.mr-budget span b { color: var(--text-dark); }
+.mr-positions { background: var(--app-surface-solid); }
+.mr-positions strong { display: inline-flex; align-items: center; gap: 8px; font-size: 22px; color: var(--text-dark); }
+.mr-positions strong i { color: var(--primary); font-size: 18px; }
+
+.mr-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0 0; }
+.mr-facts > div { padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--app-surface-solid); min-width: 0; }
+.mr-facts dt { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--text-muted); }
+.mr-facts dt i { color: var(--primary); }
+.mr-facts dd { margin: 4px 0 0; font-size: 14px; font-weight: 700; color: var(--text-dark); overflow-wrap: anywhere; }
+
+.mr-skills { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.mr-skill { padding: 4px 10px; border-radius: 8px; background: #e6f0fa; color: #14558f; font-size: 13px; font-weight: 600; }
+
+@media (max-width: 720px) { .mr-hero { grid-template-columns: 1fr; } .mr-facts { grid-template-columns: repeat(2, 1fr); } }

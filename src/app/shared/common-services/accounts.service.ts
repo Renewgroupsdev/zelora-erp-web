@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, firstValueFrom } from 'rxjs';
+import { Observable, debounceTime, filter, firstValueFrom } from 'rxjs';
+import { BellRealtimeService } from './bell-realtime.service';
 import Swal from 'sweetalert2';
 import { ApiDataService } from '../../core/http/api.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -103,6 +104,7 @@ export interface NewVoucherInput {
 export class AccountsService {
   private readonly api = inject(ApiDataService);
   private readonly auth = inject(AuthService);
+  private readonly realtime = inject(BellRealtimeService);
   private readonly notifications = inject(NotificationService);
   private readonly branchList = inject(BranchOptionsService);
   private readonly state = signal<AccountsState>(emptyState());
@@ -127,6 +129,11 @@ export class AccountsService {
     .reduce((s, b) => s + billTotals(b.items).grandTotal - b.paidAmount, 0));
 
   constructor() {
+    // The books changed elsewhere (another login posted a voucher, a bill status moved...): re-read quietly, the rows update in place.
+    const tables = ['ledgers', 'vouchers', 'voucher_entries', 'bills', 'bill_items', 'day_closes'];
+    this.realtime.record$.pipe(filter(c => c.table === '*' || tables.includes(c.table)), debounceTime(800)).subscribe(() => {
+      if (this.loaded() && !this.loading()) void this.load(true);
+    });
     // Load for the signed-in user; a sign-out (or another login) never shows the previous user's books.
     effect(() => {
       const user = this.auth.currentUser();
@@ -144,8 +151,8 @@ export class AccountsService {
   }
 
   /** Fetches ledgers, vouchers, bills and day closes. Safe to call again to refresh. */
-  async load(): Promise<void> {
-    this.loading.set(true);
+  async load(quiet = false): Promise<void> {
+    if (!quiet) this.loading.set(true);
     this.loadError.set(null);
     try {
       const res = await firstValueFrom(this.api.GET(`${BASE}/state`) as Observable<any>);

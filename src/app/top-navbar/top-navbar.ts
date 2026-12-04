@@ -335,7 +335,7 @@ export class TopNavbar {
 
     if (notification.link) {
       this.navLayout.closeNotifications();
-      this.router.navigate([notification.link]);
+      void this.router.navigateByUrl(notification.link);
     }
   }
 

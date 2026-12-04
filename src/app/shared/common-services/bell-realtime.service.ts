@@ -16,6 +16,9 @@ export type BellTopic = 'discount' | 'sitting-transfer' | 'purchase-request' | '
 export { SOCKET_ONLY } from './realtime-mode';
 import { SOCKET_ONLY } from './realtime-mode';
 
+/** A change pushed over the socket: one record of a table (or every table after a reconnect). */
+export interface RecordChange { table: string; id?: string; action: 'saved' | 'deleted'; }
+
 /** While the socket is live the pollers only run this often (a safety net for a missed event). */
 export const LIVE_FALLBACK_MS = 5 * 60_000;
 
@@ -63,6 +66,7 @@ export class BellRealtimeService {
   private readonly supportReminder = inject(SupportReminderService);
   private readonly supportUrl = `${environment.apiBaseUrl}support/notifications`;
   private supportTimer: ReturnType<typeof setInterval> | undefined;
+  private readonly hrAlertsUrl = `${environment.apiBaseUrl}hr/alerts`;
   private readonly seenSupport = new Set<number>();
   private supportPrimed = false;
 
@@ -71,6 +75,8 @@ export class BellRealtimeService {
   readonly live = computed(() => this.started() && this.socket.state() === 'connected');
   /** A bell list changed ('all' after a reconnect). */
   readonly topic$ = new Subject<BellTopic | 'all'>();
+  /** One record was saved / deleted (`record:<table>` + id), or `{ table: '*' }` after a reconnect (events sent while the socket was down are lost). */
+  readonly record$ = new Subject<RecordChange>();
 
   private wasLive = false;
 
@@ -78,7 +84,7 @@ export class BellRealtimeService {
     // (re)connected: re-read every list once (events sent while the socket was down are lost)
     effect(() => {
       const live = this.live();
-      if (live && !this.wasLive) queueMicrotask(() => { this.topic$.next('all'); this.loadSupport(); });
+      if (live && !this.wasLive) queueMicrotask(() => { this.topic$.next('all'); this.record$.next({ table: '*', action: 'saved' }); this.loadSupport(); this.loadHrAlerts(); });
       this.wasLive = live;
     });
     // signed out: close the bell's part of the socket
@@ -93,8 +99,9 @@ export class BellRealtimeService {
     this.started.set(true);
 
     this.socket.connect('bell');
-    this.socket.listen('bell', 'notifications', 'bell.changed', (data: { topic?: string }) => {
+    this.socket.listen('bell', 'notifications', 'bell.changed', (data: { topic?: string; id?: string | number; action?: string }) => {
       if (data?.topic === 'permissions') return this.auth.refreshMenus(true); // Roles & Permissions changed: re-read the sidebar once
+      if (data?.topic?.startsWith('record:')) return this.record$.next({ table: data.topic.slice(7), id: data.id != null ? String(data.id) : undefined, action: data.action === 'deleted' ? 'deleted' : 'saved' });
       if (data?.topic) this.topic$.next(data.topic as BellTopic);
     });
     this.socket.listen('bell', `App.Models.User.${user.id}`, 'notification.created', (data: any) => this.onPersonal(data));
@@ -103,8 +110,29 @@ export class BellRealtimeService {
     this.notifications.persistRead = (id) => this.saveRead(id);
     this.loadSupport();
     this.supportReminder.start();
+    // HR alerts (leave, permission, notice, task, appraisal, bonus) are stored per login too: read the ones waiting now, and keep
+    // reading while the socket is down so a filing is never missed (with the socket up, its event triggers the read instead).
+    this.loadHrAlerts();
+    // No polling: with the socket up, an HR alert (and a changed record) arrives as an event; after a reconnect everything is re-read once.
     // Safety net while the socket is down (nothing arrives live then).
     if (!SOCKET_ONLY) this.supportTimer = setInterval(() => { if (!this.live()) this.loadSupport(); }, 30_000);
+  }
+
+  /** Unread HR alerts of this login (GET hr/alerts, marked read by the server once handed over): one bell entry + alert card each. */
+  loadHrAlerts(): void {
+    this.http.get<any>(this.hrAlertsUrl).subscribe({
+      next: (res) => {
+        const rows: any[] = (res?.data ?? []).slice().reverse(); // oldest first, so the newest ends on top of the bell
+        for (const n of rows) {
+          this.notifications.add({ type: this.kind(String(n.type ?? '')), title: n.title, message: n.body ?? '', link: n.url || undefined });
+        }
+        for (const n of rows.slice(-3)) {
+          this.alertStack.show({ tone: 'info', icon: 'bi-bell-fill', title: n.title, text: n.body ?? '', duration: 10000, key: `hr-${n.id}`, osToast: true,
+            actionLabel: n.url ? 'Open' : undefined, onAction: n.url ? () => void this.router.navigateByUrl(n.url) : undefined });
+        }
+      },
+      error: () => undefined,
+    });
   }
 
   /** Support notifications of this login (newest first, unread highlighted, read state from the server). */
@@ -202,6 +230,7 @@ export class BellRealtimeService {
     }
 
     const screen = String(n.data?.['screen'] ?? '');
+    if (screen.startsWith('hr_')) return void this.loadHrAlerts(); // stored HR alert: read it from the server (one entry, no duplicate)
     this.notifications.add({ type: this.kind(type), title: n.title, message: n.body ?? '', link: SCREEN_LINKS[screen] });
     this.alertStack.show({ tone: 'info', icon: 'bi-bell-fill', title: n.title, text: n.body ?? '', duration: 7000 });
   }

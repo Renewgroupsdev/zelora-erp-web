@@ -122,7 +122,7 @@ export class AppraisalReview {
     this.busy.set(true);
     source.pipe(finalize(() => this.busy.set(false))).subscribe({
       next: () => {
-        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: message, showConfirmButton: false, timer: 3000 });
+        Swal.fire({ icon: 'success', title: message, text: 'Admin, HR and the branch / franchise head were alerted.', confirmButtonColor: '#6C63FF' });
         this.dialogRef.close(true);
       },
       error: err => this.formError.set(err?.error?.message ?? 'The action failed. Please try again.'),

@@ -24,6 +24,7 @@ import { TelephonyService } from '../../core/telephony/telephony.service';
 import { FlowAppointmentRecord, inr, statusLabel, treatmentNames } from '../../shared/models/appointment-flow.model';
 import { AppointmentWizard } from '../appointment-page/appointment-wizard/appointment-wizard';
 import { NillCardView } from './nill-card-view/nill-card-view';
+import { liveRefresh } from '../../shared/common-services/live-refresh';
 
 /** The customer did not take the treatment: only a paid (or free) consultation happened. */
 const CONSULTATION_ONLY = 'Consultation Only';
@@ -43,6 +44,7 @@ const LISTED_STATUSES: string[] = [CONSULTATION_ONLY];
   styleUrl: './consultations.scss',
 })
 export class Consultations implements OnInit {
+  private readonly liveRefresh = liveRefresh(['appointments'], () => this.loadConsultations(true));
   private readonly branchOptions = inject(BranchOptionsService);
   private readonly auth = inject(AuthService);
   private readonly telephony = inject(TelephonyService);
@@ -91,8 +93,8 @@ export class Consultations implements OnInit {
   }
 
   /** Asks the API for the listed statuses only; date and search are filtered by the API, branch and status here. */
-  loadConsultations(): void {
-    this.loading = true;
+  loadConsultations(quiet = false): void {
+    if (!quiet) this.loading = true;
     const params = new URLSearchParams({ per_page: '500' });
     LISTED_STATUSES.forEach(s => params.append('status[]', s));
     if (this.filterState.dateFrom) params.set('date_from', this.filterState.dateFrom);
