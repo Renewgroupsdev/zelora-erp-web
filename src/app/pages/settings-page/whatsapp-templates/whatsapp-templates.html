@@ -1,138 +1,25 @@
 <div class="meta-page">
-  <div class="page-heading">
-    <h1><i class="bi bi-whatsapp"></i> WhatsApp Templates</h1>
-    <div class="heading-actions">
-      <a class="btn-secondary" routerLink="/app/settings"><i class="bi bi-arrow-left"></i> Settings</a>
-      <button type="button" class="btn-secondary" (click)="checkAll()" [disabled]="isBusy('sync-all') || !configured()">
-        <i class="bi bi-arrow-clockwise" [class.spin]="isBusy('sync-all')"></i> {{ isBusy('sync-all') ? 'Checking…' : 'Check review status' }}
-      </button>
-      <button type="button" class="btn-primary" (click)="openForm()" [disabled]="!configured()" [title]="configured() ? '' : 'Connect the WhatsApp Business account first'"><i class="bi bi-plus-lg"></i> New template</button>
-    </div>
-  </div>
-
-  <app-auto-module-tabs></app-auto-module-tabs>
-
   <!-- while the page loads: the layout stays in place, blurred, with the loader over it -->
   @if (pageLoading()) { <app-page-loader [content]="true" /> }
 
 
-  <!-- WhatsApp Business account -->
-  <section class="card wt-conn">
-    <h2 class="card-title"><span class="title-main"><i class="bi bi-link-45deg"></i> WhatsApp Business account</span>
-      @if (connection(); as c) {
-        <span class="chip" [ngClass]="c.connected ? 'ok' : (c.source === 'env' ? 'info' : 'warn')">{{ c.connected ? 'Connected' : (c.source === 'env' ? 'Using the .env settings' : 'Not connected') }}</span>
-      }
-    </h2>
-
-    @if (editingConnection()) {
-      <p class="muted wt-lead">Find these in <strong>Meta Business Suite -> Settings -> WhatsApp accounts</strong> (Business Account ID), <strong>WhatsApp Manager -> Phone numbers</strong> (Phone Number ID), and a <strong>System User</strong> token with the <code>whatsapp_business_management</code> and <code>whatsapp_business_messaging</code> permissions. The details are checked with Meta before they are saved.</p>
-      <div class="field-grid">
-        <label class="field">WhatsApp Business Account ID
-          <input class="input" [(ngModel)]="conn.business_account_id" name="wc-waba" inputmode="numeric" placeholder="e.g. 104857392016473" autocomplete="off" />
-        </label>
-        <label class="field">Phone Number ID
-          <input class="input" [(ngModel)]="conn.phone_number_id" name="wc-phone" inputmode="numeric" placeholder="e.g. 109283746519283" autocomplete="off" />
-        </label>
-        <label class="field">Access token
-          <span class="wt-token">
-            <input class="input" [type]="showToken() ? 'text' : 'password'" [(ngModel)]="conn.access_token" name="wc-token" autocomplete="new-password"
-                   [placeholder]="connection()?.connected ? 'Leave empty to keep the saved token (' + connection()?.token_hint + ')' : 'Permanent access token'" />
-            <button type="button" class="btn-secondary" (click)="showToken.set(!showToken())" [attr.aria-label]="showToken() ? 'Hide token' : 'Show token'"><i class="bi" [ngClass]="showToken() ? 'bi-eye-slash' : 'bi-eye'"></i></button>
-          </span>
-        </label>
-      </div>
-      @if (connError(); as e) { <div class="notice bad"><i class="bi bi-exclamation-octagon-fill"></i><span>{{ e }}</span></div> }
-      <div class="wt-actions">
-        <span class="muted">The token is stored encrypted and is never shown again.</span>
-        <span class="wt-buttons">
-          @if (connection()?.connected) { <button type="button" class="btn-secondary" (click)="editingConnection.set(false)">Cancel</button> }
-          <button type="button" class="btn-primary" (click)="saveConnection()"
-                  [disabled]="connSaving() || !conn.business_account_id.trim() || !conn.phone_number_id.trim() || (!connection()?.connected && !conn.access_token.trim())">
-            <i class="bi bi-plug"></i> {{ connSaving() ? 'Checking with Meta…' : 'Connect account' }}
-          </button>
-        </span>
-      </div>
-    } @else if (connection(); as c) {
-      <dl class="wt-conn-grid">
-        <div><dt>Business</dt><dd>{{ c.business_name || '-' }}</dd></div>
-        <div><dt>WhatsApp number</dt><dd>{{ c.display_phone_number || '-' }}@if (c.verified_name) { <small class="muted"> · {{ c.verified_name }}</small> }</dd></div>
-        <div><dt>Business Account ID</dt><dd class="mono">{{ c.business_account_id }}</dd></div>
-        <div><dt>Phone Number ID</dt><dd class="mono">{{ c.phone_number_id }}</dd></div>
-        <div><dt>Quality</dt><dd>{{ c.quality_rating || '-' }}</dd></div>
-        <div><dt>Last verified</dt><dd>{{ formatDateTime(c.verified_at) }}</dd></div>
-      </dl>
-      <div class="wt-actions">
-        <span class="muted">Connected from {{ c.source === 'env' ? 'the .env file' : 'these settings' }}. Save the details here to replace the .env values.</span>
-        <span class="wt-buttons">
-          <button type="button" class="btn-secondary" (click)="testConnection()" [disabled]="isBusy('conn-test') || !c.connected"><i class="bi bi-activity"></i> {{ isBusy('conn-test') ? 'Testing…' : 'Test connection' }}</button>
-          <button type="button" class="btn-secondary" (click)="editConnection()"><i class="bi bi-pencil-square"></i> Edit</button>
-          @if (c.connected) { <button type="button" class="btn-secondary danger" (click)="disconnect()" [disabled]="isBusy('conn-off')"><i class="bi bi-x-circle"></i> Disconnect</button> }
-        </span>
-      </div>
-
-      @if (c.connected && phone(); as p) {
-        @if (p.ready) {
-          <div class="wt-phone ok"><i class="bi bi-patch-check-fill"></i><span><b>{{ p.display_phone_number }}</b> is registered for the WhatsApp Cloud API and can send messages.</span></div>
-        } @else {
-          <div class="wt-phone warn">
-            <div class="wt-phone-head">
-              <i class="bi bi-exclamation-triangle-fill"></i>
-              <div>
-                <b>{{ p.display_phone_number }} cannot send messages yet</b>
-                <p>Meta lists it as not registered, so every WhatsApp message fails with "Account not registered". Finish the two steps below.
-                  The number must not be in use on the WhatsApp or WhatsApp Business phone app (delete that account on the phone first).</p>
-              </div>
-            </div>
-
-            <ol class="wt-steps">
-              <li [class.done]="p.verified">
-                <strong>1. Verify the number</strong>
-                @if (p.verified) { <span class="muted">Verified.</span> } @else {
-                  <div class="wt-step-row">
-                    <button type="button" class="btn-secondary" (click)="requestCode('SMS')" [disabled]="isBusy('code')"><i class="bi bi-chat-dots"></i> Send code by SMS</button>
-                    <button type="button" class="btn-secondary" (click)="requestCode('VOICE')" [disabled]="isBusy('code')"><i class="bi bi-telephone"></i> Call with code</button>
-                    <input type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code" name="wa-code" [(ngModel)]="verifyCodeValue" />
-                    <button type="button" class="btn-primary" (click)="verifyCode()" [disabled]="isBusy('verify') || verifyCodeValue.length !== 6">Verify</button>
-                  </div>
-                }
-              </li>
-              <li [class.done]="p.registered">
-                <strong>2. Register for the Cloud API</strong>
-                <span class="muted">Choose a 6-digit PIN. It becomes the number's two-step verification PIN, so keep it safe.</span>
-                <div class="wt-step-row">
-                  <input type="password" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" name="wa-pin" [(ngModel)]="pinValue" />
-                  <button type="button" class="btn-primary" (click)="registerNumber()" [disabled]="isBusy('register') || pinValue.length !== 6 || !p.verified">Register number</button>
-                  <button type="button" class="btn-secondary" (click)="loadPhone()" [disabled]="phoneLoading()"><i class="bi bi-arrow-clockwise"></i> Recheck</button>
-                </div>
-              </li>
-            </ol>
-          </div>
-        }
-      }
+  <!-- everything below belongs to the account chosen in the header switcher (All accounts = the sending one) -->
+  @if (ctx.accounts().length) {
+    @if (sendingAccountId() && accountId() !== sendingAccountId()) {
+      <div class="notice warn"><i class="bi bi-info-circle-fill"></i><span>Automatic messages are sent from the default number, which is on another account. Templates switched on here are used once this account has the default number (<a routerLink="/app/whatsapp/numbers">Numbers</a>).</span></div>
     }
-  </section>
-
-  @if (!configured() && !editingConnection()) {
-    <div class="notice warn"><i class="bi bi-exclamation-triangle-fill"></i><span>Connect the WhatsApp Business account above to create and review templates.</span></div>
   }
 
-  <div class="wt-tabs" role="tablist" aria-label="WhatsApp templates">
-    <button type="button" role="tab" [class.on]="tab() === 'templates'" [attr.aria-selected]="tab() === 'templates'" (click)="tab.set('templates')">
-      <i class="bi bi-collection"></i> Templates <span class="wt-tab-count">{{ templates().length }}</span>
-    </button>
-    <button type="button" role="tab" [class.on]="tab() === 'types'" [attr.aria-selected]="tab() === 'types'" (click)="tab.set('types')">
-      <i class="bi bi-diagram-3"></i> Template types <span class="wt-tab-count">{{ purposes().length }}</span>
-    </button>
-    <button type="button" role="tab" [class.on]="tab() === 'notifications'" [attr.aria-selected]="tab() === 'notifications'" (click)="openNotifications()">
-      <i class="bi bi-bell"></i> Notifications
-    </button>
-  </div>
+  @if (!configured()) {
+    <div class="notice warn"><i class="bi bi-exclamation-triangle-fill"></i><span>Connect an account on WhatsApp Accounts to create and review templates.</span></div>
+  }
 
   @if (tab() === 'templates') {
     <div class="notice" [class.ok]="active()" [class.warn]="!active()">
       <i class="bi" [ngClass]="active() ? 'bi-check-circle-fill' : 'bi-info-circle-fill'"></i>
       <span>
         @if (active(); as a) { New appointments send the WhatsApp message from the active template <strong>{{ a.name }}</strong>. }
+        @else if (sendingAccountId() && accountId() !== sendingAccountId()) { No appointment confirmation template is switched on for this account. }
         @else { No template is active, so <strong>no WhatsApp message is sent</strong> for new appointments. Submit a template, wait for Meta to approve it, then switch it on. }
       </span>
     </div>
@@ -211,12 +98,19 @@
     }
 
     <section class="card">
-      <h2 class="card-title"><span class="title-main"><i class="bi bi-collection"></i> Templates</span><small class="muted">{{ templates().length }} total</small></h2>
+      <h2 class="card-title"><span class="title-main"><i class="bi bi-lightning-charge"></i> Templates for automatic messages</span>
+        <span class="wt-buttons">
+          <small class="muted">{{ templates().length }} total</small>
+          <button type="button" class="btn-secondary" (click)="checkAll()" [disabled]="isBusy('sync-all') || !configured()">
+            <i class="bi bi-arrow-clockwise" [class.spin]="isBusy('sync-all')"></i> {{ isBusy('sync-all') ? 'Checking…' : 'Check review status' }}
+          </button>
+          <button type="button" class="btn-primary" (click)="openForm()" [disabled]="!configured()" [title]="configured() ? '' : 'Connect an account on WhatsApp Accounts first'"><i class="bi bi-plus-lg"></i> New automatic template</button>
+        </span></h2>
 
       @if (loading() && !templates().length) {
         <div class="empty wt-loading-space"></div>
       } @else if (!templates().length) {
-        <div class="empty">No template yet. Click <strong>New template</strong> to write one and send it to Meta for review.</div>
+        <div class="empty">No template yet. Click <strong>New automatic template</strong> to write one and send it to Meta for review.</div>
       }
 
       <div class="wt-list">
@@ -262,7 +156,7 @@
     <section class="card">
       <h2 class="card-title"><span class="title-main"><i class="bi bi-bell"></i> WhatsApp appointment notifications</span>
         <button type="button" class="btn-secondary" (click)="loadNotifications()" [disabled]="notificationsLoading()"><i class="bi bi-arrow-clockwise" [class.spin]="notificationsLoading()"></i> Refresh</button></h2>
-      <p class="muted wt-types-intro">What is sent to the customer and when. Each message uses the template switched on for its type, and goes out only
+      <p class="muted wt-types-intro">Switches, timings and templates here belong to the selected account only. What is sent to the customer and when. Each message uses the template switched on for its type, and goes out only
         after Meta confirms that template's name is approved. Timed messages are sent by the server's scheduler every minute.</p>
 
       <div class="wt-ntf-wrap">

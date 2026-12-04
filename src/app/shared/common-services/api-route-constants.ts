@@ -193,6 +193,7 @@ export class ApiRoutesConstants {
    public static WA_CONNECT_EMBEDDED = "whatsapp/accounts/connect/embedded";
    public static WA_CONNECT_TOKEN = "whatsapp/accounts/connect/token";
    public static WA_CONNECT_FINISH = "whatsapp/accounts/connect/finish";
+   public static WA_CONNECT_DIRECT = "whatsapp/accounts/connect/direct";
    public static WA_PHONE_NUMBERS = "whatsapp/phone-numbers";
    public static WA_TEMPLATES = "whatsapp/templates";
    public static WA_SEND_TEMPLATE = "whatsapp/messages/template";

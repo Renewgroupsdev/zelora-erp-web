@@ -1,7 +1,7 @@
 <div class="wa-page">
   <div class="wa-heading">
     <div>
-      <h1><span class="wa-heading-icon"><i class="bi bi-meta"></i></span> Meta Accounts</h1>
+      <h1><span class="wa-heading-icon"><i class="bi bi-whatsapp"></i></span> WhatsApp Accounts</h1>
       <p>WhatsApp Business Accounts connected through Meta. Each keeps its own token, numbers and conversations.</p>
     </div>
     <div class="wa-actions">
@@ -48,7 +48,7 @@
     <div class="wa-card"><div class="wa-empty">
       <div class="wa-empty-icon"><i class="bi bi-whatsapp"></i></div>
       <h3>No WhatsApp account connected yet</h3>
-      <p>Connect a WhatsApp Business Account with Meta's Embedded Signup or a system-user token. You can connect as many accounts and numbers as you need.</p>
+      <p>Connect a WhatsApp Business Account with its Business Account ID, Phone Number ID and access token. You can connect as many accounts and numbers as you need.</p>
       @if (meta()?.can_connect) {
         <button type="button" class="wa-btn primary" (click)="connect()"><i class="bi bi-plus-lg"></i> Connect your first account</button>
       }
@@ -124,6 +124,7 @@
                 } @else { none }
               </dd></div>
               <div><dt>Webhooks</dt><dd>@if (a.webhook_subscribed) { <i class="bi bi-check-circle-fill ok"></i> Subscribed } @else { <i class="bi bi-x-circle-fill bad"></i> Not subscribed }</dd></div>
+              
               <div><dt>Templates</dt><dd>{{ a.templates_count ?? 0 }}</dd></div>
               <div><dt>Last synced</dt><dd>{{ a.last_synced_at ? (a.last_synced_at | date: 'medium') : 'Never' }}</dd></div>
             </dl>

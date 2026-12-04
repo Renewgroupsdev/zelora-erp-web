@@ -1,8 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
+import { WhatsappTemplates } from '../../../pages/settings-page/whatsapp-templates/whatsapp-templates';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { WhatsAppApiService } from '../whatsapp-api.service';
@@ -17,7 +19,7 @@ import { WaTemplatePreview, WaPreviewModel } from './wa-template-preview';
 @Component({
   selector: 'app-wa-templates',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, WaTemplatePreview],
+  imports: [CommonModule, FormsModule, RouterLink, WaTemplatePreview, WhatsappTemplates],
   templateUrl: './wa-templates.html',
   styleUrl: './wa-templates.scss',
 })
@@ -51,9 +53,49 @@ export class WaTemplates {
   readonly search = signal<string>('');
   private readonly search$ = new Subject<string>();
 
+  private readonly route = inject(ActivatedRoute);
+
+  /** Inner tabs: every template, and what the ERP sends by itself (?view=automatic | types | notifications). */
+  readonly views = [
+    { key: 'list', label: 'All templates', icon: 'bi-collection' },
+    { key: 'automatic', label: 'Automatic messages', icon: 'bi-send-check' },
+    { key: 'types', label: 'Template types', icon: 'bi-diagram-3' },
+    { key: 'notifications', label: 'Notifications', icon: 'bi-bell' },
+  ];
+  readonly canAutomate = computed(() => this.auth.hasActionAccess('manage-whatsapp-templates'));
+  private readonly query = toSignal(this.route.queryParamMap);
+  readonly panel = computed(() => {
+    const v = this.query()?.get('view');
+    return this.canAutomate() && this.views.some(x => x.key === v) ? v! : 'list';
+  });
+  readonly section = computed(() => (this.panel() === 'types' ? 'types' : this.panel() === 'notifications' ? 'notifications' : 'templates'));
+
+  setView(key: string): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams: { view: key === 'list' ? null : key }, queryParamsHandling: 'merge' });
+    if (key === 'list') this.load(); // templates may have changed on the other tabs
+  }
+
+  /** The panel moved itself to another section (e.g. "New template" on a type). */
+  onSection(section: 'templates' | 'types' | 'notifications'): void {
+    this.setView(section === 'templates' ? 'automatic' : section);
+  }
+
   readonly canEdit = computed(() => this.auth.hasActionAccess('edit-whatsapp-message-templates'));
   readonly canDelete = computed(() => this.auth.hasActionAccess('delete-whatsapp-message-templates'));
   readonly canSend = computed(() => this.auth.hasActionAccess('send-whatsapp-messages'));
+
+  /** The listed templates, one group per account (in the header switcher's order). */
+  readonly groups = computed(() => {
+    const order = this.ctx.accounts().map(a => a.id);
+    const byAccount = new Map<number, { id: number; name: string; rows: WaTemplate[] }>();
+    for (const t of this.rows()) {
+      const id = t.account?.id ?? 0;
+      if (!byAccount.has(id)) byAccount.set(id, { id, name: t.account?.name ?? 'No account', rows: [] });
+      byAccount.get(id)!.rows.push(t);
+    }
+    const rank = (id: number) => (order.indexOf(id) + 1) || order.length + 1;
+    return [...byAccount.values()].sort((a, b) => rank(a.id) - rank(b.id));
+  });
 
   readonly statusChips = computed(() => {
     const c = this.counts();
@@ -100,7 +142,7 @@ export class WaTemplates {
     this.loadHealth();
     this.api.templates({
       account_id: this.ctx.accountId(), category: this.category(), status: this.status() === 'ATTENTION' ? '' : this.status(), attention: this.status() === 'ATTENTION' ? 1 : null, language: this.language(),
-      search: this.search(), page: this.page(), per_page: 30,
+      search: this.search(), page: this.page(), per_page: 200,
     }).subscribe({
       next: r => {
         this.rows.set(r.page?.data ?? []);

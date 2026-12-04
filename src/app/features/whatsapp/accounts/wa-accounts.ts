@@ -12,7 +12,7 @@ import { WaAccount, WaAccountsMeta, WaWebhookCheck } from '../whatsapp.models';
 import { ConnectAccountDialog, ConnectDialogData } from './connect-account-dialog';
 
 /**
- * WhatsApp Business -> Meta Accounts: one card per connected WhatsApp Business Account with its numbers, token health
+ * WhatsApp Business -> WhatsApp Accounts: one card per connected WhatsApp Business Account with its numbers, token health
  * and connection status. Connect / reconnect / refresh / disconnect; branch and access settings per account.
  */
 @Component({
@@ -42,7 +42,12 @@ export class WaAccounts implements OnInit {
   editDraft = { name: '', branchKey: '', restrict: false, welcomeEnabled: true, welcomeMessage: '' };
 
   readonly attention = computed(() => this.accounts().filter(a => (a.status !== 'connected' && a.status !== 'disconnected') || !!a.token?.expiring_soon));
-  readonly shown = computed(() => (this.filter() === 'attention' ? this.attention() : this.accounts()));
+  readonly shown = computed(() => {
+    const rows = this.filter() === 'attention' ? this.attention() : this.accounts();
+    // the header switcher narrows the cards to one account
+    const picked = this.ctx.accountId();
+    return picked && rows.some(a => a.id === picked) ? rows.filter(a => a.id === picked) : rows;
+  });
   readonly totals = computed(() => {
     const rows = this.accounts();
     return {
