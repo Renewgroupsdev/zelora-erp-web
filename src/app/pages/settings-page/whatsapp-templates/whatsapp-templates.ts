@@ -1,10 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, effect, untracked, model } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { WhatsAppContextService } from '../../../features/whatsapp/whatsapp-context.service';
 import { ApiDataService } from '../../../core/http/api.service';
 import { ToastService } from '../../../shared/common-services/toast.service';
-import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { PageLoader } from '../../../shared/components/page-loader/page-loader';
 
 interface WaTemplate {
@@ -99,20 +99,6 @@ const STARTERS: Record<string, { name: string; category: 'UTILITY' | 'MARKETING'
 };
 
 /** The connected WhatsApp Business account (the access token itself never reaches the browser). */
-interface WaConnection {
-  connected: boolean;
-  source: 'settings' | 'env' | null;
-  business_account_id: string | null;
-  phone_number_id: string | null;
-  token_hint: string | null;
-  enabled: boolean;
-  business_name: string | null;
-  display_phone_number: string | null;
-  verified_name: string | null;
-  quality_rating: string | null;
-  verified_at: string | null;
-}
-
 const API = 'whatsapp-templates';
 
 /** What a placeholder shows in the live preview. */
@@ -124,11 +110,11 @@ const API = 'whatsapp-templates';
 @Component({
   selector: 'app-whatsapp-templates',
   standalone: true,
-  imports: [PageLoader, CommonModule, FormsModule, RouterLink, AutoModuleTabs],
+  imports: [PageLoader, CommonModule, FormsModule, RouterLink],
   templateUrl: './whatsapp-templates.html',
   styleUrl: './whatsapp-templates.scss',
 })
-export class WhatsappTemplates implements OnInit {
+export class WhatsappTemplates {
   private readonly api = inject(ApiDataService);
   private readonly toast = inject(ToastService);
 
@@ -153,105 +139,44 @@ export class WhatsappTemplates implements OnInit {
 
   form = this.blankForm();
 
-  ngOnInit(): void {
-    this.loadConnection();
-    this.load();
-  }
-
-  // ---------------------------------------------------------------- business account connection
-
-  readonly connection = signal<WaConnection | null>(null);
-  readonly editingConnection = signal(false);
-  readonly connSaving = signal(false);
-  readonly connError = signal<string | null>(null);
-  readonly showToken = signal(false);
-  conn = { business_account_id: '', phone_number_id: '', access_token: '', enabled: true };
-
-  /** Whether the connected number is verified + registered for the Cloud API (null until checked or when Meta cannot be asked). */
-  readonly phone = signal<{ display_phone_number: string | null; verified: boolean; registered: boolean; ready: boolean } | null>(null);
-  readonly phoneLoading = signal(false);
-  verifyCodeValue = '';
-  pinValue = '';
-
-  loadPhone(): void {
-    this.phoneLoading.set(true);
-    this.api.GET(`${API}/connection/phone-status`).subscribe({
-      next: (res: any) => { this.phoneLoading.set(false); this.phone.set(res?.data ?? null); },
-      error: () => { this.phoneLoading.set(false); this.phone.set(null); },
+  constructor() {
+    effect(() => {
+      if (this.tab() === 'notifications' && this.ctx.loaded()) untracked(() => this.loadNotifications());
+    });
+    // load once the account list is known, and again whenever another account is chosen
+    effect(() => {
+      if (!this.ctx.loaded()) return;
+      this.accountId();
+      untracked(() => {
+        this.showForm.set(false);
+        this.typeForm = null;
+        this.templates.set([]);
+        this.purposes.set([]);
+        this.notifications.set([]);
+        this.load();
+        if (this.tab() === 'notifications') this.loadNotifications();
+      });
     });
   }
 
-  requestCode(method: 'SMS' | 'VOICE'): void {
-    this.run('code', this.api.POST(`${API}/connection/request-code`, { method }), 'Meta could not send the code.');
-  }
+  // ---------------------------------------------------------------- connected account
 
-  verifyCode(): void {
-    this.run('verify', this.api.POST(`${API}/connection/verify-code`, { code: this.verifyCodeValue }), 'The code was not accepted.', () => { this.verifyCodeValue = ''; this.loadPhone(); });
-  }
+  readonly ctx = inject(WhatsAppContextService);
 
-  registerNumber(): void {
-    this.run('register', this.api.POST(`${API}/connection/register`, { pin: this.pinValue }), 'Meta could not register the number.', () => { this.pinValue = ''; this.loadPhone(); });
-  }
-
-  /** The connection card has answered once (the page is blurred until then). */
-  readonly connLoaded = signal(false);
+  /** The account holding the default number: automatic messages are sent from it. */
+  readonly sendingAccountId = computed(() => this.ctx.accounts().find(a => a.phone_numbers.some(p => p.is_default))?.id ?? null);
+  /** The account shown: the header switcher's choice, else the sending one. */
+  readonly accountId = computed(() => this.ctx.accountId() ?? this.sendingAccountId() ?? this.ctx.accounts()[0]?.id ?? null);
 
   /** Blur the page while it (or the tab just opened) loads for the first time. */
   readonly pageLoading = computed(() =>
-    !this.connLoaded()
-    || (this.loading() && !this.templates().length)
+    (this.loading() && !this.templates().length)
     || (this.tab() === 'notifications' && this.notificationsLoading() && !this.notifications().length));
 
-  loadConnection(): void {
-    this.api.GET(`${API}/connection`).subscribe({
-      next: (res: any) => {
-        this.connLoaded.set(true);
-        const c = res?.data as WaConnection;
-        this.connection.set(c);
-        this.editingConnection.set(!c?.connected);
-        if (c?.connected) this.loadPhone(); else this.phone.set(null);
-      },
-      error: () => { this.connLoaded.set(true); this.editingConnection.set(true); },
-    });
-  }
-
-  editConnection(): void {
-    const c = this.connection();
-    this.conn = { business_account_id: c?.business_account_id ?? '', phone_number_id: c?.phone_number_id ?? '', access_token: '', enabled: c?.enabled ?? true };
-    this.connError.set(null);
-    this.showToken.set(false);
-    this.editingConnection.set(true);
-  }
-
-  saveConnection(): void {
-    this.connError.set(null);
-    // One WhatsApp Business Account at a time: a different account ID needs the connected one to be disconnected first.
-    const current = this.connection();
-    if (current?.connected && current.business_account_id && this.conn.business_account_id.trim() !== String(current.business_account_id)) {
-      this.connError.set(`A WhatsApp Business account (ID ${current.business_account_id}) is already connected. Please disconnect it first, then add the new account. Its approved templates will be loaded automatically once it is connected.`);
-      return;
-    }
-    this.connSaving.set(true);
-    this.api.PUT(`${API}/connection`, { ...this.conn, access_token: this.conn.access_token.trim() || null }).subscribe({
-      next: (res: any) => {
-        this.connSaving.set(false);
-        this.connection.set(res?.data);
-        this.editingConnection.set(false);
-        this.conn.access_token = '';
-        this.toast.success(res?.message || 'Connected.');
-        this.load();
-      },
-      error: (err: any) => { this.connSaving.set(false); this.connError.set(this.firstError(err, 'Could not connect the account.')); },
-    });
-  }
-
-  testConnection(): void {
-    this.run('conn-test', this.api.POST(`${API}/connection/test`, {}), 'The connection test failed.', () => this.loadConnection());
-  }
-
-  async disconnect(): Promise<void> {
-    if (!(await this.toast.confirm('Disconnect the WhatsApp Business account?', 'No WhatsApp message will be sent until it is connected again.', 'Yes, disconnect'))) return;
-    this.run('conn-off', this.api.Delete(`${API}/connection`, {}), 'Could not disconnect.', () => { this.connError.set(null); this.loadConnection(); });
+  /** `?account_id=` of the account shown. */
+  private scoped(url: string): string {
+    const id = this.accountId();
+    return id ? `${url}?account_id=${id}` : url;
   }
 
   private blankForm(purpose = 'appointment_confirmation') {
@@ -271,7 +196,8 @@ export class WhatsappTemplates implements OnInit {
 
   // ---------------------------------------------------------------- tabs + template types
 
-  readonly tab = signal<'templates' | 'types' | 'notifications'>('templates');
+  /** The section shown; Message Templates picks it with its own tabs. */
+  readonly tab = model<'templates' | 'types' | 'notifications'>('templates');
 
   // ---------------------------------------------------------------- notification schedule (Notifications tab)
 
@@ -280,25 +206,25 @@ export class WhatsappTemplates implements OnInit {
 
   loadNotifications(): void {
     this.notificationsLoading.set(true);
-    this.api.GET(`${API}/notifications`).subscribe({
-      next: (res: any) => { this.notificationsLoading.set(false); this.notifications.set(res?.data ?? []); },
+    const requested = this.accountId();
+    this.api.GET(this.scoped(`${API}/notifications`)).subscribe({
+      next: (res: any) => {
+        if (requested !== this.accountId()) return;
+        this.notificationsLoading.set(false);
+        this.notifications.set(res?.data ?? []);
+      },
       error: () => this.notificationsLoading.set(false),
     });
   }
 
-  openNotifications(): void {
-    this.tab.set('notifications');
-    this.loadNotifications();
-  }
-
   toggleNotification(n: WaNotification): void {
-    this.run(`ntf-${n.id}`, this.api.PUT(`${API}/notifications/${n.id}`, { enabled: !n.enabled }), 'Could not change the notification.', () => this.loadNotifications());
+    this.run(`ntf-${n.id}`, this.api.PUT(this.scoped(`${API}/notifications/${n.id}`), { enabled: !n.enabled }), 'Could not change the notification.', () => this.loadNotifications());
   }
 
   /** Timed ones: the minutes before / after can be changed (in steps the list offers). */
   setNotificationOffset(n: WaNotification, minutes: number): void {
     if (!n.timed || Number(minutes) === n.offset_minutes) return;
-    this.run(`ntf-${n.id}`, this.api.PUT(`${API}/notifications/${n.id}`, { offset_minutes: Number(minutes) }), 'Could not change the timing.', () => this.loadNotifications());
+    this.run(`ntf-${n.id}`, this.api.PUT(this.scoped(`${API}/notifications/${n.id}`), { offset_minutes: Number(minutes) }), 'Could not change the timing.', () => this.loadNotifications());
   }
 
   readonly offsetChoices = [
@@ -348,7 +274,7 @@ export class WhatsappTemplates implements OnInit {
     this.typeError.set(null);
     this.typeSaving.set(true);
     const body = { label: f.label.trim(), key: f.key.trim() || null, description: f.description.trim() || null, fields: f.fields };
-    const call = f.id ? this.api.PUT(`${API}/types/${f.id}`, body) : this.api.POST(`${API}/types`, body);
+    const call = f.id ? this.api.PUT(this.scoped(`${API}/types/${f.id}`), body) : this.api.POST(this.scoped(`${API}/types`), body);
     call.subscribe({
       next: (res: any) => { this.typeSaving.set(false); this.typeForm = null; this.toast.success(res?.message || 'Saved.'); this.load(); },
       error: (err: any) => { this.typeSaving.set(false); this.typeError.set(this.firstError(err, 'Could not save the template type.')); },
@@ -357,7 +283,7 @@ export class WhatsappTemplates implements OnInit {
 
   async removeType(t: WaPurpose): Promise<void> {
     if (!(await this.toast.confirm(`Delete the template type "${t.label}"?`))) return;
-    this.run(`type-del-${t.id}`, this.api.Delete(`${API}/types/${t.id}`, {}), 'Could not delete the template type.');
+    this.run(`type-del-${t.id}`, this.api.Delete(this.scoped(`${API}/types/${t.id}`), {}), 'Could not delete the template type.');
   }
 
   /** The sample value of a placeholder option (what the preview and Meta's reviewers see). */
@@ -447,20 +373,22 @@ export class WhatsappTemplates implements OnInit {
   }
 
   /** Set once the empty list has been filled from Meta on its own, so it is not asked again on every reload. */
-  private autoImported = false;
+  private readonly autoImported = new Set<number | null>();
 
   load(): void {
     this.loading.set(true);
-    this.api.GET(API).subscribe({
+    const requested = this.accountId();
+    this.api.GET(this.scoped(API)).subscribe({
       next: (res: any) => {
+        if (requested !== this.accountId()) return;
         this.templates.set(res?.data ?? []);
         this.fields.set(res?.meta?.fields ?? []);
         this.purposes.set(res?.meta?.purposes ?? []);
         this.configured.set(!!res?.meta?.configured);
         this.loading.set(false);
         // Connected but nothing listed yet: bring in the templates that already exist in the WhatsApp Business Account.
-        if (this.configured() && !this.templates().length && !this.autoImported && !this.isBusy('sync-all')) {
-          this.autoImported = true;
+        if (this.configured() && !this.templates().length && !this.autoImported.has(requested) && !this.isBusy('sync-all')) {
+          this.autoImported.add(requested);
           this.checkAll();
         }
       },
@@ -506,7 +434,7 @@ export class WhatsappTemplates implements OnInit {
   submit(): void {
     this.error.set(null);
     this.saving.set(true);
-    this.api.POST(API, { ...this.form, variables: this.form.variables.slice(0, this.placeholderCount) }).subscribe({
+    this.api.POST(this.scoped(API), { ...this.form, variables: this.form.variables.slice(0, this.placeholderCount) }).subscribe({
       next: (res: any) => {
         this.saving.set(false);
         this.showForm.set(false);
@@ -530,7 +458,7 @@ export class WhatsappTemplates implements OnInit {
   }
 
   checkStatus(t: WaTemplate): void { this.run(`sync-${t.id}`, this.api.POST(`${API}/${t.id}/sync`, {}), 'Could not read the status from Meta.'); }
-  checkAll(): void { this.run('sync-all', this.api.POST(`${API}/sync-all`, {}), 'Could not read the statuses from Meta.'); }
+  checkAll(): void { this.run('sync-all', this.api.POST(this.scoped(`${API}/sync-all`), {}), 'Could not read the statuses from Meta.'); }
 
   toggleActive(t: WaTemplate): void {
     if (t.is_active) this.run(`act-${t.id}`, this.api.POST(`${API}/${t.id}/deactivate`, {}), 'Could not deactivate the template.');

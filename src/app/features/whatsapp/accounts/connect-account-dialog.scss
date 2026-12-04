@@ -54,3 +54,10 @@
   .method { flex-direction: column; > .wa-btn { align-self: stretch; } }
   .token-form { grid-template-columns: 1fr; }
 }
+
+.direct {
+  display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--card-border); border-radius: 14px;
+  h3 { margin: 0; font-size: 14.5px; font-weight: 700; }
+  p { margin: -6px 0 0; font-size: 12.5px; line-height: 1.5; }
+}
+.direct-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }

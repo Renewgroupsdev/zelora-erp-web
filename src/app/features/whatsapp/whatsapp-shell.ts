@@ -1,5 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { MatMenuModule } from '@angular/material/menu';
 import { RouterOutlet } from '@angular/router';
 import { AutoModuleTabs } from '../../shared/components/module-tabs/auto-module-tabs';
 import { WhatsAppContextService } from './whatsapp-context.service';
@@ -11,30 +11,63 @@ import { WhatsAppContextService } from './whatsapp-context.service';
 @Component({
   selector: 'app-whatsapp-shell',
   standalone: true,
-  imports: [RouterOutlet, FormsModule, AutoModuleTabs],
+  imports: [RouterOutlet, MatMenuModule, AutoModuleTabs],
   template: `
     <div class="wa-shell">
       <div class="wa-switcher" role="group" aria-label="WhatsApp account and number">
-        <span class="wa-brand"><i class="bi bi-whatsapp" aria-hidden="true"></i> WhatsApp Business</span>
+        <span class="wa-brand"><i class="bi bi-meta" aria-hidden="true"></i> Meta Connections</span>
         @if (ctx.accounts().length) {
-          <label class="wa-switch">
+          <button type="button" class="wa-dd" [matMenuTriggerFor]="accountMenu" [attr.aria-label]="'Account: ' + (ctx.account()?.name ?? 'All accounts')">
             <i class="bi bi-meta" aria-hidden="true"></i>
-            <select [ngModel]="ctx.accountId()" (ngModelChange)="ctx.selectAccount($event)" aria-label="Account">
-              <option [ngValue]="null">All accounts</option>
-              @for (a of ctx.accounts(); track a.id) {
-                <option [ngValue]="a.id">{{ a.name }}{{ a.status !== 'connected' ? ' (needs attention)' : '' }}</option>
-              }
-            </select>
-          </label>
-          <label class="wa-switch">
+            <span class="wa-dd-value">{{ ctx.account()?.name ?? 'All accounts' }}</span>
+            <i class="bi bi-chevron-down wa-dd-arrow" aria-hidden="true"></i>
+          </button>
+          <mat-menu #accountMenu="matMenu" class="wa-dd-panel" xPosition="before">
+            <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="!ctx.accountId()" [class.on]="!ctx.accountId()" (click)="ctx.selectAccount(null)">
+              <span class="wa-opt">
+                <span class="wa-opt-mark"><i class="bi bi-collection" aria-hidden="true"></i></span>
+                <span class="wa-opt-text"><strong>All accounts</strong><small>{{ ctx.accounts().length }} connected</small></span>
+                <i class="bi bi-check2 wa-opt-check" aria-hidden="true"></i>
+              </span>
+            </button>
+            @for (a of ctx.accounts(); track a.id) {
+              <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="ctx.accountId() === a.id" [class.on]="ctx.accountId() === a.id" (click)="ctx.selectAccount(a.id)">
+                <span class="wa-opt">
+                  <span class="wa-opt-mark">{{ a.name.charAt(0) }}</span>
+                  <span class="wa-opt-text">
+                    <strong>{{ a.name }}</strong>
+                    @if (a.status !== 'connected') { <small class="warn">Needs attention</small> }
+                    @else { <small>{{ a.phone_numbers[0]?.display_phone_number ?? 'No number yet' }}{{ a.phone_numbers.length > 1 ? ' +' + (a.phone_numbers.length - 1) : '' }}</small> }
+                  </span>
+                  <i class="bi bi-check2 wa-opt-check" aria-hidden="true"></i>
+                </span>
+              </button>
+            }
+          </mat-menu>
+
+          <button type="button" class="wa-dd" [matMenuTriggerFor]="numberMenu" [attr.aria-label]="'Business number: ' + (ctx.phoneNumber()?.label ?? 'All numbers')">
             <i class="bi bi-telephone" aria-hidden="true"></i>
-            <select [ngModel]="ctx.phoneNumberId()" (ngModelChange)="ctx.selectPhoneNumber($event)" aria-label="Business number">
-              <option [ngValue]="null">All numbers</option>
-              @for (p of ctx.phoneNumbers(); track p.id) {
-                <option [ngValue]="p.id">{{ p.label }}{{ p.is_default ? ' - default' : '' }}</option>
-              }
-            </select>
-          </label>
+            <span class="wa-dd-value">{{ ctx.phoneNumber()?.label ?? 'All numbers' }}</span>
+            <i class="bi bi-chevron-down wa-dd-arrow" aria-hidden="true"></i>
+          </button>
+          <mat-menu #numberMenu="matMenu" class="wa-dd-panel" xPosition="before">
+            <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="!ctx.phoneNumberId()" [class.on]="!ctx.phoneNumberId()" (click)="ctx.selectPhoneNumber(null)">
+              <span class="wa-opt">
+                <span class="wa-opt-mark"><i class="bi bi-collection" aria-hidden="true"></i></span>
+                <span class="wa-opt-text"><strong>All numbers</strong><small>{{ ctx.phoneNumbers().length }} available</small></span>
+                <i class="bi bi-check2 wa-opt-check" aria-hidden="true"></i>
+              </span>
+            </button>
+            @for (p of ctx.phoneNumbers(); track p.id) {
+              <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="ctx.phoneNumberId() === p.id" [class.on]="ctx.phoneNumberId() === p.id" (click)="ctx.selectPhoneNumber(p.id)">
+                <span class="wa-opt">
+                  <span class="wa-opt-mark"><i class="bi bi-telephone" aria-hidden="true"></i></span>
+                  <span class="wa-opt-text"><strong>{{ p.label }}</strong>@if (p.is_default) { <small>Default number</small> }</span>
+                  <i class="bi bi-check2 wa-opt-check" aria-hidden="true"></i>
+                </span>
+              </button>
+            }
+          </mat-menu>
         } @else if (ctx.loaded()) {
           <span class="wa-switch-empty">No account connected yet</span>
         }
@@ -53,15 +86,38 @@ import { WhatsAppContextService } from './whatsapp-context.service';
     }
     .wa-brand { display: inline-flex; align-items: center; gap: 7px; margin-right: auto; font-weight: 700; font-size: 13px; color: var(--text-dark);
       i { color: #25d366; font-size: 17px; } }
-    .wa-switch {
-      display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 10px; border: 1px solid var(--card-border); border-radius: 10px;
-      background: var(--app-surface-solid); color: var(--text-muted); max-width: 100%;
-      select { min-height: 34px; max-width: 260px; border: 0; background: transparent; color: var(--text-dark); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-      select:focus { outline: none; }
-      &:focus-within { border-color: #128c7e; box-shadow: 0 0 0 3px rgba(37, 211, 102, .25); }
+    .wa-dd {
+      display: inline-flex; align-items: center; gap: 8px; min-width: 210px; max-width: 320px; min-height: 40px; padding: 0 12px;
+      border: 1px solid var(--card-border); border-radius: 10px; background: var(--app-surface-solid); color: var(--text-muted);
+      font: inherit; font-size: 13px; cursor: pointer; transition: border-color .15s;
+      &:hover, &[aria-expanded='true'] { border-color: #128c7e; }
+      &:focus-visible { outline: 2px solid #128c7e; outline-offset: 2px; }
     }
+    .wa-dd-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 600; color: var(--text-dark); }
+    .wa-dd-arrow { font-size: 11px; transition: transform .15s; }
+    .wa-dd[aria-expanded='true'] .wa-dd-arrow { transform: rotate(180deg); }
+
+    /* the menu opens in an overlay outside this component, hence ::ng-deep on its own panel class */
+    ::ng-deep .mat-mdc-menu-panel.wa-dd-panel {
+      min-width: 260px; max-width: 340px; margin-top: 6px; border: 1px solid var(--card-border); border-radius: 12px;
+      background: var(--app-surface-solid); box-shadow: 0 8px 24px rgba(15, 35, 30, .12);
+      .mat-mdc-menu-content { padding: 6px; }
+      .mat-mdc-menu-item { min-height: 48px; padding: 6px 10px; border-radius: 8px; }
+      .mat-mdc-menu-item:hover, .mat-mdc-menu-item.cdk-keyboard-focused { background: var(--border-soft); }
+      .mat-mdc-menu-item.on { background: rgba(18, 140, 126, .1); }
+      .mat-mdc-menu-item-text { display: block; width: 100%; }
+      .wa-opt { display: flex; align-items: center; gap: 10px; }
+      .wa-opt-mark { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--card-border);
+        color: #128c7e; font-size: 13px; font-weight: 700; text-transform: uppercase; i { margin: 0; font-size: 14px; color: inherit; } }
+      .wa-opt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3;
+        strong { font-size: 13px; font-weight: 600; color: var(--text-dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        small { font-size: 11.5px; color: var(--text-muted); } small.warn { color: var(--status-orange-text, #a35f00); } }
+      .wa-opt-check { margin: 0; font-size: 18px; color: #128c7e; visibility: hidden; }
+      .on .wa-opt-check { visibility: visible; }
+    }
+    @media (prefers-reduced-motion: reduce) { .wa-dd, .wa-dd-arrow { transition: none; } }
     .wa-switch-empty { font-size: 12.5px; color: var(--text-muted); }
-    @media (max-width: 640px) { .wa-brand { width: 100%; } .wa-switch { flex: 1 1 100%; } .wa-switch select { max-width: none; width: 100%; } }
+    @media (max-width: 640px) { .wa-brand { width: 100%; } .wa-dd { flex: 1 1 100%; max-width: none; } }
   `],
 })
 export class WhatsAppShell implements OnInit {

@@ -3,7 +3,7 @@
     <span class="wa-heading-icon"><i class="bi bi-whatsapp" aria-hidden="true"></i></span>
     <div>
       <h2 id="wa-connect-title">{{ data.reconnect ? 'Reconnect ' + data.reconnect.name : 'Connect a WhatsApp Business Account' }}</h2>
-      <p>{{ step() === 'method' ? 'Step 1 of 2 · Sign in with Meta' : 'Step 2 of 2 · Choose accounts and their branch' }}</p>
+      <p>{{ step() === 'method' ? 'Sign in with Meta, or enter the account details' : 'Step 2 of 2 · Choose accounts and their branch' }}</p>
     </div>
     <button type="button" class="wa-btn ghost sm close" (click)="close()" aria-label="Close"><i class="bi bi-x-lg"></i></button>
   </header>
@@ -20,7 +20,7 @@
           <h3>Continue with Facebook <span class="wa-pill green plain">Recommended</span></h3>
           <p>Meta's official Embedded Signup. Sign in, choose or create the business portfolio, WhatsApp Business Account and phone number. We never see your Facebook password.</p>
           @if (!data.embeddedSignup) {
-            <small class="wa-muted"><i class="bi bi-info-circle"></i> Not configured on the server yet (WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID). Use a system-user token below.</small>
+            <small class="wa-muted"><i class="bi bi-info-circle"></i> Not configured on the server yet (WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID). Enter the account details below.</small>
           }
         </div>
         <button type="button" class="wa-btn facebook" (click)="connectWithFacebook()" [disabled]="!data.embeddedSignup || !!busy()">
@@ -30,30 +30,48 @@
 
       <div class="or"><span>or</span></div>
 
-      <section class="method">
-        <div class="method-icon"><i class="bi bi-key"></i></div>
-        <div class="method-text grow">
-          <h3>Use a system-user access token</h3>
-          <p>Meta Business Settings → System users → generate a token for this app with <span class="wa-mono">whatsapp_business_management</span> and <span class="wa-mono">whatsapp_business_messaging</span>, after assigning the WhatsApp account to the system user.</p>
-          <div class="token-form">
-            <label class="wa-field grow">
-              <span>Access token</span>
-              <div class="secret">
-                <input class="wa-input mono" [type]="showToken ? 'text' : 'password'" [(ngModel)]="token" name="token" autocomplete="off" spellcheck="false" placeholder="EAAG…" />
-                <button type="button" class="wa-btn ghost sm" (click)="showToken = !showToken" [attr.aria-label]="showToken ? 'Hide token' : 'Show token'"><i class="bi" [class.bi-eye]="!showToken" [class.bi-eye-slash]="showToken"></i></button>
-              </div>
+      <form class="direct" (ngSubmit)="connectDirect()">
+        <h3>Enter the account details</h3>
+        <p class="wa-muted">Business Account ID: Business Settings → Accounts → WhatsApp accounts. Phone Number ID: WhatsApp Manager → Phone numbers. Token: a system-user token with <span class="wa-mono">whatsapp_business_management</span> and <span class="wa-mono">whatsapp_business_messaging</span>.</p>
+        <div class="grid">
+          <label class="wa-field">
+            <span>WhatsApp Business Account ID</span>
+            <input class="wa-input mono" [(ngModel)]="wabaHint" name="waba" inputmode="numeric" autocomplete="off" required [readonly]="!!data.reconnect" />
+          </label>
+          <label class="wa-field">
+            <span>Phone Number ID</span>
+            <input class="wa-input mono" [(ngModel)]="phoneId" name="phone" inputmode="numeric" autocomplete="off" required />
+          </label>
+        </div>
+        <label class="wa-field">
+          <span>Access token</span>
+          <div class="secret">
+            <input class="wa-input mono" [type]="showToken ? 'text' : 'password'" [(ngModel)]="token" name="token" autocomplete="new-password" spellcheck="false" required />
+            <button type="button" class="wa-btn ghost sm" (click)="showToken = !showToken" [attr.aria-label]="showToken ? 'Hide token' : 'Show token'"><i class="bi" [class.bi-eye]="!showToken" [class.bi-eye-slash]="showToken"></i></button>
+          </div>
+        </label>
+        @if (!data.reconnect) {
+          <div class="grid">
+            <label class="wa-field">
+              <span>Name in the app <em class="wa-muted">(optional)</em></span>
+              <input class="wa-input" [(ngModel)]="name" name="name" maxlength="150" placeholder="Defaults to the account name" />
             </label>
             <label class="wa-field">
-              <span>WABA ID <em class="wa-muted">(optional)</em></span>
-              <input class="wa-input mono" [(ngModel)]="wabaHint" name="waba" inputmode="numeric" placeholder="Found automatically" />
+              <span>Branch / franchise</span>
+              <select class="wa-input" [(ngModel)]="branchKey" name="branch">
+                <option value="">Company-wide (all branches)</option>
+                @for (b of branches.options(); track b.key) { <option [value]="b.key">{{ b.name }}</option> }
+              </select>
             </label>
           </div>
-          <small class="wa-muted"><i class="bi bi-shield-lock"></i> Sent once to our server, checked with Meta and stored encrypted. It is never shown again.</small>
+        }
+        <div class="direct-foot">
+          <small class="wa-muted"><i class="bi bi-shield-lock"></i> Checked with Meta, stored encrypted and never shown again.</small>
+          <button type="submit" class="wa-btn primary" [disabled]="!!busy() || !wabaHint.trim() || !phoneId.trim() || !token.trim()">
+            @if (busy() === 'token') { <span class="spinner"></span> Checking with Meta… } @else { <i class="bi bi-plug"></i> Connect account }
+          </button>
         </div>
-        <button type="button" class="wa-btn primary" (click)="connectWithToken()" [disabled]="!!busy() || !token.trim()">
-          @if (busy() === 'token') { <span class="spinner"></span> Checking… } @else { <i class="bi bi-arrow-right"></i> Verify token }
-        </button>
-      </section>
+      </form>
     }
 
     @if (step() === 'pick' && session(); as s) {

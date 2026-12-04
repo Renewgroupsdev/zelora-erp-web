@@ -16,10 +16,10 @@ export interface ConnectDialogData {
 type Step = 'method' | 'pick';
 
 /**
- * Connect (or reconnect) WhatsApp Business Accounts in two steps:
- *   1. get a token onto the server - Embedded Signup popup (code exchanged server side) or a pasted system-user token
- *   2. pick which of the WABAs that token may manage to connect, and the branch / franchise they belong to
- * The token itself never comes back to the browser: step 1 answers with a session id and the WABAs found.
+ * Connect (or reconnect) a WhatsApp Business Account, either way:
+ *   - Business Account ID + Phone Number ID + access token, in one step
+ *   - Embedded Signup popup, then pick which of the WABAs to connect and their branch / franchise
+ * The token never comes back to the browser.
  */
 @Component({
   selector: 'app-wa-connect-account-dialog',
@@ -42,6 +42,7 @@ export class ConnectAccountDialog {
   readonly selected = signal<Record<string, boolean>>({});
 
   token = '';
+  phoneId = this.data.reconnect?.phone_numbers?.[0]?.phone_number_id ?? '';
   wabaHint = this.data.reconnect?.waba_id ?? '';
   showToken = false;
   branchKey = unitKey(this.data.reconnect?.branch_type, this.data.reconnect?.branch_id);
@@ -72,18 +73,20 @@ export class ConnectAccountDialog {
     }
   }
 
-  connectWithToken(): void {
-    if (this.token.trim().length < 20) {
-      this.error.set('Paste the full access token (it is long - usually 150+ characters).');
-      return;
-    }
+  connectDirect(): void {
+    const unit = parseUnitKey(this.branchKey);
     this.error.set(null);
     this.busy.set('token');
-    this.api.connectToken({ access_token: this.token.trim(), waba_id: this.wabaHint.trim() || null }).subscribe({
-      next: s => {
-        this.token = ''; // drop it from the page as soon as the server holds it
-        this.openPick(s);
-      },
+    this.api.connectDirect({
+      waba_id: this.wabaHint.trim(),
+      phone_number_id: this.phoneId.trim(),
+      access_token: this.token.trim(),
+      name: this.name.trim() || null,
+      branch_type: unit?.type ?? null,
+      branch_id: unit?.id ?? null,
+      restrict_access: this.restrictAccess,
+    }).subscribe({
+      next: res => this.ref.close(res.data),
       error: err => this.fail(err),
     });
   }

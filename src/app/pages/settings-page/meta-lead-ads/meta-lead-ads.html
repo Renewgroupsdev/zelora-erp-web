@@ -3,14 +3,12 @@
     <h1><i class="bi bi-meta"></i> Meta Lead Ads</h1>
     <div class="heading-actions">
       <button type="button" class="btn-secondary" (click)="load()" [disabled]="loading()"><i class="bi bi-arrow-clockwise"></i> Refresh status</button>
-      <a class="btn-secondary" routerLink="/app/settings/meta-lead-ads/activity"><i class="bi bi-activity"></i> Activity &amp; logs</a>
+      <a class="btn-secondary" routerLink="/app/whatsapp/meta-lead-ads/activity"><i class="bi bi-activity"></i> Activity &amp; logs</a>
       <button type="button" class="btn-primary" (click)="openConnect()" [disabled]="isBusy('auth') || !overview() || serverMissing().length > 0">
         <i class="bi bi-facebook"></i> {{ isBusy('auth') ? 'Opening Facebook…' : 'Connect Meta account' }}
       </button>
     </div>
   </div>
-
-  <app-auto-module-tabs></app-auto-module-tabs>
 
   @if (loadError()) {
     <div class="notice bad"><i class="bi bi-exclamation-octagon-fill"></i><span>{{ loadError() }}</span></div>
@@ -349,7 +347,7 @@
               <div class="notice warn"><i class="bi bi-exclamation-triangle-fill"></i><span>{{ c.last_error }}</span></div>
             }
             @if (needsAttention(c) > 0) {
-              <div class="notice warn"><i class="bi bi-inbox-fill"></i><span>{{ needsAttention(c) }} lead event(s) need attention. <a routerLink="/app/settings/meta-lead-ads/activity" [queryParams]="{ page_id: c.page_id }">Open activity</a></span></div>
+              <div class="notice warn"><i class="bi bi-inbox-fill"></i><span>{{ needsAttention(c) }} lead event(s) need attention. <a routerLink="/app/whatsapp/meta-lead-ads/activity" [queryParams]="{ page_id: c.page_id }">Open activity</a></span></div>
             }
 
             <div class="counts">
@@ -405,7 +403,7 @@
             <div class="mapping-actions">
               <button type="button" class="btn-secondary" (click)="testConnection(c)" [disabled]="isBusy('test:' + c.id)"><i class="bi bi-shield-check"></i> {{ isBusy('test:' + c.id) ? 'Testing…' : 'Test connection' }}</button>
               <button type="button" class="btn-secondary" (click)="toggleExpanded(c)"><i class="bi bi-sliders"></i> {{ expanded()[c.id] ? 'Hide mapping' : 'Mapping and forms' }}</button>
-              <a class="btn-secondary" routerLink="/app/settings/meta-lead-ads/activity" [queryParams]="{ page_id: c.page_id }"><i class="bi bi-activity"></i> Activity</a>
+              <a class="btn-secondary" routerLink="/app/whatsapp/meta-lead-ads/activity" [queryParams]="{ page_id: c.page_id }"><i class="bi bi-activity"></i> Activity</a>
               <button type="button" class="btn-secondary danger" (click)="disconnect(c)" [disabled]="isBusy('disc:' + c.id)"><i class="bi bi-plug"></i> Disconnect</button>
             </div>
 

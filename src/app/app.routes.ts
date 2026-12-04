@@ -1,8 +1,12 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { RedirectFunction, Router, Routes } from '@angular/router';
 import { authGuard, branchHeadGuard, loginRedirectGuard } from './core/auth/auth.guard';
 import { purchaseTabGuard } from './pages/inventory/purchase/purchase-tabs/purchase-tab-list';
 import { hrTabGuard } from './pages/hr-management/hr-tab-list';
 import { workInProgressMatch } from './shared/utils/module-tabs.util';
+
+/** Redirect to a WhatsApp Business page, keeping the query string (Facebook / Google sign-in results). */
+const toWhatsApp = (page: string): RedirectFunction => ({ queryParams }) => inject(Router).createUrlTree([`/app/whatsapp/${page}`], { queryParams });
 
 export const routes: Routes = [
   {
@@ -51,6 +55,11 @@ export const routes: Routes = [
           { path: 'chatbot', loadComponent: () => import('./features/whatsapp/chatbot/wa-chatbot').then(m => m.WaChatbot) },
           { path: 'chatbot/:id', loadComponent: () => import('./features/whatsapp/chatbot/wa-chatbot-builder').then(m => m.WaChatbotBuilder) },
           { path: 'automation', redirectTo: 'chatbot', pathMatch: 'full' },
+          { path: 'meta-lead-ads', loadComponent: () => import('./pages/settings-page/meta-lead-ads/meta-lead-ads').then(m => m.MetaLeadAds) },
+          { path: 'meta-lead-ads/activity', loadComponent: () => import('./pages/settings-page/meta-activity/meta-activity').then(m => m.MetaActivity) },
+          { path: 'google-meet', loadComponent: () => import('./pages/settings-page/google-meet/google-meet').then(m => m.GoogleMeet) },
+          // Automatic messages is a tab of Message Templates now
+          { path: 'automatic-messages', redirectTo: '/app/whatsapp/templates?view=automatic' },
         ],
       },
       { path: 'lead-management', loadComponent: () => import('./pages/lead-management/lead-management').then(m => m.LeadManagement) },
@@ -138,13 +147,11 @@ export const routes: Routes = [
       { path: 'reports', loadComponent: () => import('./pages/reports/reports').then(m => m.Reports) },
       { path: 'reports/:id', loadComponent: () => import('./pages/reports/report-detail/report-detail').then(m => m.ReportDetail) },
       { path: 'settings', loadComponent: () => import('./pages/settings-page/settings-page').then(m => m.SettingsPage) },
-      // Settings -> Integrations -> Meta Lead Ads (Facebook / Instagram Lead Ads import)
-      // Settings -> Google Meet (OAuth client + HR account that creates interview Meet links)
-      { path: 'settings/google-meet', loadComponent: () => import('./pages/settings-page/google-meet/google-meet').then(m => m.GoogleMeet) },
-      // Settings -> WhatsApp Templates (Meta review status, active appointment message)
-      { path: 'settings/whatsapp-templates', loadComponent: () => import('./pages/settings-page/whatsapp-templates/whatsapp-templates').then(m => m.WhatsappTemplates) },
-      { path: 'settings/meta-lead-ads', loadComponent: () => import('./pages/settings-page/meta-lead-ads/meta-lead-ads').then(m => m.MetaLeadAds) },
-      { path: 'settings/meta-lead-ads/activity', loadComponent: () => import('./pages/settings-page/meta-activity/meta-activity').then(m => m.MetaActivity) },
+      // Moved into WhatsApp Business: old links and sign-in return addresses keep working, query string included
+      { path: 'settings/google-meet', redirectTo: toWhatsApp('google-meet') },
+      { path: 'settings/whatsapp-templates', redirectTo: '/app/whatsapp/templates?view=automatic' },
+      { path: 'settings/meta-lead-ads', redirectTo: toWhatsApp('meta-lead-ads') },
+      { path: 'settings/meta-lead-ads/activity', redirectTo: toWhatsApp('meta-lead-ads/activity') },
       // A tab added on Roles & Permissions whose page isn't built yet opens a Work in progress page inside the
       // layout. Must stay last; any other unknown URL fails the canMatch and falls through to the 404 page.
       { path: '**', canMatch: [workInProgressMatch], loadComponent: () => import('./pages/work-in-progress/work-in-progress').then(m => m.WorkInProgress) },

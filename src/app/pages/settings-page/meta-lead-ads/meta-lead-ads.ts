@@ -19,7 +19,6 @@ import {
 } from '../../../shared/common-services/meta-integration.service';
 import { ApiRoutesConstants } from '../../../shared/common-services/api-route-constants';
 import { ToastService } from '../../../shared/common-services/toast.service';
-import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { PageLoader } from '../../../shared/components/page-loader/page-loader';
 
 /** A Page's ads, grouped by campaign for the card. */
@@ -39,7 +38,7 @@ interface MappingDraft { branchKey: string; sourceId: number | null; adAccountId
 @Component({
   selector: 'app-meta-lead-ads',
   standalone: true,
-  imports: [PageLoader, CommonModule, FormsModule, RouterLink, AutoModuleTabs],
+  imports: [PageLoader, CommonModule, FormsModule, RouterLink],
   templateUrl: './meta-lead-ads.html',
   styleUrl: './meta-lead-ads.scss',
 })

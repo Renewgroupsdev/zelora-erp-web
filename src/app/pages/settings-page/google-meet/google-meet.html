@@ -2,11 +2,9 @@
   <div class="page-heading">
     <h1><i class="bi bi-google"></i> Google Meet</h1>
     <div class="heading-actions">
-      <a class="btn-secondary" routerLink="/app/settings"><i class="bi bi-arrow-left"></i> Settings</a>
+      
     </div>
   </div>
-
-  <app-auto-module-tabs></app-auto-module-tabs>
 
   <!-- while the page loads: the layout stays in place, blurred, with the loader over it -->
   @if (pageLoading()) { <app-page-loader [content]="true" /> }

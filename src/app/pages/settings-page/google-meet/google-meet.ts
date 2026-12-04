@@ -2,10 +2,9 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { PageLoader } from '../../../shared/components/page-loader/page-loader';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ApiDataService } from '../../../core/http/api.service';
 import { ToastService } from '../../../shared/common-services/toast.service';
-import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 
 /** The Google account used to create the Meet link of a "Video call" interview (secrets never reach the browser). */
 interface GoogleConnection {
@@ -29,7 +28,7 @@ const API = 'google-connection';
 @Component({
   selector: 'app-google-meet',
   standalone: true,
-  imports: [PageLoader, CommonModule, FormsModule, RouterLink, AutoModuleTabs],
+  imports: [PageLoader, CommonModule, FormsModule],
   templateUrl: './google-meet.html',
   styleUrl: './google-meet.scss',
 })
@@ -105,7 +104,7 @@ export class GoogleMeet implements OnInit {
   /** Opens Google's sign-in page; Google returns to the API, which sends the browser back to this page. */
   connect(): void {
     this.setBusy('connect', true);
-    this.api.POST(`${API}/authorize`, { return_url: `${window.location.origin}/app/settings/google-meet` }).subscribe({
+    this.api.POST(`${API}/authorize`, { return_url: `${window.location.origin}/app/whatsapp/google-meet` }).subscribe({
       next: (res: any) => { window.location.href = res?.data?.url; },
       error: (err: any) => { this.setBusy('connect', false); this.toast.error(this.firstError(err, 'Could not start the Google sign-in.')); },
     });

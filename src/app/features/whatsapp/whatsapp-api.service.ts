@@ -95,6 +95,10 @@ export class WhatsAppApiService {
     return this.api.POST(this.R.WA_CONNECT_FINISH, body) as Observable<any>;
   }
 
+  connectDirect(body: { waba_id: string; phone_number_id: string; access_token: string; name?: string | null; branch_type?: string | null; branch_id?: number | null; restrict_access?: boolean }): Observable<{ message: string; data: WaAccount[] }> {
+    return this.api.POST(this.R.WA_CONNECT_DIRECT, body) as Observable<any>;
+  }
+
   // ---- templates ----
 
   templates(params: Record<string, string | number | boolean | null | undefined> = {}): Observable<{ page: WaPage<WaTemplate>; counts: Record<string, number>; languages: WaLanguage[]; attention: number }> {

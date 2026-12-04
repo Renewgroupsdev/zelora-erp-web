@@ -4,6 +4,7 @@
       <h1><span class="wa-heading-icon"><i class="bi bi-file-earmark-richtext"></i></span> Message Templates</h1>
       <p>Templates are reviewed by Meta. Only approved templates can be sent, and they can be sent at any time.@if (health()?.last_synced_at; as s) { <span class="wa-muted"> Status checked with Meta {{ s | date: 'd MMM, h:mm a' }}, and updated automatically.</span> }</p>
     </div>
+    @if (panel() === 'list') {
     <div class="wa-actions">
       <button type="button" class="wa-btn" (click)="syncAll()" [disabled]="busy()['all']"><i class="bi bi-cloud-download"></i> {{ busy()['all'] ? 'Syncing…' : 'Sync from Meta' }}</button>
       @if (canEdit()) {
@@ -11,7 +12,22 @@
         <a class="wa-btn primary" routerLink="/app/whatsapp/templates/new"><i class="bi bi-plus-lg"></i> New template</a>
       }
     </div>
+    }
   </div>
+
+  @if (canAutomate()) {
+    <div class="view-tabs" role="tablist" aria-label="Template sections">
+      @for (v of views; track v.key) {
+        <button type="button" role="tab" [class.on]="panel() === v.key" [attr.aria-selected]="panel() === v.key" (click)="setView(v.key)">
+          <i class="bi" [ngClass]="v.icon" aria-hidden="true"></i> {{ v.label }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (panel() !== 'list') {
+    <app-whatsapp-templates [tab]="section()" (tabChange)="onSection($event)" />
+  } @else {
 
   <!-- Meta's warnings, shown here so nobody has to open WhatsApp Manager -->
   @if (health(); as h) {
@@ -90,7 +106,9 @@
         </div>
       } @else {
         <ul class="rows" role="listbox" aria-label="Templates">
-          @for (t of rows(); track t.id) {
+          @for (g of groups(); track g.id) {
+            <li role="presentation" class="group-head"><i class="bi bi-whatsapp" aria-hidden="true"></i> {{ g.name }} <span>{{ g.rows.length }}</span></li>
+          @for (t of g.rows; track t.id) {
             <li role="option" class="row" [class.on]="selected()?.id === t.id" [attr.aria-selected]="selected()?.id === t.id" tabindex="0"
                 (click)="select(t)" (keydown.enter)="select(t)">
               <div class="row-main">
@@ -101,7 +119,6 @@
                 </div>
                 <div class="row-sub wa-muted">
                   <span class="cat" [attr.data-cat]="t.category">{{ t.category | titlecase }}</span> · {{ t.language_label }}
-                  @if (!ctx.accountId()) { · {{ t.account?.name }} }
                   @if (t.quality_score && t.quality_score !== 'UNKNOWN') { · quality {{ t.quality_score | lowercase }} }
                 </div>
                 <p class="row-text">{{ t.category === 'AUTHENTICATION' ? 'Verification code template (text set by Meta)' : (t.body || '—') }}</p>
@@ -128,6 +145,7 @@
                 @if (canDelete()) { <button type="button" class="wa-btn sm danger" (click)="remove(t, $event)" [disabled]="busy()['del-' + t.id]" title="Delete"><i class="bi bi-trash3"></i></button> }
               </div>
             </li>
+          }
           }
         </ul>
         @if (lastPage() > 1) {
@@ -199,4 +217,5 @@
       </aside>
     }
   </div>
+  }
 </div>
