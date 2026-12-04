@@ -37,6 +37,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { AutoModuleTabs } from '../../shared/components/module-tabs/auto-module-tabs';
 import { openLeadView } from '../../shared/components/lead-dialogs/lead-view-dialog';
 import { openAssignCaller } from '../../shared/components/lead-dialogs/assign-caller-dialog';
+import { liveRefresh } from '../../shared/common-services/live-refresh';
 
 /** While the WebSocket is down, the list re-reads this often so call locks still show. */
 const FALLBACK_REFRESH_MS = 20_000;
@@ -59,6 +60,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   styleUrl: './followups.scss',
 })
 export class Followups implements OnInit, OnDestroy {
+  private readonly liveRefresh = liveRefresh(['follow_ups'], () => this.loadFollowUps(true));
   private readonly branchOptions = inject(BranchOptionsService);
 
   constructor(

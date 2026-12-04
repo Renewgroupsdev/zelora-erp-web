@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Observable, catchError, forkJoin, map, of, switchMap, tap, throwError } from 'rxjs';
+import { Observable, catchError, debounceTime, filter, forkJoin, map, of, switchMap, tap, throwError } from 'rxjs';
+import { BellRealtimeService } from './bell-realtime.service';
 import { ApiDataService } from '../../core/http/api.service';
 import { isAdmin } from '../../core/auth/auth.model';
 import { AuthService } from '../../core/auth/auth.service';
@@ -34,6 +35,7 @@ export function apiErrorMessage(err: any, fallback: string): string {
 @Injectable({ providedIn: 'root' })
 export class WorkTaskService {
   private readonly auth = inject(AuthService);
+  private readonly realtime = inject(BellRealtimeService);
   private readonly hr = inject(HrService);
   private readonly api = inject(ApiDataService);
   private readonly units = inject(BranchOptionsService);
@@ -74,11 +76,25 @@ export class WorkTaskService {
       if (!this.auth.currentUser()) return;
       untracked(() => this.load());
     });
+    // A task changed elsewhere (status moved by another role / the employee): re-read quietly so the row updates in place.
+    this.realtime.record$.pipe(filter(c => c.table === 'hr_work_tasks' || c.table === '*')).subscribe(c => {
+      if (!this.loaded() || !this.auth.currentUser()) return;
+      if (c.table === '*' || !c.id) return void this.load(true);
+      // only the task that changed: removed on delete, else read once and replaced / added in the list
+      if (c.action === 'deleted') return void this.list.update(l => l.filter(t => t.id !== c.id));
+      (this.api.GET(`${ApiRoutesConstants.HR_TASKS}/${c.id}`) as Observable<any>).subscribe({
+        next: res => {
+          const t = this.fromApi(res?.data);
+          this.list.update(l => (l.some(x => x.id === t.id) ? l.map(x => (x.id === t.id ? t : x)) : [t, ...l]));
+        },
+        error: () => this.list.update(l => l.filter(t => t.id !== c.id)), // no longer visible to this login
+      });
+    });
   }
 
   /** Replaces the list with every task from GET hr/tasks (all pages). Employees are refreshed too: tasks carry database employee ids. */
-  load(): void {
-    this.loading.set(true);
+  load(quiet = false): void {
+    if (!quiet) this.loading.set(true);
     const page = (n: number) => this.api.GET(`${ApiRoutesConstants.HR_TASKS}?per_page=200&page=${n}`) as Observable<any>;
     forkJoin([this.hr.loadEmployees().pipe(catchError(() => of([]))), page(1)]).pipe(
       switchMap(([, first]) => {
@@ -103,14 +119,17 @@ export class WorkTaskService {
   /** An employee (any department) adds and edits only their own tasks; an admin without an employee record only views. */
   canEdit(task: Pick<WorkTask, 'empId'> | null = null): boolean {
     const a = this.access();
+    if (!task && a.role === 'admin') return true; // an admin can log a task for any employee
     return !!a.employee && (!task || task.empId === a.employee.id);
   }
 
   /** POST hr/tasks. Emits the saved task; errors carry a readable message. */
-  add(input: WorkTaskInput): Observable<WorkTask> {
+  add(input: WorkTaskInput, empId?: string): Observable<WorkTask> {
     const a = this.access();
-    if (!a.employee) return throwError(() => new Error('Your login is not linked to an employee record, so you cannot log tasks.'));
-    return (this.api.POST(ApiRoutesConstants.HR_TASKS, { ...this.body(input), employee_id: Number(a.employee.id) }) as Observable<any>).pipe(
+    // An admin picks the employee; everyone else always logs for themselves (the server enforces it too).
+    const owner = a.role === 'admin' && empId ? empId : a.employee?.id;
+    if (!owner) return throwError(() => new Error('Select an employee, or link your login to an employee record, to log a task.'));
+    return (this.api.POST(ApiRoutesConstants.HR_TASKS, { ...this.body(input), employee_id: Number(owner) }) as Observable<any>).pipe(
       map(res => this.fromApi(res.data)),
       tap(task => this.list.update(l => [task, ...l])),
       catchError(err => throwError(() => new Error(apiErrorMessage(err, 'Could not save the task.')))),

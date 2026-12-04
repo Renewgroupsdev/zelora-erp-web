@@ -27,7 +27,15 @@ export class LeaveForm {
   readonly submitted = signal(false);
   readonly saving = signal(false);
 
-  empId = signal(this.hr.activeEmployees()[0]?.id ?? '');
+  empId = signal(this.hr.defaultEmployeeId());
+
+  constructor() {
+    // The employee list can still be loading when the dialog opens: (re)load it and select the right employee once it arrives.
+    this.hr.loadEmployees().subscribe({
+      next: () => { if (!this.empId()) this.empId.set(this.hr.defaultEmployeeId()); },
+      error: () => undefined,
+    });
+  }
   leaveType: LeaveType = 'Casual Leave';
   fromDate = this.today;
   toDate = this.today;
@@ -80,7 +88,10 @@ export class LeaveForm {
       toTime: isLeave ? null : this.toTime,
       reason: this.reason.trim(),
     }).pipe(finalize(() => this.saving.set(false))).subscribe({
-      next: () => this.dialogRef.close(true),
+      next: () => {
+        this.dialogRef.close(true);
+        Swal.fire({ icon: 'success', title: `${isLeave ? 'Leave' : 'Permission'} request submitted successfully`, text: 'It was sent for approval - you will be alerted once it is reviewed.', confirmButtonColor: '#6C63FF' });
+      },
       error: err => Swal.fire({ icon: 'error', title: 'Could not submit the request', text: err?.error?.message ?? 'Please try again.', confirmButtonColor: '#6C63FF' }),
     });
   }

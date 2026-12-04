@@ -1,0 +1,10 @@
+/* summary cards of the leave dialog; the rest reuses the appraisal review styles */
+.lr-hero { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; margin-top: 12px; }
+.lr-hero > div { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border-soft); min-width: 0; }
+.lr-hero small { font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); }
+.lr-when { background: var(--status-purple-bg); }
+.lr-when strong { font-size: 18px; line-height: 1.25; color: var(--status-purple-text); overflow-wrap: anywhere; }
+.lr-length { background: var(--app-surface-solid); }
+.lr-length strong { display: inline-flex; align-items: center; gap: 8px; font-size: 20px; color: var(--text-dark); }
+.lr-length strong i { color: var(--primary); font-size: 17px; }
+@media (max-width: 560px) { .lr-hero { grid-template-columns: 1fr; } }

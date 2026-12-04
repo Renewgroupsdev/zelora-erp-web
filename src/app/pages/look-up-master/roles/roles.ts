@@ -17,6 +17,7 @@ import { ApiRoutesConstants } from '../../../shared/common-services/api-route-co
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { AddRolesForm } from './add-roles-form/add-roles-form';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
+import { liveRefresh } from '../../../shared/common-services/live-refresh';
 
 @Component({
   selector: 'app-roles',
@@ -26,6 +27,7 @@ import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-modu
   styleUrl: './roles.scss',
 })
 export class Roles implements OnInit {
+  private readonly liveRefresh = liveRefresh(['roles'], () => this.loadRoles(true));
 
   constructor(
     private dialog: MatDialog,
@@ -74,8 +76,8 @@ export class Roles implements OnInit {
     this.loadRoles();
   }
 
-  loadRoles(): void {
-    this.isLoading = true;
+  loadRoles(quiet = false): void {
+    if (!quiet) this.isLoading = true;
 
     // GetAllPages walks every page of the (paginated) endpoint so the list is always complete,
     // regardless of how many roles exist relative to the API's page size.

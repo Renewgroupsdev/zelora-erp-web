@@ -1,0 +1,116 @@
+<div class="lead-modal nr">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-box-arrow-right"></i></div>
+      <div class="title-content">
+        <h2>Notice request @if (req(); as r) { <span class="rv-status" [class]="'rv-status s-' + statusClass()">{{ r.status === 'Pending' ? 'Waiting for approval' : r.status }}</span> }</h2>
+        <p>Who gave notice, for when, and where it stands.</p>
+      </div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    @if (req(); as r) {
+      <section class="nr-person">
+        <span class="nr-avatar">{{ (r.employee?.name || '?').slice(0, 1) }}</span>
+        <div class="nr-person-text">
+          <strong>{{ r.employee?.name || 'Employee' }}</strong>
+          <span>{{ r.employee?.designation }}@if (r.employee?.department) { · {{ r.employee?.department }} }</span>
+          <span class="nr-sub"><i class="bi bi-person-badge"></i> {{ r.employee?.code }}@if (r.employee?.branch) { <i class="bi bi-geo-alt"></i> {{ r.employee?.branch }} }</span>
+        </div>
+        <div class="nr-ref">
+          <span class="nr-unit" [class.franchise]="isFranchise()">{{ isFranchise() ? 'Franchise' : 'Branch' }}</span>
+          <span class="nr-no"><i class="bi bi-hash"></i> {{ requestNo() }}</span>
+        </div>
+      </section>
+
+      <section class="nr-facts" aria-label="Notice dates">
+        <div class="nr-fact">
+          <small><i class="bi bi-calendar-event"></i> Notice date</small>
+          <strong>{{ displayDate(r.resignationDate) }}</strong>
+        </div>
+        <div class="nr-fact">
+          <small><i class="bi bi-calendar-x"></i> Last working day</small>
+          <strong>{{ displayDate(r.lastWorkingDay) }}</strong>
+        </div>
+        <div class="nr-fact accent">
+          <small><i class="bi bi-hourglass-split"></i> Notice period</small>
+          <strong>{{ duration() }}</strong>
+          @if (r.status === 'Approved' && daysLeft() !== null) { <em>{{ daysLeft()! > 0 ? daysLeft() + ' days left' : 'Notice served' }}</em> }
+        </div>
+      </section>
+
+      <ol class="rv-track" aria-label="Request progress" [style.--rv-p]="progress()">
+        @for (s of steps(); track s.label; let i = $index) {
+          <li class="rv-step" [class.done]="s.done && !s.bad" [class.bad]="s.bad" [class.active]="i === activeIdx()" [attr.aria-current]="i === activeIdx() ? 'step' : null">
+            <span class="rv-node"><i class="bi" [ngClass]="s.bad ? 'bi-x-lg' : s.done ? 'bi-check-lg' : s.icon"></i></span>
+            <div class="rv-tcard">
+              <span class="rv-chip">{{ s.bad ? 'Rejected' : s.done ? 'Done' : i === activeIdx() ? 'In progress' : 'Upcoming' }}</span>
+              <strong><i class="bi" [ngClass]="s.icon"></i> {{ s.label }}</strong>
+              <span class="rv-tnote">@if (s.at && s.done) { {{ s.at | date: 'dd MMM y, h:mm a' }} · }{{ s.note || (s.done ? '' : 'Not started yet') }}</span>
+            </div>
+          </li>
+        }
+      </ol>
+
+      <div class="nr-grid">
+        <section class="nr-card">
+          <h3><i class="bi bi-chat-left-text"></i> Reason</h3>
+          <p class="nr-quote">{{ r.reason || 'Not written.' }}</p>
+        </section>
+
+        <section class="nr-card">
+          <h3><i class="bi bi-paperclip"></i> Documents</h3>
+          <ul class="nr-docs">
+            <li>
+              <span class="nr-doc-icon"><i class="bi bi-file-earmark-pdf"></i></span>
+              <div class="nr-doc-text">
+                <strong>Resignation letter</strong>
+                <span>{{ r.letterName || 'Not uploaded' }}</span>
+              </div>
+              @if (r.letterName) { <button type="button" class="nr-doc-btn" (click)="viewLetter()"><i class="bi bi-eye"></i> View</button> }
+            </li>
+            <li [class.muted]="!hasRelievingLetter()">
+              <span class="nr-doc-icon relieving"><i class="bi bi-envelope-paper"></i></span>
+              <div class="nr-doc-text">
+                <strong>Relieving letter</strong>
+                <span>{{ hasRelievingLetter() ? 'Ready - exit settled' : 'Issued once the exit is settled' }}</span>
+              </div>
+              @if (hasRelievingLetter()) { <button type="button" class="nr-doc-btn" (click)="viewRelievingLetter()"><i class="bi bi-eye"></i> View</button> }
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      @if (canApprove()) {
+        <section class="nr-decision">
+          <h3><i class="bi bi-shield-check"></i> Your decision</h3>
+          <div class="nr-decision-grid">
+            <div class="form-field">
+              <label for="nr-lwd">Last working day</label>
+              <div class="input-wrap"><i class="bi bi-calendar-x"></i><input id="nr-lwd" type="date" [min]="r.resignationDate" [(ngModel)]="lastWorkingDay" /></div>
+            </div>
+            <div class="form-field">
+              <label for="nr-remarks">Remarks <span class="rv-muted">(required to reject)</span></label>
+              <div class="input-wrap textarea-wrap"><i class="bi bi-chat-left-text"></i>
+                <textarea id="nr-remarks" rows="2" maxlength="500" [(ngModel)]="remarks" placeholder="Remarks (required to reject)"></textarea>
+              </div>
+            </div>
+          </div>
+        </section>
+      }
+      @if (formError(); as e) { <p class="error-text" role="alert"><i class="bi bi-exclamation-circle"></i> {{ e }}</p> }
+    } @else {
+      <p class="rv-note warn">This request is no longer in the list. Refresh the page.</p>
+    }
+  </div>
+
+  <div class="modal-footer-custom">
+    <button type="button" class="cancel-btn" (click)="close()">{{ canApprove() ? 'Cancel' : 'Close' }}</button>
+    @if (canApprove()) {
+      <button type="button" class="save-btn rv-reject" [disabled]="busy()" (click)="reject()"><i class="bi bi-x-circle"></i> Reject</button>
+      <button type="button" class="save-btn rv-approve" [disabled]="busy()" (click)="approve()"><i class="bi bi-check2-circle"></i> {{ busy() ? 'Saving…' : 'Approve' }}</button>
+    }
+  </div>
+</div>

@@ -41,6 +41,12 @@ export class TaskForm {
   readonly isEdit = !!this.existing;
   readonly readOnly = !this.store.canEdit(this.existing);
   readonly owner = this.existing ? this.hr.employee(this.existing.empId) : this.store.access().employee;
+  readonly isAdmin = this.store.access().role === 'admin';
+  /** The employee the task is for: an admin picks any active employee when logging; everyone else is fixed to themselves. */
+  readonly empId = signal(this.existing?.empId ?? this.owner?.id ?? '');
+  readonly employeeLocked = this.readOnly || this.isEdit || !this.isAdmin;
+  readonly employeeOptions = computed(() => (this.isAdmin ? this.hr.activeEmployees() : this.owner ? [this.owner] : []));
+  readonly selectedEmployee = computed(() => this.hr.employee(this.empId()) ?? this.owner);
 
   model: WorkTaskInput = this.existing
     ? structuredClone((({ id, empId, createdAt, updatedAt, ...rest }) => rest)(this.existing))
@@ -52,7 +58,9 @@ export class TaskForm {
   /** Bound from the signed-in employee's department (or the task owner's); an admin without an employee record picks one. */
   department = this.owner?.department ?? '';
   /** Fixed for anyone with a department of their own; only an admin without one can pick. */
-  readonly departmentLocked = !!this.owner?.department || this.readOnly;
+  get departmentLocked(): boolean {
+    return this.readOnly || !!this.selectedEmployee()?.department;
+  }
 
   /** Dropdown groups; a saved type that is no longer in the master stays visible under "Current". */
   readonly typeGroups = computed<SelectGroup[]>(() => {
@@ -71,6 +79,25 @@ export class TaskForm {
     this.loadTypes();
     // Default to the first branch once GET /branches/options has answered.
     this.hr.loadBranches().subscribe(list => { if (!this.model.branch && list.length) this.model.branch = list[0].name; });
+    // The employee list can still be loading when the dialog opens: (re)load it and pick the first employee once it arrives.
+    if (this.isAdmin && !this.isEdit) {
+      this.hr.loadEmployees().subscribe({
+        next: () => { if (!this.empId() && this.hr.activeEmployees().length) this.onEmployeeChange(this.hr.activeEmployees()[0].id); },
+        error: () => undefined,
+      });
+    }
+  }
+
+  /** The task follows the chosen employee: their department (and so the task types) and their branch. */
+  onEmployeeChange(id: string): void {
+    this.empId.set(id);
+    const emp = this.hr.employee(id);
+    if (!emp) return;
+    if (emp.branch) this.model.branch = emp.branch;
+    if (emp.department && emp.department !== this.department) {
+      this.department = emp.department;
+      this.onDepartmentChange();
+    }
   }
 
   onDepartmentChange(): void {
@@ -100,12 +127,17 @@ export class TaskForm {
   save(form: NgForm): void {
     this.submitted.set(true);
     if (this.readOnly || form.invalid) return;
+    if (!this.empId()) return;
     const payload = { ...this.model, title: this.model.title.trim(), metric: this.model.metric.trim(), notes: this.model.notes.trim() };
     if (payload.status === 'Completed' && !payload.completedDate) payload.completedDate = isoDate();
     if (this.saving()) return;
     this.saving.set(true);
-    (this.existing ? this.store.update(this.existing.id, payload) : this.store.add(payload)).subscribe({
-      next: () => { this.saving.set(false); this.dialogRef.close(true); },
+    (this.existing ? this.store.update(this.existing.id, payload) : this.store.add(payload, this.empId())).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.dialogRef.close(true);
+        Swal.fire({ icon: 'success', title: this.existing ? 'Task updated successfully' : 'Task added successfully', text: this.existing ? 'Your changes were saved.' : 'The task was logged and the respective roles were alerted.', confirmButtonColor: '#6C63FF' });
+      },
       error: (err: Error) => {
         this.saving.set(false);
         Swal.fire({ icon: 'error', title: 'Could not save', text: err.message });

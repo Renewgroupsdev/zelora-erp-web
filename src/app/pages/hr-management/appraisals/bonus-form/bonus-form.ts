@@ -36,7 +36,15 @@ export class BonusForm {
   readonly submitted = signal(false);
   readonly saving = signal(false);
 
-  readonly empId = signal(this.hr.activeEmployees()[0]?.id ?? '');
+  readonly empId = signal(this.hr.defaultEmployeeId());
+
+  constructor() {
+    // The employee list can still be loading when the dialog opens: (re)load it and pick the first employee once it arrives.
+    this.hr.loadEmployees().subscribe({
+      next: () => { if (!this.empId()) this.empId.set(this.hr.defaultEmployeeId()); },
+      error: () => undefined,
+    });
+  }
   readonly type = signal<BonusType>('Performance');
   readonly amount = signal<number>(0);
   readonly payMonth = signal(monthKey());
@@ -83,7 +91,7 @@ export class BonusForm {
     }).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => {
         this.dialogRef.close(true);
-        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Bonus submitted for approval', showConfirmButton: false, timer: 3000 });
+        Swal.fire({ icon: 'success', title: 'Bonus submitted successfully', text: 'It was sent for approval - admin, HR and the branch / franchise head are alerted.', confirmButtonColor: '#6C63FF' });
       },
       error: err => Swal.fire({ icon: 'error', title: 'Could not add the bonus', text: err?.error?.message ?? 'Please try again.', confirmButtonColor: '#6C63FF' }),
     });

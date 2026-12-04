@@ -47,14 +47,6 @@
           <label for="fr-gst">GST No</label>
           <div class="input-wrap"><i class="bi bi-receipt"></i><input id="fr-gst" name="gstin" maxlength="15" [(ngModel)]="model.gstin" placeholder="33ABCDE1234F1Z5" /></div>
         </div>
-        <div class="form-field">
-          <label for="fr-emp">Employees</label>
-          <div class="input-wrap"><i class="bi bi-people"></i><input id="fr-emp" type="number" min="0" name="employees" [(ngModel)]="model.employees" /></div>
-        </div>
-        <div class="form-field">
-          <label for="fr-stock">Inventory Value (₹)</label>
-          <div class="input-wrap"><i class="bi bi-box-seam"></i><input id="fr-stock" type="number" min="0" name="inventoryValue" [(ngModel)]="model.inventoryValue" /></div>
-        </div>
         <div class="form-field full-width">
           <label for="fr-photo">Franchise Photo</label>
           <div class="photo-upload">
@@ -69,6 +61,39 @@
               </div>
               <small>JPG or PNG, shown on the details page.</small>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title"><i class="bi bi-palette"></i> Brand Colour</div>
+      <div class="brand-studio" [style.--pv]="model.themeColor || defaultColor">
+        <div class="bs-pick">
+          <p class="brand-hint">The franchise's own logins see the whole app (buttons, menus, highlights) in this colour.</p>
+          <div class="bs-row">
+            <label class="bs-well" title="Click to pick a colour">
+              <span class="bs-disc"><i class="bi bi-eyedropper"></i></span>
+              <input type="color" name="themeColorPicker" [value]="model.themeColor || defaultColor" (input)="pickColor($any($event.target).value)" aria-label="Pick the franchise colour" />
+            </label>
+            <div class="bs-fields">
+              <label for="fr-hex">Colour code</label>
+              <div class="input-wrap bs-hex" [class.bad]="hexBad">
+                <i class="bi bi-hash"></i>
+                <input id="fr-hex" name="themeHex" maxlength="7" autocomplete="off" spellcheck="false" placeholder="0870B8"
+                  [ngModel]="(model.themeColor || '').replace('#', '').toUpperCase()" (ngModelChange)="onHex($event)" />
+              </div>
+              @if (hexBad) { <small class="error-text">Use 6 letters or digits, e.g. 0870B8.</small> }
+              @else { <small class="bs-state">{{ model.themeColor ? 'Custom colour' : 'Using the Renew blue' }}</small> }
+            </div>
+            @if (model.themeColor) { <button type="button" class="cancel-btn bs-reset" (click)="pickColor('')"><i class="bi bi-arrow-counterclockwise"></i> Reset</button> }
+          </div>
+        </div>
+
+        <div class="bs-preview" aria-hidden="true">
+          <div class="pv-side"><i></i><i></i><i class="on"></i><i></i></div>
+          <div class="pv-main">
+            <div class="pv-top"><b>Preview</b><span class="pv-chip">Active</span></div>
+            <div class="pv-bar"><i></i></div>
+            <div class="pv-actions"><span class="pv-btn">Save</span><span class="pv-ghost">Cancel</span></div>
           </div>
         </div>
       </div>

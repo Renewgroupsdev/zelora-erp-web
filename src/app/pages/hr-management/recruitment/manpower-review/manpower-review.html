@@ -1,0 +1,90 @@
+<div class="lead-modal">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-briefcase"></i></div>
+      <div class="title-content">
+        <h2>Manpower request @if (req(); as r) { <span class="rv-status" [class]="'rv-status s-' + statusClass()">{{ r.status === 'Pending' ? 'Waiting for approval' : r.status }}</span> }</h2>
+        <p>Review the position and its budget, then approve or reject.</p>
+      </div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    @if (req(); as r) {
+      <div class="rv-person">
+        <span class="rv-avatar"><i class="bi bi-person-workspace"></i></span>
+        <div class="rv-person-text">
+          <strong>{{ r.designation }}</strong>
+          <span>{{ r.department }} · {{ r.branch }} · requested by {{ r.requestedBy }}</span>
+        </div>
+        <span class="rv-cycle"><i class="bi bi-hash"></i> {{ r.requestNo }}</span>
+      </div>
+
+      <section class="mr-hero">
+        <div class="mr-budget">
+          <small>Budget per position / month</small>
+          <strong>₹{{ r.budgetMin | number }} - ₹{{ r.budgetMax | number }}</strong>
+          <span>Monthly total (max × {{ r.positions }}): <b>₹{{ monthlyTotal() | number }}</b> · Annual ₹{{ monthlyTotal() * 12 | number }}</span>
+        </div>
+        <div class="mr-positions">
+          <small>Positions</small>
+          <strong><i class="bi bi-people"></i> {{ r.positions }}</strong>
+        </div>
+      </section>
+
+      <dl class="mr-facts">
+        <div><dt><i class="bi bi-clock"></i> Employment</dt><dd>{{ r.employmentType }}</dd></div>
+        <div><dt><i class="bi bi-graph-up"></i> Experience</dt><dd>{{ r.experience || '-' }}</dd></div>
+        <div><dt><i class="bi bi-calendar-event"></i> Required by</dt><dd>{{ requiredBy() }}</dd></div>
+        <div><dt><i class="bi bi-arrow-left-right"></i> Replacement for</dt><dd>{{ r.replacementFor || 'New position' }}</dd></div>
+      </dl>
+
+      <ol class="rv-track" aria-label="Request progress" [style.--rv-p]="progress()">
+        @for (s of steps(); track s.label; let i = $index) {
+          <li class="rv-step" [class.done]="s.done && !s.bad" [class.bad]="s.bad" [class.active]="i === activeIdx()" [attr.aria-current]="i === activeIdx() ? 'step' : null">
+            <span class="rv-node"><i class="bi" [ngClass]="s.bad ? 'bi-x-lg' : s.done ? 'bi-check-lg' : s.icon"></i></span>
+            <div class="rv-tcard">
+              <span class="rv-chip">{{ s.bad ? 'Rejected' : s.done ? 'Done' : i === activeIdx() ? 'In progress' : 'Upcoming' }}</span>
+              <strong><i class="bi" [ngClass]="s.icon"></i> {{ s.label }}</strong>
+              <span class="rv-tnote">@if (s.at && s.done) { {{ s.at | date: 'dd MMM y, h:mm a' }} · }{{ s.note || (s.done ? '' : 'Not started yet') }}</span>
+            </div>
+          </li>
+        }
+      </ol>
+
+      @if (skills().length) {
+        <section class="rv-section">
+          <h3><i class="bi bi-stars"></i> Key skills</h3>
+          <div class="mr-skills">@for (s of skills(); track s) { <span class="mr-skill">{{ s }}</span> }</div>
+        </section>
+      }
+
+      <section class="rv-section">
+        <h3><i class="bi bi-chat-left-text"></i> Justification</h3>
+        <p class="rv-text">{{ r.justification || 'Not written.' }}</p>
+      </section>
+
+      @if (canApprove()) {
+        <div class="form-field rv-remarks">
+          <label for="mr-remarks">HR remarks <span class="rv-muted">(required to reject)</span></label>
+          <div class="input-wrap textarea-wrap"><i class="bi bi-chat-left-text"></i>
+            <textarea id="mr-remarks" rows="2" maxlength="255" [(ngModel)]="remarks" placeholder="Remarks (required to reject)"></textarea>
+          </div>
+        </div>
+        <p class="rv-note"><i class="bi bi-info-circle"></i> Approving opens the vacancy and posts the job to Indeed and LinkedIn.</p>
+      }
+      @if (formError(); as e) { <p class="error-text" role="alert"><i class="bi bi-exclamation-circle"></i> {{ e }}</p> }
+    } @else {
+      <p class="rv-note warn">This request is no longer in the list. Refresh the page.</p>
+    }
+  </div>
+
+  <div class="modal-footer-custom">
+    <button type="button" class="cancel-btn" (click)="close()">{{ canApprove() ? 'Cancel' : 'Close' }}</button>
+    @if (canApprove()) {
+      <button type="button" class="save-btn rv-reject" [disabled]="busy()" (click)="reject()"><i class="bi bi-x-circle"></i> Reject</button>
+      <button type="button" class="save-btn rv-approve" [disabled]="busy()" (click)="approve()"><i class="bi bi-check2-circle"></i> {{ busy() ? 'Saving…' : 'Approve' }}</button>
+    }
+  </div>
+</div>

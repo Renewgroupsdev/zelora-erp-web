@@ -63,3 +63,37 @@
   .rv-grid, .rv-steps, .rv-compare { grid-template-columns: 1fr; }
   .rv-person { flex-wrap: wrap; }
 }
+
+/* progress track used by the appraisal and bonus dialogs: nodes sit on a line that fills as it moves forward */
+.rv-track { list-style: none; margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; position: relative; --rv-p: 0; }
+.rv-track::before, .rv-track::after { content: ''; position: absolute; top: 19px; left: 16.66%; height: 4px; border-radius: 4px; }
+.rv-track::before { right: 16.66%; background: #dfe5ec; }
+.rv-track::after { width: calc((100% - 33.32%) * var(--rv-p) / 100); background: #16a34a; transition: width .5s ease; }
+.rv-step { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+.rv-node { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; background: #fff; color: #94a3b8; border: 3px solid #dfe5ec; box-shadow: 0 0 0 4px #fff; transition: background .25s, border-color .25s, color .25s; }
+.rv-tcard { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 5px; padding: 12px 10px 14px; border-radius: 14px; border: 1px solid #dfe5ec; background: #fff; min-width: 0; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); transition: box-shadow .2s, transform .2s; }
+.rv-tcard:hover { box-shadow: 0 6px 16px rgba(15, 23, 42, .09); transform: translateY(-2px); }
+.rv-tcard strong { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: #0f172a; }
+.rv-tcard strong i { font-size: 14px; color: #64748b; }
+.rv-tnote { font-size: 12px; line-height: 1.35; color: #475569; overflow-wrap: anywhere; }
+.rv-tnote:empty { display: none; }
+.rv-chip { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; background: #eef2f6; color: #475569; }
+.rv-step.done .rv-node { background: #16a34a; border-color: #16a34a; color: #fff; }
+.rv-step.done .rv-tcard { background: #f2fbf5; border-color: #86d9a5; }
+.rv-step.done .rv-chip { background: #16a34a; color: #fff; }
+.rv-step.done .rv-tcard strong i { color: #16a34a; }
+.rv-step.bad .rv-node { background: #dc2626; border-color: #dc2626; color: #fff; }
+.rv-step.bad .rv-tcard { background: #fef2f2; border-color: #f1a9a9; }
+.rv-step.bad .rv-chip { background: #dc2626; color: #fff; }
+.rv-step.active .rv-node { border-color: #2563eb; color: #2563eb; animation: rv-pulse 1.8s ease-out infinite; }
+.rv-step.active .rv-tcard { background: #f3f7ff; border-color: #93b4f8; }
+.rv-step.active .rv-chip { background: #2563eb; color: #fff; }
+@keyframes rv-pulse { 0% { box-shadow: 0 0 0 4px #fff, 0 0 0 4px rgba(37, 99, 235, .45); } 100% { box-shadow: 0 0 0 4px #fff, 0 0 0 14px rgba(37, 99, 235, 0); } }
+@media (prefers-reduced-motion: reduce) { .rv-step.active .rv-node { animation: none; } .rv-track::after, .rv-tcard { transition: none; } .rv-tcard:hover { transform: none; } }
+@media (max-width: 560px) {
+  .rv-track { grid-template-columns: 1fr; gap: 10px; }
+  .rv-track::before, .rv-track::after { display: none; }
+  .rv-step { flex-direction: row; align-items: stretch; }
+  .rv-node { flex: none; align-self: center; }
+  .rv-tcard { align-items: flex-start; text-align: left; }
+}

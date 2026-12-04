@@ -72,6 +72,23 @@ export class FranchiseForm {
     });
   }
 
+  readonly defaultColor = '#0870b8';
+  /** The colour code typed so far is not a full 6-digit hex (shown as an error, the saved colour is kept). */
+  hexBad = false;
+
+  pickColor(hex: string): void {
+    this.hexBad = false;
+    this.model.themeColor = hex ? hex.toLowerCase() : undefined;
+  }
+
+  /** Typed colour code: applied as soon as it is a full 6-digit hex; empty clears it back to the default. */
+  onHex(value: string): void {
+    const v = (value ?? '').replace('#', '').trim();
+    if (!v) { this.pickColor(''); return; }
+    if (/^[0-9a-fA-F]{6}$/.test(v)) this.pickColor(`#${v}`);
+    else this.hexBad = true;
+  }
+
   addOwner(): void {
     (this.model.additionalOwners ??= []).push({ company: '', name: '', phone: '', email: '' });
   }

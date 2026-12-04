@@ -15,6 +15,7 @@ import { inr, monthKey, monthLabel } from '../../../shared/utils/format.util';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { HrListBase } from '../hr-list-base';
 import { PayslipView } from './payslip-view/payslip-view';
+import { hrSuccess } from '../hr-alert';
 
 @Component({
   selector: 'app-payroll',
@@ -98,7 +99,7 @@ export class Payroll extends HrListBase implements OnInit {
   private act(source: Observable<number>, done: (n: number) => string): void {
     this.loading.set(true);
     source.pipe(finalize(() => this.loading.set(false))).subscribe({
-      next: n => Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: done(n), showConfirmButton: false, timer: 3000 }),
+      next: n => hrSuccess(done(n)),
       error: err => this.fail(err, 'Payroll action failed'),
     });
   }

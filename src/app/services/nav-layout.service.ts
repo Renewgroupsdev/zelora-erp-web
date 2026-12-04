@@ -26,6 +26,8 @@ export class NavLayoutService {
   readonly theme = signal<ThemeMode>(this.readTheme());
   readonly primaryColor = signal<PrimaryColor>(this.readPrimaryColor());
   readonly primaryHex = signal<string>(this.readPrimaryHex());
+  /** A franchise login's brand colour: wins over the personal choice until sign-out (not saved to the browser). */
+  readonly brandHex = signal<string | null>(null);
 
   readonly settingsMenuOpen = signal<boolean>(false);
   readonly notificationsOpen = signal<boolean>(false);
@@ -114,6 +116,13 @@ export class NavLayoutService {
     localStorage.setItem('renew-plus-primary-hex', normalizedHex);
   }
 
+  /** Paints the whole app in a franchise's colour (null = back to the user's own choice). */
+  setBrandColor(hex: string | null | undefined): void {
+    const brand = hex ? this.normalizeHex(hex) : null;
+    this.brandHex.set(brand);
+    this.applyPrimaryColor(this.primaryColor(), this.primaryHex());
+  }
+
   private readLayout(): NavLayoutMode {
     return localStorage.getItem('renew-plus-layout') === 'horizontal' ? 'horizontal' : 'vertical';
   }
@@ -175,6 +184,7 @@ export class NavLayoutService {
 
   private applyPrimaryColor(color: PrimaryColor, hex: string): void {
     const root = this.document.documentElement;
+    if (this.brandHex()) { color = 'custom'; hex = this.brandHex()!; }
     root.dataset['primary'] = color;
     const customProperties = ['--primary', '--primary-dark', '--primary-soft', '--primary-soft-strong', '--primary-border', '--primary-border-strong', '--primary-shadow'];
     if (color === 'custom') {

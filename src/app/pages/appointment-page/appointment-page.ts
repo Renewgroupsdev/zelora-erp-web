@@ -29,6 +29,7 @@ import { openLeadAudit } from '../../shared/components/lead-dialogs/lead-audit-d
 import { AuthService } from '../../core/auth/auth.service';
 import { CanActionDirective } from '../../shared/directives/can-action.directive';
 import { AutoModuleTabs } from '../../shared/components/module-tabs/auto-module-tabs';
+import { liveRefresh } from '../../shared/common-services/live-refresh';
 
 /** Converted is left out: a converted appointment is a customer, listed (with its sittings) in Customer Management. */
 /** Shown as "Consultation"; the API still filters on the stored name (see statusLabel). */
@@ -47,6 +48,7 @@ const STATUSES: string[] = ['Scheduled', 'Consultation', 'Awaiting Terms', 'Canc
   styleUrl: './appointment-page.scss',
 })
 export class AppointmentPage implements OnInit {
+  private readonly liveRefresh = liveRefresh(['appointments'], () => this.loadAppointments(true));
   private readonly branchOptions = inject(BranchOptionsService);
   constructor(private dialog: MatDialog, private toast: ToastService, private api: ApiDataService) { }
 
@@ -120,8 +122,8 @@ export class AppointmentPage implements OnInit {
 
   /** Status, dates and search are filtered by the API; branch by name here. The calendar loads only the
    *  days on screen, the list uses the Date filter. */
-  loadAppointments(): void {
-    this.loading = true;
+  loadAppointments(quiet = false): void {
+    if (!quiet) this.loading = true;
     // open_only: the API leaves out invoiced, converted and consultation-only records.
     const params = new URLSearchParams({ per_page: '500', open_only: '1' });
     if (this.filterState.status) params.set('status', this.filterState.status === 'Consultation' ? 'In Consultation' : this.filterState.status);

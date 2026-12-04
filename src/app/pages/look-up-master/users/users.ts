@@ -20,6 +20,7 @@ import { ApiRoutesConstants } from '../../../shared/common-services/api-route-co
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { AddUserForm } from './add-user-form/add-user-form';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
+import { liveRefresh } from '../../../shared/common-services/live-refresh';
 
 @Component({
   selector: 'app-users',
@@ -29,6 +30,7 @@ import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-modu
   styleUrl: './users.scss',
 })
 export class Users implements OnInit {
+  private readonly liveRefresh = liveRefresh(['users'], () => this.loadUsers(true));
   private readonly branchOptions = inject(BranchOptionsService);
 
   constructor(
@@ -106,8 +108,8 @@ export class Users implements OnInit {
     });
   }
 
-  loadUsers(): void {
-    this.isLoading = true;
+  loadUsers(quiet = false): void {
+    if (!quiet) this.isLoading = true;
 
     // Management logins only (?user_type=management, filtered by the API). HR employee logins (user_type "staff") are
     // created and kept from the employee form under HR Management, so they are not listed here.

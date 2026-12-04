@@ -1,0 +1,69 @@
+<div class="lead-modal">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-box-arrow-right"></i></div>
+      <div class="title-content">
+        <h2>Apply Notice</h2>
+        <p>Sent to your branch head, admin and HR for approval - once approved you are On Notice.</p>
+      </div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    <div class="form-grid">
+      <div class="form-field full-width">
+        <label for="nf-emp">Employee <span>*</span></label>
+        <div class="input-wrap"><i class="bi bi-person"></i>
+          <select id="nf-emp" [(ngModel)]="empId" [disabled]="!canPickEmployee()">
+            <option value="" disabled>Select employee</option>
+            @for (e of hr.pickableEmployees(); track e.id) { <option [value]="e.id">{{ e.empCode }} · {{ e.name }} ({{ e.branch }})</option> }
+          </select>
+          <i class="bi bi-chevron-down select-arrow"></i>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="nf-date">Resignation Date <span>*</span></label>
+        <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="nf-date" type="date" [(ngModel)]="resignationDate" (ngModelChange)="onResignationDateChange()" /></div>
+      </div>
+      <div class="form-field">
+        <label for="nf-lwd">Last Working Day <span>*</span></label>
+        <div class="input-wrap"><i class="bi bi-calendar-x"></i><input id="nf-lwd" type="date" [min]="minLastWorkingDay()" [(ngModel)]="lastWorkingDay" /></div>
+      </div>
+
+      <div class="form-field full-width">
+        <label for="nf-reason">Reason <span>*</span></label>
+        <div class="input-wrap textarea-wrap"><i class="bi bi-card-text"></i><textarea id="nf-reason" rows="3" maxlength="1000" [(ngModel)]="reason" placeholder="Reason for resigning"></textarea></div>
+      </div>
+      <div class="form-field full-width">
+        <label>Resignation Letter (PDF) <span>*</span></label>
+        <div class="letter-upload">
+          <label class="pick-btn" for="nf-letter"><i class="bi bi-upload"></i> {{ letter ? 'Change file' : 'Choose PDF' }}</label>
+          <input id="nf-letter" type="file" accept="application/pdf,.pdf" hidden #letterFile (change)="onLetterSelected(letterFile)" />
+          @if (letter) {
+            <div class="letter-name-edit">
+              <i class="bi bi-file-earmark-pdf"></i>
+              <input type="text" [(ngModel)]="letterName" maxlength="100" aria-label="File name" placeholder="File name" />
+              <span class="ext">.pdf</span>
+              <small>{{ (letter.size / 1024) | number:'1.0-0' }} KB</small>
+            </div>
+            <button type="button" class="letter-remove" aria-label="Remove file" (click)="removeLetter(letterFile)"><i class="bi bi-x-lg"></i></button>
+          } @else {
+            <small>PDF only, up to 2 MB.</small>
+          }
+        </div>
+        @if (letterError(); as err) { <small class="error-text">{{ err }}</small> }
+      </div>
+    </div>
+
+    <div class="summary-line"><span><i class="bi bi-hourglass-split"></i> {{ noticeDays() }} day{{ noticeDays() === 1 ? '' : 's' }} notice period - minimum {{ noticeDaysRequired }} days is compulsory</span></div>
+
+    @if (submitted() && error()) { <p class="error-text" style="font-size: 11px"><i class="bi bi-exclamation-circle"></i> {{ error() }}</p> }
+  </div>
+
+  <div class="modal-footer-custom">
+    <button type="button" class="cancel-btn" (click)="close()">Cancel</button>
+    <button type="button" class="save-btn" [disabled]="saving()" (click)="save()"><i class="bi bi-send"></i> Submit Notice</button>
+  </div>
+</div>

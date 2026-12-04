@@ -31,6 +31,7 @@ import { BillView } from '../accounts/bills/bill-view/bill-view';
 import { Bill } from '../../shared/models/accounts.model';
 import { Customer, CustomerSegment, CustomerStats } from './customer.model';
 import { AutoModuleTabs } from '../../shared/components/module-tabs/auto-module-tabs';
+import { liveRefresh } from '../../shared/common-services/live-refresh';
 
 const QUICK_ACTIONS: QuickAction[] = [
   { key: 'view', icon: 'bi-eye', label: 'View Profile', variant: 'primary', permission: 'view-customer', fixedIcon: true },
@@ -59,6 +60,7 @@ const SITTINGS_ACTION: QuickAction = { key: 'sittings', icon: 'bi-calendar2-week
   styleUrl: './customer-portal-page.scss',
 })
 export class CustomerPortalPage implements OnInit {
+  private readonly liveRefresh = liveRefresh(['customers'], () => this.loadCustomers(true));
   constructor(private dialog: MatDialog, private toast: ToastService, private api: ApiDataService, private auth: AuthService) { }
 
   /** Roles & Permissions: whether the signed-in role is ticked on this action slug. */
@@ -140,7 +142,7 @@ export class CustomerPortalPage implements OnInit {
           : f);
   }
 
-  private loadCustomers(): void {
+  private loadCustomers(quiet = false): void {
     const params = new URLSearchParams({
       page: String(this.currentPage),
       per_page: String(this.pageSize),
@@ -162,7 +164,7 @@ export class CustomerPortalPage implements OnInit {
     if (this.filterState.dateFrom) params.set('date_from', this.filterState.dateFrom);
     if (this.filterState.dateTo) params.set('date_to', this.filterState.dateTo);
 
-    this.loading = true;
+    if (!quiet) this.loading = true;
     // A newer search / filter / page request supersedes one still in flight.
     this.listSub?.unsubscribe();
     this.listSub = this.api.GET(`${ApiRoutesConstants.CUSTOMERS}?${params}`).subscribe({

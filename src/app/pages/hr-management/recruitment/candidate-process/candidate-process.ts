@@ -20,6 +20,7 @@ import { addDays, displayDate, isoDate } from '../../../../shared/utils/format.u
 import { EmployeeForm } from '../../employees/employee-form/employee-form';
 import { downloadOfferLetter } from '../offer-letter';
 import { downloadResume } from '../resume';
+import { hrSuccess } from '../../hr-alert';
 
 /** Steps shown on the progress bar (Rejected / Offer Declined end the process outside this list). */
 const STEPS: { stage: CandidateStage; label: string; icon: string }[] = [
@@ -207,10 +208,10 @@ export class CandidateProcess {
   }
 
   /** Runs a server action; a failure shows the API's message in the dialog's error line. */
-  private run<T = unknown>(source: Observable<T>, done?: (result: T) => void): void {
+  private run<T = unknown>(source: Observable<T>, done?: (result: T) => void, message = 'Candidate updated successfully'): void {
     this.busy.set(true);
     source.subscribe({
-      next: result => { this.busy.set(false); done?.(result); },
+      next: result => { this.busy.set(false); done?.(result); void hrSuccess(message); },
       error: err => {
         this.busy.set(false);
         const errors = err?.error?.errors as Record<string, string[]> | undefined;

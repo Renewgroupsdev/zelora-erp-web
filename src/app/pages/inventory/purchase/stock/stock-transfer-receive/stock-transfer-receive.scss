@@ -365,36 +365,91 @@
 
 .sc-truck .tv-dust { left: -4px; bottom: 2px; }
 
+// the porter: 26px tall, built from CSS shapes so the legs can really swing; he faces the store (right)
 .sc-porter {
   position: absolute;
   top: 50%;
   left: 52%;
   z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  transform: translate(-50%, -62%);
+  width: 30px;
+  height: 30px;
+  transform: translate(-50%, -52%);
   opacity: 0;
 }
 
-.sc-box {
+.pt-body { position: absolute; inset: 0; }
+
+.pt-cap {
+  position: absolute;
+  left: 9px;
+  top: 0;
+  width: 10px;
+  height: 4px;
+  border-radius: 5px 5px 1px 1px;
+  background: #fbbf24;
+  box-shadow: 4px 2px 0 -1px #fbbf24;
+}
+
+.pt-head {
+  position: absolute;
+  left: 10px;
+  top: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fcd9b0;
+}
+
+.pt-torso {
+  position: absolute;
+  left: 9px;
+  top: 11px;
+  width: 10px;
+  height: 11px;
+  border-radius: 4px 4px 2px 2px;
+  background: #f97316;
+  box-shadow: inset 0 -3px 0 rgba(255, 255, 255, 0.55);
+}
+
+.pt-leg {
+  position: absolute;
+  left: 12px;
+  top: 21px;
+  width: 4px;
+  height: 9px;
+  border-radius: 2px;
+  background: #e2e8f0;
+  transform-origin: 50% 1px;
+
+  &.l2 { background: #94a3b8; }
+}
+
+// both arms hold the box out in front of the chest
+.pt-box {
+  position: absolute;
+  left: 16px;
+  top: 11px;
+  z-index: 1;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 15px;
-  margin-bottom: -5px;
+  width: 15px;
+  height: 13px;
   border-radius: 3px;
   background: #fbbf24;
   color: #7c2d12;
   font-size: 9px;
   line-height: 1;
-  box-shadow: 0 3px 6px -3px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 3px 6px -3px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(124, 45, 18, 0.25);
 }
 
-.sc-man {
-  color: #fff;
-  font-size: 22px;
-  line-height: 1;
+@keyframes pt-swing {
+  0%, 100% { transform: rotate(28deg); }
+  50% { transform: rotate(-28deg); }
+}
+
+@keyframes pt-swing-b {
+  0%, 100% { transform: rotate(-28deg); }
+  50% { transform: rotate(28deg); }
 }
 
 // Received: the scene plays once, then the destination pops with a check and sparkles
@@ -411,7 +466,9 @@
   .sc-porter {
     animation: sc-walk 1.35s linear 2.1s both;
 
-    .sc-man, .sc-box { animation: sc-step 0.32s ease-in-out 2.1s 4; }
+    .pt-body, .pt-box { animation: sc-step 0.32s ease-in-out 2.1s 4; }
+    .pt-leg.l1 { animation: pt-swing 0.64s ease-in-out 2.1s 2; }
+    .pt-leg.l2 { animation: pt-swing-b 0.64s ease-in-out 2.1s 2; }
   }
 
   .tv-path-trail {

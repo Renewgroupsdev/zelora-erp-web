@@ -56,6 +56,10 @@
           <dt>Email</dt><dd>{{ f.ownerEmail || '-' }}</dd>
           <dt>GST No</dt><dd>{{ f.gstin || '-' }}</dd>
           <dt>Employees</dt><dd>{{ f.employees }}</dd>
+          <dt>Brand colour</dt>
+          <dd>
+            <span class="brand-chip"><i [style.background]="f.themeColor || '#0870b8'"></i>{{ f.themeColor ? (f.themeColor | uppercase) : 'Default (Renew blue)' }}</span>
+          </dd>
           <dt>Agreement period</dt><dd>{{ displayDate(f.agreementFrom) }} to {{ displayDate(f.agreementTo) }}</dd>
         </dl>
       </div>

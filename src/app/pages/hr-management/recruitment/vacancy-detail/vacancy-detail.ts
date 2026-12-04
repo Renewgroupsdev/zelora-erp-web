@@ -9,6 +9,7 @@ import { CANDIDATE_STAGES, Candidate, JOB_PORTALS, JobPortal } from '../../../..
 import { displayDate } from '../../../../shared/utils/format.util';
 import { CandidateProcess } from '../candidate-process/candidate-process';
 import { downloadResume, exportCandidates } from '../resume';
+import { hrSuccess } from '../../hr-alert';
 
 /** One vacancy's recruitment workspace: portals, applicants, pipeline, resumes and hiring. */
 @Component({
@@ -70,7 +71,7 @@ export class VacancyDetail {
         const r = results.find(x => x.portal === p);
         const ok = r?.status === 'Posted';
         Swal.fire(ok
-          ? { toast: true, position: 'top-end', icon: 'success', title: `Job posted on ${p}`, showConfirmButton: false, timer: 2500 }
+          ? { icon: 'success', title: `Job posted on ${p}`, confirmButtonColor: '#6C63FF' }
           : { icon: 'info', title: ok ? '' : `${p}: ${r?.status ?? 'not posted'}`, text: r?.message ?? '', confirmButtonColor: '#6C63FF' });
       },
       error: err => Swal.fire({ icon: 'error', title: 'Could not post the job', text: err?.error?.message ?? 'Please try again.', confirmButtonColor: '#6C63FF' }),
@@ -82,7 +83,7 @@ export class VacancyDetail {
     this.hr.syncApplicants(this.vacancy().id, p).subscribe({
       next: r => {
         this.syncing.set(null);
-        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `${r.created} new applicant${r.created === 1 ? '' : 's'} from ${p}${r.skipped ? ` (${r.skipped} already existed)` : ''}`, showConfirmButton: false, timer: 3000 });
+        hrSuccess(`${r.created} new applicant${r.created === 1 ? '' : 's'} from ${p}${r.skipped ? ` (${r.skipped} already existed)` : ''}`);
       },
       error: err => {
         this.syncing.set(null);

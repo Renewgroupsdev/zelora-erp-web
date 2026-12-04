@@ -1,1 +1,31 @@
 :host .modal-body-custom { position: relative; }
+
+/* brand colour studio: one custom colour, with a live mini preview of the app in it */
+.brand-studio { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; border: 1px solid var(--border-soft); border-radius: 16px; background: var(--app-surface-solid); margin-bottom: 6px; }
+.brand-hint { margin: 0 0 12px; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.bs-row { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.bs-well { position: relative; flex: none; width: 76px; height: 76px; border-radius: 22px; background: var(--pv); box-shadow: 0 10px 22px -8px var(--pv), inset 0 0 0 4px rgba(255, 255, 255, .85), 0 0 0 1px rgba(15, 23, 42, .12); cursor: pointer; display: grid; place-items: center; transition: transform .15s, box-shadow .15s; }
+.bs-well:hover { transform: translateY(-2px); }
+.bs-well:focus-within { outline: 2px solid var(--primary); outline-offset: 3px; }
+.bs-disc { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .92); color: #334155; font-size: 15px; box-shadow: 0 2px 6px rgba(15, 23, 42, .18); }
+.bs-well input[type='color'] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.bs-fields { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 140px; }
+.bs-fields label { font-size: 12px; font-weight: 700; color: var(--text-dark); }
+.bs-hex input { text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+.bs-hex.bad input { border-color: #dc2626; }
+.bs-state { font-size: 11px; color: var(--text-muted); }
+.bs-reset { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+
+.bs-preview { display: flex; min-height: 118px; border-radius: 14px; border: 1px solid var(--border-soft); overflow: hidden; background: #f6f8fa; }
+.pv-side { width: 44px; flex: none; display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 12px 0; background: #fff; border-right: 1px solid var(--border-soft); }
+.pv-side i { width: 22px; height: 22px; border-radius: 7px; background: #e2e8f0; }
+.pv-side i.on { background: var(--pv); box-shadow: 0 4px 10px -3px var(--pv); }
+.pv-main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; min-width: 0; }
+.pv-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #0f172a; }
+.pv-chip { padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--pv) 14%, #fff); color: var(--pv); font-size: 10.5px; font-weight: 800; }
+.pv-bar { height: 7px; border-radius: 7px; background: color-mix(in srgb, var(--pv) 16%, #fff); overflow: hidden; }
+.pv-bar i { display: block; width: 64%; height: 100%; background: var(--pv); border-radius: 7px; }
+.pv-actions { display: flex; gap: 8px; }
+.pv-btn { padding: 5px 16px; border-radius: 8px; background: var(--pv); color: #fff; font-size: 11.5px; font-weight: 700; }
+.pv-ghost { padding: 4px 14px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--pv) 35%, #fff); color: var(--pv); font-size: 11.5px; font-weight: 700; background: #fff; }
+@media (max-width: 720px) { .brand-studio { grid-template-columns: 1fr; } }

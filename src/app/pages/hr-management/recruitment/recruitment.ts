@@ -1,5 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { ApiDataService } from '../../../shared/common-services/api-data.service';
+import { ApiRoutesConstants } from '../../../shared/common-services/api-route-constants';
 import Swal from 'sweetalert2';
 import { Observable, finalize } from 'rxjs';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -11,16 +14,17 @@ import { DetailCardData, FilterOption, QuickAction, TableColumn, TableRow } from
 import { CANDIDATE_STAGES } from '../../../shared/models/hr.model';
 import { downloadExcel, fileStamp } from '../../../shared/utils/export.util';
 import { displayDate, inr } from '../../../shared/utils/format.util';
-import { reviewPrompt } from '../../../shared/utils/prompt.util';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { HrListBase } from '../hr-list-base';
 import { CandidateProcess } from './candidate-process/candidate-process';
 import { EmployeeForm } from '../employees/employee-form/employee-form';
 import { ManpowerForm } from './manpower-form/manpower-form';
+import { ManpowerReview } from './manpower-review/manpower-review';
 import { downloadOfferLetter } from './offer-letter';
 import { downloadResume, exportCandidates } from './resume';
 import { VacancyApplyForm } from './vacancy-apply-form/vacancy-apply-form';
 import { VacancyDetail } from './vacancy-detail/vacancy-detail';
+import { hrSuccess } from '../hr-alert';
 
 type View = 'requests' | 'vacancies' | 'candidates';
 
@@ -90,21 +94,87 @@ export class Recruitment extends HrListBase implements OnInit {
     ];
   });
 
+  private readonly api = inject(ApiDataService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  /** LinkedIn company-account connection (GET hr/integrations). */
+  readonly linkedin = signal<{ connected: boolean; account?: string | null }>({ connected: false });
+  readonly linkBusy = signal(false);
+
+  private loadLinkedIn(): void {
+    if (!this.hr.canApprove()) return;
+    (this.api.GET(ApiRoutesConstants.HR_INTEGRATIONS) as Observable<any>).subscribe({
+      next: res => this.linkedin.set({ connected: !!res?.data?.linkedin?.connected, account: res?.data?.linkedin?.account }),
+      error: () => undefined,
+    });
+  }
+
+  /** Asks the server for LinkedIn's sign-in page and goes there; LinkedIn sends the browser back here with ?linkedin=connected|error. */
+  connectLinkedIn(): void {
+    this.linkBusy.set(true);
+    (this.api.GET(`${ApiRoutesConstants.HR_INTEGRATIONS}/linkedin/connect`) as Observable<any>).subscribe({
+      next: res => {
+        const url = res?.data?.url;
+        if (url) window.location.href = url;
+        else { this.linkBusy.set(false); this.fail({ error: { message: 'LinkedIn did not return a sign-in address.' } }, 'Could not connect LinkedIn'); }
+      },
+      error: err => { this.linkBusy.set(false); this.fail(err, 'Could not connect LinkedIn'); },
+    });
+  }
+
+  async disconnectLinkedIn(): Promise<void> {
+    const ask = await Swal.fire({ icon: 'warning', title: 'Disconnect LinkedIn?', text: 'Jobs will no longer be posted to LinkedIn and applicants will stop loading.', showCancelButton: true, confirmButtonText: 'Disconnect', confirmButtonColor: '#d33' });
+    if (!ask.isConfirmed) return;
+    this.linkBusy.set(true);
+    (this.api.Delete(`${ApiRoutesConstants.HR_INTEGRATIONS}/linkedin`, {}) as Observable<any>).pipe(finalize(() => this.linkBusy.set(false))).subscribe({
+      next: () => { this.linkedin.set({ connected: false }); void hrSuccess('LinkedIn disconnected'); },
+      error: err => this.fail(err, 'Could not disconnect LinkedIn'),
+    });
+  }
+
+  /** Back from LinkedIn: ?linkedin=connected&account=... or ?linkedin=error&message=... */
+  private handleLinkedInReturn(): void {
+    const q = this.route.snapshot.queryParamMap;
+    const result = q.get('linkedin');
+    if (!result) return;
+    void this.router.navigate([], { queryParams: { linkedin: null, account: null, message: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    if (result === 'connected') {
+      this.linkedin.set({ connected: true, account: q.get('account') });
+      void hrSuccess('LinkedIn connected', q.get('account') ? `Signed in as ${q.get('account')}. Approved vacancies are now posted to LinkedIn.` : 'Approved vacancies are now posted to LinkedIn.');
+    } else {
+      Swal.fire({ icon: 'error', title: 'LinkedIn was not connected', text: q.get('message') || 'Access was not granted.', confirmButtonColor: '#6C63FF' });
+    }
+  }
+
   ngOnInit(): void {
+    this.handleLinkedInReturn();
+    this.loadLinkedIn();
     // Departments / branches feed the filters and the request form; employees are needed to open a hired candidate's record.
     this.hr.loadBranches().subscribe({ next: () => (this.filters = this.filtersFor(this.view())), error: () => undefined });
     this.hr.loadDepartments().subscribe({ next: () => (this.filters = this.filtersFor(this.view())), error: () => undefined });
     this.hr.loadEmployees().subscribe({ error: () => undefined });
     this.loading.set(true);
-    this.hr.loadRecruitment().pipe(finalize(() => this.loading.set(false))).subscribe({ error: err => this.fail(err, 'Could not load recruitment data') });
+    this.hr.loadRecruitment().pipe(finalize(() => this.loading.set(false))).subscribe({ next: () => this.openFromLink(), error: err => this.fail(err, 'Could not load recruitment data') });
+    // A bell alert's Open button lands here with ?review=<id> (also while this page is already open).
+    this.route.queryParamMap.subscribe(() => { if (this.hr.manpower().length) this.openFromLink(); });
+  }
+
+  /** Opens the approval dialog of the manpower request a notification points at, then clears the link from the address. */
+  private openFromLink(): void {
+    const id = this.route.snapshot.queryParamMap.get('review');
+    if (!id) return;
+    void this.router.navigate([], { queryParams: { review: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.setView('requests');
+    this.openDialog(ManpowerReview, { id }, '760px');
   }
 
   private fail(err: any, title: string): void {
     Swal.fire({ icon: 'error', title, text: err?.error?.message ?? 'Please try again.', confirmButtonColor: '#6C63FF' });
   }
 
-  private act(source: Observable<unknown>): void {
-    source.subscribe({ error: err => this.fail(err, 'Action failed') });
+  private act(source: Observable<unknown>, message: string | (() => string) = 'Updated successfully'): void {
+    source.subscribe({ next: () => { void hrSuccess(typeof message === 'function' ? message() : message); }, error: err => this.fail(err, 'Action failed') });
   }
 
   private filtersFor(view: View): FilterOption[] {
@@ -202,7 +272,7 @@ export class Recruitment extends HrListBase implements OnInit {
       if (!saved) return;
       this.hr.loadRecruitment().subscribe({ error: () => undefined });
       this.setView('requests');
-      Swal.fire({ icon: 'success', title: 'Request submitted', text: 'The manpower request is waiting for HR budget approval.', timer: 1800, showConfirmButton: false });
+      Swal.fire({ icon: 'success', title: 'Request submitted', text: 'The manpower request is waiting for HR budget approval.', confirmButtonColor: '#6C63FF' });
     });
   }
 
@@ -213,7 +283,7 @@ export class Recruitment extends HrListBase implements OnInit {
       // The record is already saved (and at the top of the candidates list); pull the server's applicant counts / vacancy status and show it.
       this.hr.loadRecruitment().subscribe({ error: () => undefined });
       this.setView('candidates');
-      Swal.fire({ icon: 'success', title: 'Application saved', text: 'The applicant was added to the vacancy.', timer: 1800, showConfirmButton: false });
+      Swal.fire({ icon: 'success', title: 'Application saved', text: 'The applicant was added to the vacancy.', confirmButtonColor: '#6C63FF' });
     });
   }
 
@@ -221,8 +291,8 @@ export class Recruitment extends HrListBase implements OnInit {
     const id = String(event.row['id']);
     switch (event.action) {
       case 'review': {
-        const d = await reviewPrompt(`${event.row['requestNo']} · ${event.row['designation']}`, `${event.row['positions']} position(s) at ${event.row['branch']} · budget ${event.row['budget']} per month.`);
-        if (d) this.act(this.hr.reviewManpower(id, d.approve, d.remarks));
+        // the full request with its budget, skills and reason; HR approves or rejects from there (the dialog reports the outcome)
+        this.openDialog(ManpowerReview, { id }, '760px');
         break;
       }
       case 'open':

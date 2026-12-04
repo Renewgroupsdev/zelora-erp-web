@@ -32,6 +32,8 @@ export interface AuthUser {
   is_wfh?: 0 | 1 | null;
   /** true when is_wfh = 1 (punches in / out at the branch / franchise). */
   /** Location of the account's branch / franchise (null when it has none). */
+  /** Brand colour (#rrggbb) of the franchise this login belongs to; the app paints itself in it. */
+  theme_color?: string | null;
   branch_latitude?: number | null;
   branch_longitude?: number | null;
   /** The device location sent with this login (null on refresh / me, or when not sent) and the distance from the branch. */

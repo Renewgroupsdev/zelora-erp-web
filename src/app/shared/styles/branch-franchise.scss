@@ -1002,3 +1002,7 @@ a.activity:hover .body strong { color: var(--status-blue-text); }
 @media (max-width: 900px) {
   .top-grid.geo-top { grid-template-columns: 1fr; }
 }
+
+/* brand colour of a franchise (details page) */
+.brand-chip { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: .03em; }
+.brand-chip i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15, 23, 42, .22); }

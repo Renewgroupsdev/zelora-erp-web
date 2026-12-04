@@ -18,6 +18,7 @@ import { saveBlob } from '../../../shared/utils/export.util';
 import { displayDate } from '../../../shared/utils/format.util';
 import { FranchiseForm } from '../franchise-form/franchise-form';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
+import { liveRefresh } from '../../../shared/common-services/live-refresh';
 
 /** Franchise Management: partner outlets with their sales and the Renew company share. */
 @Component({
@@ -28,6 +29,7 @@ import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-modu
   styleUrls: ['../../../shared/styles/erp-page.scss', '../../../shared/styles/branch-franchise-list.scss'],
 })
 export class Franchises extends LocalListBase implements OnInit {
+  private readonly liveRefresh = liveRefresh(['franchises'], () => this.reload(true));
   private readonly store = inject(FranchiseService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
@@ -53,8 +55,8 @@ export class Franchises extends LocalListBase implements OnInit {
     this.reload();
   }
 
-  private reload(): void {
-    this.loading.set(true);
+  private reload(quiet = false): void {
+    if (!quiet) this.loading.set(true);
     this.store.load().pipe(finalize(() => this.loading.set(false))).subscribe({
       next: list => {
         this.filters = [this.filters[0], { key: 'source', label: 'City', options: [...new Set(list.map(f => f.city).filter(Boolean))].sort() }];

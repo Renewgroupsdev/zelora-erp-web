@@ -14,6 +14,7 @@ import { CanActionDirective } from '../../../shared/directives/can-action.direct
 import { FilterOption, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { displayDate } from '../../../shared/utils/format.util';
 import { AddTaskTypeForm } from './add-task-type-form/add-task-type-form';
+import { liveRefresh } from '../../../shared/common-services/live-refresh';
 
 /** Settings -> Task Type Module: the groups (parents) and task types (children) behind the Task & Tracker "Task type" dropdown, per department. */
 @Component({
@@ -24,6 +25,7 @@ import { AddTaskTypeForm } from './add-task-type-form/add-task-type-form';
   styleUrl: './task-type.scss',
 })
 export class TaskTypeMaster extends LocalListBase implements OnInit {
+  private readonly liveRefresh = liveRefresh(['task_types'], () => this.load(true));
   private readonly api = inject(ApiDataService);
   private readonly toast = inject(ToastService);
   private readonly departmentOptions = inject(DepartmentOptionsService);
@@ -58,8 +60,8 @@ export class TaskTypeMaster extends LocalListBase implements OnInit {
     this.load();
   }
 
-  load(): void {
-    this.loading.set(true);
+  load(quiet = false): void {
+    if (!quiet) this.loading.set(true);
     (this.api.GetAllPages(ApiRoutesConstants.TASK_TYPE_LIST) as Observable<any[]>)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
