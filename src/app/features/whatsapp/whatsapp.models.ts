@@ -294,6 +294,9 @@ export interface WaMessage {
   read_at: string | null;
   failed_at: string | null;
   created_at: string | null;
+  /** Starred by the signed-in user (Starred messages). */
+  starred?: boolean;
+  starred_at?: string | null;
 }
 
 export interface WaRecipient {
@@ -320,7 +323,7 @@ export interface WaConversation {
   phone_number_id: number;
   phone_number: { id: number; label: string; display_phone_number: string | null } | null;
   account?: { id: number; name: string } | null;
-  contact: { id: number; name: string; wa_id: string; profile_name: string | null; opt_in_status: string; customer_id: number | null; customer_lead_id: number | null; tags: string[] } | null;
+  contact: { id: number; name: string; wa_id: string; profile_name: string | null; opt_in_status: string; customer_id: number | null; customer_lead_id: number | null; tags: string[]; blocked?: boolean } | null;
   status: 'open' | 'pending' | 'resolved';
   lead_source?: 'facebook_ad' | 'instagram_ad' | 'ad' | null;
   ad?: WaAd | null;

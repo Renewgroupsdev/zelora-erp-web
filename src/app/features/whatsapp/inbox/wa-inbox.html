@@ -1,13 +1,154 @@
-<div class="wa" [class.with-info]="showDetails() && !!active()" [class.has-active]="!!activeId()" (click)="closePopups()">
+@if (locked()) {
+  <!-- ============ App lock: nothing of the inbox is drawn until the password is entered ============ -->
+  <div class="wa wa-locked">
+    <form class="lock-card" (submit)="$event.preventDefault(); unlock()">
+      <span class="lock-ico" aria-hidden="true"><i class="bi bi-lock-fill"></i></span>
+      <h2>WhatsApp is locked</h2>
+      <p>Enter your login password to unlock.</p>
+      <input type="password" name="unlockPassword" [(ngModel)]="unlockPassword" placeholder="Password" aria-label="Password" autocomplete="current-password" autofocus />
+      @if (unlockError()) { <small class="lock-err" role="alert">{{ unlockError() }}</small> }
+      <button type="submit" class="lock-btn" [disabled]="!unlockPassword || unlocking()">{{ unlocking() ? 'Checking…' : 'Unlock' }}</button>
+      <button type="button" class="lock-link" (click)="askLogout()">Log out</button>
+    </form>
+    @if (confirmLogout()) {
+      <div class="overlay" (click)="confirmLogout.set(false)">
+        <div class="del-dialog" role="alertdialog" aria-modal="true" aria-label="Log out?" (click)="$event.stopPropagation()">
+          <h3>Log out?</h3>
+          <p class="muted">You will be signed out of the ERP on this browser.</p>
+          <div class="del-actions">
+            <button type="button" class="del-btn ghost" (click)="confirmLogout.set(false)">Cancel</button>
+            <button type="button" class="del-btn" (click)="logout()">Log out</button>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+} @else {
+<div class="wa" [class.with-info]="showDetails() && !!active()" [class.has-active]="!!activeId()" [class.list-collapsed]="collapsedView()" (click)="closePopups()">
+  <!-- ============ FAR LEFT: section rail, as in WhatsApp Web ============ -->
+  <nav class="rail" aria-label="Inbox sections" (click)="$event.stopPropagation(); closePopups()">
+    <button type="button" class="rail-btn" [class.on]="!starredOpen() && !panel()" (click)="railGo('chats')" title="Chats" aria-label="Chats">
+      <i class="bi bi-chat-square-text-fill"></i>@if (counts().unread) { <span class="rail-badge">{{ counts().unread > 99 ? '99+' : counts().unread }}</span> }
+    </button>
+    <button type="button" class="rail-btn" [class.on]="starredOpen()" (click)="railGo('starred')" title="Starred messages" aria-label="Starred messages"><i class="bi bi-star"></i></button>
+    <span class="rail-gap"></span>
+    <button type="button" class="rail-btn" [class.on]="panel() === 'media'" (click)="railGo('media')" title="Media" aria-label="Media"><i class="bi bi-images"></i></button>
+    <button type="button" class="rail-btn rail-me" [class.on]="panel() === 'profile'" (click)="railGo('profile')" title="Profile" aria-label="Profile">
+      <span class="avatar xs">{{ initials(me()?.name) || '?' }}</span>
+    </button>
+  </nav>
+
   <!-- ============ LEFT: chats ============ -->
-  <aside class="side" aria-label="Chats">
+  <aside class="side" aria-label="Chats" [class.show-starred]="starredOpen() || !!panel()" [attr.inert]="collapsedView() ? '' : null" [attr.aria-hidden]="collapsedView() ? 'true' : null">
+    <!-- Starred messages (replaces the list; the list stays underneath with its scroll position) -->
+    @if (starredOpen()) {
+      <div class="starred">
+        <header class="starred-head">
+          <button type="button" class="ico" (click)="starredOpen.set(false)" aria-label="Back to chats" title="Back"><i class="bi bi-arrow-left"></i></button>
+          <h2>Starred messages</h2>
+        </header>
+        <ul class="starred-list">
+          @if (starredLoading()) { <li class="starred-empty"><span class="spinner"></span></li> }
+          @for (m of starredList(); track m.id) {
+            <li>
+              <button type="button" class="starred-item" (click)="jumpTo(m)">
+                <span class="starred-top"><strong>{{ m.direction === 'inbound' ? (m.contact?.name || 'Customer') : 'You' }}</strong>
+                  @if (m.direction === 'outbound') { <i class="bi bi-caret-right-fill"></i> {{ m.contact?.name }} }
+                  <time>{{ (m.timestamp ?? m.created_at) | date: 'd/M/yy' }}</time></span>
+                <span class="starred-body">{{ m.body || m.button_text || m.media?.filename || m.template?.name || m.type }}</span>
+                <span class="starred-meta"><i class="bi bi-star-fill"></i> {{ (m.timestamp ?? m.created_at) | date: 'h:mm a' }}</span>
+              </button>
+            </li>
+          } @empty {
+            @if (!starredLoading()) { <li class="starred-empty"><i class="bi bi-star"></i><p>No starred messages</p><small>Open a message's ⌄ menu and choose Star to find it here later.</small></li> }
+          }
+        </ul>
+      </div>
+    }
+    @if (panel() === 'media') {
+      <div class="starred">
+        <header class="starred-head">
+          <button type="button" class="ico" (click)="panel.set(null)" aria-label="Back to chats" title="Back"><i class="bi bi-arrow-left"></i></button>
+          <h2>Media</h2>
+        </header>
+        <div class="chips">
+          @for (t of mediaTypes; track t.key) { <button type="button" [class.on]="mediaType() === t.key" (click)="mediaType.set(t.key); loadAllMedia()">{{ t.label }}</button> }
+        </div>
+        <div class="starred-list">
+          <div class="media-grid all-chats">
+            @for (m of allMedia(); track m.id) {
+              <button type="button" class="media-tile" (click)="jumpTo(m)" [title]="(m.contact?.name || '') + ' · ' + ((m.timestamp ?? m.created_at) | date: 'd MMM y')" [attr.aria-label]="'Open in chat with ' + (m.contact?.name || 'customer')">
+                @if (m.type === 'image' && mediaUrls()[m.id]) { <img [src]="mediaUrls()[m.id]" alt="" /> }
+                @else if (m.type === 'video') { <i class="bi bi-play-circle-fill"></i> }
+                @else if (m.type === 'audio') { <i class="bi bi-mic-fill"></i> }
+                @else if (m.type === 'image') { <i class="bi bi-image"></i> }
+                @else { <i class="bi bi-file-earmark-text"></i><span>{{ fileExt(m.media?.filename) }}</span> }
+                <small class="tile-who">{{ m.contact?.name }}</small>
+              </button>
+            }
+          </div>
+          @if (mediaLoading()) { <div class="starred-empty"><span class="spinner"></span></div> }
+          @else if (!allMedia().length) { <div class="starred-empty"><i class="bi bi-images"></i><p>No media yet</p><small>Photos, videos, voice notes and documents from your chats show up here.</small></div> }
+          @else if (mediaMore()) { <button type="button" class="link-btn more-media" (click)="loadAllMedia(true)">Load more</button> }
+        </div>
+      </div>
+    }
+    @if (panel() === 'profile') {
+      <div class="starred">
+        <header class="starred-head">
+          <button type="button" class="ico" (click)="panel.set(null)" aria-label="Back to chats" title="Back"><i class="bi bi-arrow-left"></i></button>
+          <h2>Profile</h2>
+        </header>
+        <div class="starred-list profile-panel">
+          <span class="avatar xl">{{ initials(me()?.name) || '?' }}</span>
+          <strong>{{ me()?.name }}</strong>
+          <span class="muted-line">{{ me()?.email }}</span>
+          @if (me()?.role?.name) { <span class="role-chip">{{ me()?.role?.name }}</span> }
+          <h3 class="info-title">Business numbers</h3>
+          @for (a of ctx.accounts(); track a.id) {
+            @for (p of a.phone_numbers; track p.id) {
+              <div class="biz-num"><i class="bi bi-whatsapp"></i><div><b>{{ p.verified_name || a.name }}</b><small>{{ p.display_phone_number || p.label }}</small></div></div>
+            }
+          } @empty { <p class="empty-notes">No connected number.</p> }
+          <div class="info-card rows profile-actions">
+            <a class="info-row" routerLink="/app/whatsapp/accounts"><i class="bi bi-gear"></i><span>WhatsApp accounts</span></a>
+            <button type="button" class="info-row" (click)="lock()"><i class="bi bi-lock"></i><span>App lock</span></button>
+            <button type="button" class="info-row danger" (click)="askLogout()"><i class="bi bi-box-arrow-right"></i><span>Log out</span></button>
+          </div>
+        </div>
+      </div>
+    }
     <header class="side-head">
+      @if (selecting()) {
+        <div class="select-bar">
+          <button type="button" class="ico" (click)="stopSelect()" aria-label="Cancel selection" title="Cancel"><i class="bi bi-x-lg"></i></button>
+          <span>{{ selected().size }} selected</span>
+          <button type="button" class="ico" (click)="bulkRead()" [disabled]="!selected().size" aria-label="Mark as read" title="Mark as read"><i class="bi bi-chat-square-text"></i></button>
+          <button type="button" class="ico" (click)="bulkStatus('resolved')" [disabled]="!selected().size" aria-label="Resolve" title="Resolve"><i class="bi bi-check2-circle"></i></button>
+          <button type="button" class="ico" (click)="bulkStatus('open')" [disabled]="!selected().size" aria-label="Reopen" title="Reopen"><i class="bi bi-arrow-counterclockwise"></i></button>
+        </div>
+      } @else {
       <h1>WhatsApp</h1>
       <div class="side-actions">
         <span class="pill" title="Unread chats"><i class="bi bi-chat-square-dots-fill"></i> {{ counts().unread }}</span>
         <span class="pill" title="Unassigned chats"><i class="bi bi-person-dash-fill"></i> {{ counts().unassigned }}</span>
+        <button type="button" class="ico" (click)="refreshAll()" [class.spin]="listRefreshing()" [disabled]="listRefreshing()" title="Refresh chats" aria-label="Refresh chats"><i class="bi bi-arrow-clockwise"></i></button>
         <a class="ico" routerLink="/app/whatsapp/send" title="New message to a customer"><i class="bi bi-pencil-square"></i></a>
+        <div class="menu-wrap" (click)="$event.stopPropagation()">
+          <button type="button" class="ico" [class.on]="sideMenu()" (click)="closePopups(); sideMenu.set(!sideMenu())" title="Menu" aria-label="Menu" aria-haspopup="menu" [attr.aria-expanded]="sideMenu()"><i class="bi bi-three-dots-vertical"></i></button>
+          @if (sideMenu()) {
+            <div class="side-menu" role="menu">
+              <button type="button" role="menuitem" (click)="openStarred()"><i class="bi bi-star"></i> Starred messages</button>
+              <button type="button" role="menuitem" (click)="startSelect()"><i class="bi bi-check2-square"></i> Select chats</button>
+              <button type="button" role="menuitem" (click)="markAllRead()" [disabled]="!counts().unread"><i class="bi bi-chat-square-text"></i> Mark all as read</button>
+              <hr />
+              <button type="button" role="menuitem" (click)="lock()"><i class="bi bi-lock"></i> App lock</button>
+              <button type="button" role="menuitem" (click)="askLogout()"><i class="bi bi-box-arrow-right"></i> Log out</button>
+            </div>
+          }
+        </div>
       </div>
+      }
     </header>
     <div class="search">
       <i class="bi bi-search" aria-hidden="true"></i>
@@ -40,8 +181,9 @@
         @for (i of [1, 2, 3, 4, 5, 6]; track i) { <li class="chat skel"><span class="avatar"></span><span class="wa-skeleton line"></span></li> }
       } @else {
         @for (c of conversations(); track c.id) {
-          <li role="option" class="chat" [class.on]="activeId() === c.id" [class.unread]="c.unread_count > 0" [attr.aria-selected]="activeId() === c.id"
-              tabindex="0" (click)="open(c.id)" (keydown.enter)="open(c.id)">
+          <li role="option" class="chat" [class.on]="activeId() === c.id" [class.unread]="c.unread_count > 0" [class.picked]="selected().has(c.id)"
+              [attr.aria-selected]="selecting() ? selected().has(c.id) : activeId() === c.id" tabindex="0" (click)="rowClick(c)" (keydown.enter)="rowClick(c)">
+            @if (selecting()) { <span class="pick" [class.on]="selected().has(c.id)" aria-hidden="true"><i class="bi bi-check-lg"></i></span> }
             <span class="avatar" aria-hidden="true" [style.background]="avatarColor(c.contact?.wa_id)">
               @if (initials(c.contact?.name); as ini) { <b>{{ ini }}</b> } @else { <i class="bi bi-person-fill"></i> }
               @if (c.lead_source) { <span class="src-dot" [attr.data-src]="c.lead_source"><i class="bi" [class.bi-facebook]="c.lead_source === 'facebook_ad'" [class.bi-instagram]="c.lead_source === 'instagram_ad'" [class.bi-megaphone-fill]="c.lead_source === 'ad'"></i></span> }
@@ -87,6 +229,7 @@
   <section class="main" aria-label="Conversation" (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
     @if (!activeId()) {
       <div class="intro">
+        <button type="button" class="ico list-toggle intro-toggle" (click)="toggleList()" [class.on]="collapsedView()" [title]="collapsedView() ? 'Show chat list' : 'Hide chat list'" [attr.aria-label]="collapsedView() ? 'Show chat list' : 'Hide chat list'" [attr.aria-expanded]="!collapsedView()"><i class="bi bi-layout-sidebar"></i></button>
         <div class="intro-art" aria-hidden="true"><i class="bi bi-laptop"></i><i class="bi bi-phone"></i></div>
         <h2>WhatsApp Business</h2>
         <p>Chat with your customers right here: messages, photos, documents, emoji and templates. Choose a chat on the left.</p>
@@ -95,6 +238,7 @@
     } @else {
       <header class="main-head">
         <button type="button" class="ico back" (click)="activeId.set(null); active.set(null)" aria-label="Back to chats"><i class="bi bi-arrow-left"></i></button>
+        <button type="button" class="ico list-toggle" (click)="toggleList()" [class.on]="collapsedView()" [title]="collapsedView() ? 'Show chat list' : 'Hide chat list'" [attr.aria-label]="collapsedView() ? 'Show chat list' : 'Hide chat list'" [attr.aria-expanded]="!collapsedView()"><i class="bi bi-layout-sidebar"></i></button>
         <span class="avatar sm" aria-hidden="true" [style.background]="avatarColor(active()?.contact?.wa_id)">
           @if (initials(active()?.contact?.name); as ini) { <b>{{ ini }}</b> } @else { <i class="bi bi-person-fill"></i> }
         </span>
@@ -107,9 +251,37 @@
         </select>
         <button type="button" class="ico" (click)="refreshChat()" [class.spin]="refreshing()" [disabled]="refreshing()" title="Refresh chat" aria-label="Refresh chat"><i class="bi bi-arrow-clockwise"></i></button>
         <button type="button" class="ico" (click)="toggleChatSearch()" [class.on]="chatSearchOpen()" title="Search in chat" aria-label="Search in chat"><i class="bi bi-search"></i></button>
-        @if (canDelete()) { <button type="button" class="ico" (click)="askDeleteChat()" title="Delete chat" aria-label="Delete chat"><i class="bi bi-trash3"></i></button> }
-        <button type="button" class="ico" (click)="showDetails.set(!showDetails())" [class.on]="showDetails()" title="Contact info" aria-label="Contact info"><i class="bi bi-three-dots-vertical"></i></button>
+        <div class="menu-wrap" (click)="$event.stopPropagation()">
+          <button type="button" class="ico" [class.on]="chatMenu()" (click)="closePopups(); chatMenu.set(!chatMenu())" title="Menu" aria-label="Chat menu" aria-haspopup="menu" [attr.aria-expanded]="chatMenu()"><i class="bi bi-three-dots-vertical"></i></button>
+          @if (chatMenu()) {
+            <div class="side-menu chat-menu" role="menu">
+              <button type="button" role="menuitem" (click)="closePopups(); showDetails.set(true)"><i class="bi bi-info-circle"></i> Contact info</button>
+              <button type="button" role="menuitem" (click)="closePopups(); chatSearchOpen() || toggleChatSearch()"><i class="bi bi-search"></i> Search</button>
+              <button type="button" role="menuitem" (click)="startMsgSelect()"><i class="bi bi-check2-square"></i> Select messages</button>
+              <button type="button" role="menuitem" (click)="closeChat()"><i class="bi bi-x-circle"></i> Close chat</button>
+              @if (canRename() || canDelete()) { <hr /> }
+              @if (canRename()) { <button type="button" role="menuitem" (click)="askBlock()"><i class="bi bi-slash-circle"></i> {{ active()?.contact?.blocked ? 'Unblock' : 'Block' }}</button> }
+              @if (canDelete()) {
+                <button type="button" role="menuitem" (click)="closePopups(); confirmClear.set(true)"><i class="bi bi-dash-circle"></i> Clear chat</button>
+                <button type="button" role="menuitem" (click)="askDeleteChat()"><i class="bi bi-trash3"></i> Delete chat</button>
+              }
+            </div>
+          }
+        </div>
       </header>
+
+      @if (msgSelecting()) {
+        <div class="msg-select-bar">
+          <button type="button" class="ico" (click)="stopMsgSelect()" aria-label="Cancel selection" title="Cancel"><i class="bi bi-x-lg"></i></button>
+          <span>{{ pickedMsgs().size }} selected</span>
+          <button type="button" class="ico" (click)="copyPicked()" [disabled]="!pickedMsgs().size" aria-label="Copy" title="Copy"><i class="bi bi-copy"></i></button>
+          <button type="button" class="ico" (click)="starPicked()" [disabled]="!pickedMsgs().size" aria-label="Star" title="Star"><i class="bi bi-star"></i></button>
+          @if (canDelete()) { <button type="button" class="ico" (click)="confirmBulkDelete.set(true)" [disabled]="!pickedMsgs().size" aria-label="Delete" title="Delete"><i class="bi bi-trash3"></i></button> }
+        </div>
+      }
+      @if (active()?.contact?.blocked) {
+        <div class="blocked-bar"><i class="bi bi-slash-circle"></i> This contact is blocked. @if (canRename()) { <button type="button" (click)="askBlock()">Unblock</button> }</div>
+      }
 
       @if (chatSearchOpen()) {
         <div class="chat-search">
@@ -134,7 +306,8 @@
           @for (m of visible(); track m.id; let i = $index) {
             @if (dayLabel(m, i); as day) { <div class="day"><span>{{ day }}</span></div> }
             <div class="row" [id]="'wa-msg-' + m.id" [class.out]="m.direction === 'outbound'" [class.in]="m.direction === 'inbound'" [class.first]="firstOfGroup(m, i)"
-                 [class.has-reactions]="!!(m.wamid && reactions()[m.wamid])" [class.hit]="isCurrentMatch(m)">
+                 [class.has-reactions]="!!(m.wamid && reactions()[m.wamid])" [class.hit]="isCurrentMatch(m)"
+                 [class.selectable]="msgSelecting()" [class.picked]="pickedMsgs().has(m.id)" (click)="msgSelecting() && togglePicked(m)">
               <div class="bubble" [class.failed]="m.status === 'failed'" [class.media-only]="timeOnMedia(m)" [class.jumbo]="jumbo(m)"
                    [class.has-btns]="m.type === 'template' && m.content?.buttons?.length" (dblclick)="canReply(m) && reply(m)">
 
@@ -156,6 +329,7 @@
                   <div class="msg-menu" (click)="$event.stopPropagation()">
                     @if (canReply(m)) { <button type="button" (click)="reply(m)"><i class="bi bi-reply"></i> Reply</button> }
                     @if (canSend() && m.wamid && !isSim(m) && windowLabel().open) { <button type="button" (click)="reactFor.set(m.id); menuFor.set(null)"><i class="bi bi-emoji-smile"></i> React</button> }
+                    <button type="button" (click)="toggleStar(m)"><i class="bi" [class.bi-star]="!m.starred" [class.bi-star-fill]="m.starred"></i> {{ m.starred ? 'Unstar' : 'Star' }}</button>
                     @if (m.body || m.button_text) { <button type="button" (click)="copy(m)"><i class="bi bi-copy"></i> Copy</button> }
                     @if (m.media) { <button type="button" (click)="download(m)"><i class="bi bi-download"></i> Download</button> }
                     @if (m.direction === 'outbound') { <button type="button" (click)="infoFor.set(m); closePopups()"><i class="bi bi-info-circle"></i> Message info</button> }
@@ -211,6 +385,7 @@
                 @if (m.error) { <div class="err"><i class="bi bi-exclamation-circle-fill"></i> {{ m.error.title }}</div> }
 
                 <span class="meta" [class.on-media]="timeOnMedia(m)">
+                  @if (m.starred) { <i class="bi bi-star-fill star-mark" title="Starred"></i> }
                   @if (m.source === 'automation' || m.source === 'chatbot') { <i class="bi bi-robot" [title]="m.source === 'chatbot' ? 'Chat bot' : 'Automatic'"></i> }
                   <time>{{ (m.timestamp ?? m.created_at) | date: 'h:mm a' }}</time>
                   @if (m.direction === 'outbound') { <i class="bi tick" [class]="tick$(m).icon + ' ' + tick$(m).cls" [title]="tick$(m).title"></i> }
@@ -461,13 +636,22 @@
       <header class="info-head">
         <button type="button" class="ico" (click)="showDetails.set(false)" aria-label="Close contact info"><i class="bi bi-x-lg"></i></button>
         <span>Contact info</span>
+        @if (canRename()) { <button type="button" class="ico info-edit" (click)="editName()" aria-label="Edit name" title="Edit name"><i class="bi bi-pencil"></i></button> }
       </header>
       <div class="info-scroll">
         <section class="info-card profile">
           <span class="avatar xl" aria-hidden="true" [style.background]="avatarColor(active()?.contact?.wa_id)">
             @if (initials(active()?.contact?.name); as ini) { <b>{{ ini }}</b> } @else { <i class="bi bi-person-fill"></i> }
           </span>
-          <strong>{{ active()?.contact?.name }}</strong>
+          @if (editingName() === active()?.id) {
+            <form class="name-edit" (submit)="$event.preventDefault(); saveName()">
+              <input type="text" name="contactName" maxlength="100" placeholder="Contact name" aria-label="Contact name" [(ngModel)]="nameText" (keydown.escape)="editingName.set(null)" />
+              <button type="submit" class="ico" aria-label="Save name"><i class="bi bi-check-lg"></i></button>
+              <button type="button" class="ico" (click)="editingName.set(null)" aria-label="Cancel"><i class="bi bi-x-lg"></i></button>
+            </form>
+          } @else {
+            <strong>{{ active()?.contact?.name }}</strong>
+          }
           <span>+{{ active()?.contact?.wa_id }}</span>
           @if (active()?.contact?.profile_name && active()?.contact?.profile_name !== active()?.contact?.name) { <small>~{{ active()?.contact?.profile_name }}</small> }
           <div class="quick">
@@ -476,6 +660,42 @@
             <button type="button" (click)="setStatus(active()?.status === 'resolved' ? 'open' : 'resolved')"><i class="bi" [class.bi-check2-circle]="active()?.status !== 'resolved'" [class.bi-arrow-counterclockwise]="active()?.status === 'resolved'"></i>{{ active()?.status === 'resolved' ? 'Reopen' : 'Resolve' }}</button>
           </div>
         </section>
+        <section class="info-card rows">
+          <button type="button" class="info-row" (click)="mediaOpen.set(!mediaOpen())" [attr.aria-expanded]="mediaOpen()">
+            <i class="bi bi-images"></i><span>Media, links and docs</span><small>{{ sharedCount() }}</small>
+          </button>
+          @if (sharedMedia().length) {
+            <div class="media-grid" [class.all]="mediaOpen()">
+              @for (m of mediaOpen() ? sharedMedia() : sharedMedia().slice(0, 4); track m.id) {
+                <button type="button" class="media-tile" (click)="openMedia(m)" [title]="m.media?.filename || m.type" [attr.aria-label]="'Open ' + (m.media?.filename || m.type)">
+                  @if (m.type === 'image' && mediaUrls()[m.id]) { <img [src]="mediaUrls()[m.id]" alt="" /> }
+                  @else if (m.type === 'video') { <i class="bi bi-play-circle-fill"></i> }
+                  @else if (m.type === 'audio') { <i class="bi bi-mic-fill"></i> }
+                  @else if (m.type === 'image') { <i class="bi bi-image"></i> }
+                  @else { <i class="bi bi-file-earmark-text"></i><span>{{ fileExt(m.media?.filename) }}</span> }
+                </button>
+              }
+            </div>
+          }
+          @if (mediaOpen()) {
+            @for (l of sharedLinks(); track $index) { <a class="shared-link" [href]="l" target="_blank" rel="noopener noreferrer"><i class="bi bi-link-45deg"></i> {{ l }}</a> }
+            @if (!sharedCount()) { <p class="empty-notes">Nothing shared in this chat yet.</p> }
+          }
+          <button type="button" class="info-row" (click)="toggleChatStars()" [attr.aria-expanded]="chatStarsOpen()">
+            <i class="bi bi-star"></i><span>Starred messages</span><small>{{ chatStars().length || '' }}</small>
+          </button>
+          @if (chatStarsOpen()) {
+            @for (m of chatStars(); track m.id) {
+              <button type="button" class="shared-star" (click)="jumpTo(m); isNarrow() && showDetails.set(false)">
+                <strong>{{ m.direction === 'inbound' ? active()?.contact?.name : 'You' }}</strong>
+                <span>{{ m.body || m.button_text || m.media?.filename || m.type }}</span>
+              </button>
+            } @empty {
+              <p class="empty-notes">No starred messages in this chat.</p>
+            }
+          }
+        </section>
+
         <!-- where the customer came from -->
         <section class="info-card">
           <h3 class="info-title">Lead source</h3>
@@ -554,8 +774,66 @@
             @if (active()?.contact?.customer_lead_id) { <a routerLink="/app/lead-management"><i class="bi bi-funnel"></i> Lead #{{ active()?.contact?.customer_lead_id }}</a> }
           </section>
         }
+        @if (canDelete()) {
+          <section class="info-card rows">
+            <button type="button" class="info-row danger" (click)="confirmClear.set(true)"><i class="bi bi-dash-circle"></i><span>Clear chat</span></button>
+            <button type="button" class="info-row danger" (click)="askDeleteChat()"><i class="bi bi-trash3"></i><span>Delete chat</span></button>
+          </section>
+        }
       </div>
     </aside>
+  }
+
+  @if (confirmBlock()) {
+    <div class="overlay" (click)="confirmBlock.set(false)">
+      <div class="del-dialog" role="alertdialog" aria-modal="true" aria-label="Block contact" (click)="$event.stopPropagation()">
+        <h3>{{ active()?.contact?.blocked ? 'Unblock' : 'Block' }} {{ active()?.contact?.name }}?</h3>
+        <p class="muted">{{ active()?.contact?.blocked ? 'They will be able to message this business number again.' : 'WhatsApp will stop messages between them and this business number. WhatsApp allows blocking only if they wrote in the last 24 hours.' }}</p>
+        <div class="del-actions">
+          <button type="button" class="del-btn ghost" (click)="confirmBlock.set(false)">Cancel</button>
+          <button type="button" class="del-btn" (click)="toggleBlock()" [disabled]="deleting()">{{ active()?.contact?.blocked ? 'Unblock' : 'Block' }}</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (confirmBulkDelete()) {
+    <div class="overlay" (click)="confirmBulkDelete.set(false)">
+      <div class="del-dialog" role="alertdialog" aria-modal="true" aria-label="Delete messages?" (click)="$event.stopPropagation()">
+        <h3>Delete {{ pickedMsgs().size }} message{{ pickedMsgs().size === 1 ? '' : 's' }}?</h3>
+        <p class="muted">They are removed from this inbox for all staff. The customer still sees them.</p>
+        <div class="del-actions">
+          <button type="button" class="del-btn ghost" (click)="confirmBulkDelete.set(false)">Cancel</button>
+          <button type="button" class="del-btn" (click)="deletePicked()" [disabled]="deleting()">Delete for me</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (confirmClear()) {
+    <div class="overlay" (click)="confirmClear.set(false)">
+      <div class="del-dialog" role="alertdialog" aria-modal="true" aria-label="Clear this chat?" (click)="$event.stopPropagation()">
+        <h3>Clear this chat?</h3>
+        <p class="muted">All messages are removed from this inbox for all staff. The chat stays in the list, and the customer still has the messages.</p>
+        <div class="del-actions">
+          <button type="button" class="del-btn ghost" (click)="confirmClear.set(false)">Cancel</button>
+          <button type="button" class="del-btn" (click)="clearChat()" [disabled]="deleting()">Clear chat</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (confirmLogout()) {
+    <div class="overlay" (click)="confirmLogout.set(false)">
+      <div class="del-dialog" role="alertdialog" aria-modal="true" aria-label="Log out?" (click)="$event.stopPropagation()">
+        <h3>Log out?</h3>
+        <p class="muted">You will be signed out of the ERP on this browser.</p>
+        <div class="del-actions">
+          <button type="button" class="del-btn ghost" (click)="confirmLogout.set(false)">Cancel</button>
+          <button type="button" class="del-btn" (click)="logout()">Log out</button>
+        </div>
+      </div>
+    </div>
   }
 
   <!-- message info -->
@@ -615,3 +893,4 @@
     </div>
   }
 </div>
+}

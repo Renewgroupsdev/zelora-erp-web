@@ -221,6 +221,10 @@ export class WhatsAppApiService {
     return this.api.Delete(`${this.R.WA_CONVERSATIONS}/${id}/notes/${noteId}`, {}) as Observable<any>;
   }
 
+  renameContact(id: number, name: string): Observable<WaConversation> {
+    return (this.api.PUT(`${this.R.WA_CONVERSATIONS}/${id}/contact`, { name }) as Observable<any>).pipe(map(r => r.data));
+  }
+
   assign(id: number, userId: number | null): Observable<WaConversation> {
     return (this.api.PUT(`${this.R.WA_CONVERSATIONS}/${id}/assign`, { user_id: userId }) as Observable<any>).pipe(map(r => r.data));
   }
@@ -250,6 +254,19 @@ export class WhatsAppApiService {
   }
 
   /** "Delete chat": hides the chat and its messages until the customer writes again. */
+  /** Removes the messages from the inbox but keeps the chat in the list. */
+  clearChat(conversationId: number): Observable<unknown> {
+    return this.api.Delete(`${this.R.WA_CONVERSATIONS}/${conversationId}/messages`, {}) as Observable<any>;
+  }
+
+  sharedMedia(conversationId: number): Observable<{ media: WaMessage[]; links: string[] }> {
+    return (this.api.GET(`${this.R.WA_CONVERSATIONS}/${conversationId}/media`) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  blockContact(conversationId: number, blocked: boolean): Observable<WaConversation> {
+    return (this.api.PUT(`${this.R.WA_CONVERSATIONS}/${conversationId}/block`, { blocked }) as Observable<any>).pipe(map(r => r.data));
+  }
+
   deleteChat(conversationId: number): Observable<unknown> {
     return this.api.Delete(`${this.R.WA_CONVERSATIONS}/${conversationId}`, {}) as Observable<any>;
   }
@@ -260,6 +277,29 @@ export class WhatsAppApiService {
 
   markRead(id: number): Observable<unknown> {
     return this.api.POST(`${this.R.WA_CONVERSATIONS}/${id}/read`, {}) as Observable<any>;
+  }
+
+  /** Clears unread counts without sending blue ticks: the given chats, or every chat of the account / number. */
+  markManyRead(body: { ids?: number[]; account_id?: number | null; phone_number_id?: number | null }): Observable<{ data: { updated: number } }> {
+    return this.api.POST(`${this.R.WA_CONVERSATIONS}/read`, body) as Observable<any>;
+  }
+
+  starredMessages(): Observable<WaMessage[]> {
+    return (this.api.GET('whatsapp/starred') as Observable<any>).pipe(map(r => r?.data ?? []));
+  }
+
+  /** Media of every chat the user may open (left rail "Media"). */
+  inboxMedia(params: { type?: string; before_id?: number; account_id?: number | null; phone_number_id?: number | null }): Observable<WaMessage[]> {
+    return (this.api.GET('whatsapp/inbox/media' + this.qs(params as any)) as Observable<any>).pipe(map(r => r?.data ?? []));
+  }
+
+  starMessage(id: number, starred: boolean): Observable<unknown> {
+    return this.api.PUT(`whatsapp/messages/${id}/star`, { starred }) as Observable<any>;
+  }
+
+  /** App lock: checks the user's own login password. */
+  unlockInbox(password: string): Observable<unknown> {
+    return this.api.POST('whatsapp/inbox/unlock', { password }) as Observable<any>;
   }
 
   setConversationStatus(id: number, status: string): Observable<{ data: WaConversation }> {

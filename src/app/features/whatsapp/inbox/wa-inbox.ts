@@ -3,7 +3,7 @@ import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, comp
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subject, Subscription, debounceTime, interval } from 'rxjs';
+import { Subject, Subscription, catchError, concatMap, debounceTime, filter, forkJoin, from, interval, map, of, toArray } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { BellRealtimeService } from '../../../shared/common-services/bell-realtime.service';
 import { ToastService } from '../../../shared/common-services/toast.service';
@@ -21,6 +21,9 @@ type Filter = 'all' | 'unread' | 'open' | 'pending' | 'resolved' | 'mine' | 'una
 
 /** A file waiting in the send preview (WhatsApp's "add a caption" screen). */
 interface PendingFile { file: File; url: string | null; kind: 'image' | 'video' | 'audio' | 'document'; caption: string; }
+
+/** Inbox fallback reads (ms): socket down -> open chat / chat list; socket up -> one safety read when no signal came for this long. */
+const INBOX_POLL = { threadMs: 4000, listMs: 8000, safetyMs: 60_000 };
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const MAX_MB: Record<string, number> = { image: 5, video: 16, audio: 16, document: 100 };
@@ -228,7 +231,9 @@ export class WaInbox implements OnInit, OnDestroy {
     effect(() => {
       const id = this.activeId();
       const open = this.showDetails();
-      untracked(() => (id && open ? this.loadDetails(id) : this.details.set(null)));
+      untracked(() => {
+        if (id && open) { this.loadDetails(id); this.loadShared(id); } else this.details.set(null);
+      });
     });
   }
 
@@ -245,6 +250,428 @@ export class WaInbox implements OnInit, OnDestroy {
     this.api.assign(c.id, userId).subscribe({
       next: conv => { this.active.set(conv); this.loadList(true); this.loadDetails(c.id); this.toast.success(userId ? `Assigned to ${conv.assigned_user?.name}` : 'Unassigned'); },
       error: err => this.toast.error('Not assigned', firstError(err)),
+    });
+  }
+
+  // ------------------------------------------------------------------ chat list ⋮ menu, hide / show the chat list
+
+  readonly sideMenu = signal(false);
+  /** Chat list hidden so the conversation uses the full width (desktop / tablet; phones keep their one-panel layout). */
+  readonly listCollapsed = signal(localStorage.getItem('wa_list_collapsed') === '1');
+  private readonly mobileQuery = window.matchMedia('(max-width: 760px)');
+  readonly isMobile = signal(this.mobileQuery.matches);
+  private readonly onMobileChange = (e: MediaQueryListEvent) => this.isMobile.set(e.matches);
+  readonly collapsedView = computed(() => this.listCollapsed() && !this.isMobile());
+
+  toggleList(): void {
+    const v = !this.listCollapsed();
+    this.listCollapsed.set(v);
+    localStorage.setItem('wa_list_collapsed', v ? '1' : '0');
+  }
+
+  markAllRead(): void {
+    this.sideMenu.set(false);
+    this.api.markManyRead({ account_id: this.ctx.accountId(), phone_number_id: this.ctx.phoneNumberId() }).subscribe({
+      next: () => {
+        this.conversations.update(list => list.map(c => ({ ...c, unread_count: 0 })));
+        this.counts.update(c => ({ ...c, unread: 0 }));
+        this.unread.refresh();
+        this.loadList(true);
+        this.toast.success('All chats marked as read');
+      },
+      error: err => this.toast.error('Not marked as read', firstError(err)),
+    });
+  }
+
+  // Select chats: tick several chats, then act on all of them
+  readonly selecting = signal(false);
+  readonly selected = signal<Set<number>>(new Set());
+
+  startSelect(): void {
+    this.sideMenu.set(false);
+    this.selected.set(new Set());
+    this.selecting.set(true);
+  }
+
+  stopSelect(): void {
+    this.selecting.set(false);
+    this.selected.set(new Set());
+  }
+
+  toggleSelected(id: number): void {
+    this.selected.update(s => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id); else n.add(id);
+      return n;
+    });
+  }
+
+  /** A click on a chat row: opens it, or ticks it while selecting. */
+  rowClick(c: WaConversation): void {
+    if (this.selecting()) this.toggleSelected(c.id);
+    else this.open(c.id);
+  }
+
+  bulkRead(): void {
+    const ids = [...this.selected()];
+    if (!ids.length) return;
+    this.api.markManyRead({ ids }).subscribe({
+      next: () => {
+        this.conversations.update(list => list.map(c => (ids.includes(c.id) ? { ...c, unread_count: 0 } : c)));
+        this.unread.refresh();
+        this.loadList(true);
+        this.stopSelect();
+        this.toast.success(ids.length === 1 ? 'Chat marked as read' : `${ids.length} chats marked as read`);
+      },
+      error: err => this.toast.error('Not marked as read', firstError(err)),
+    });
+  }
+
+  bulkStatus(status: 'resolved' | 'open'): void {
+    const ids = [...this.selected()];
+    if (!ids.length) return;
+    forkJoin(ids.map(id => this.api.setConversationStatus(id, status).pipe(catchError(() => of(null))))).subscribe(results => {
+      const done = results.filter(Boolean).length;
+      this.loadList(true);
+      this.stopSelect();
+      if (done === ids.length) this.toast.success(`${done} chat${done === 1 ? '' : 's'} ${status === 'resolved' ? 'resolved' : 'reopened'}`);
+      else this.toast.warning('Some chats were not changed', `${done} of ${ids.length} changed.`);
+    });
+  }
+
+  // Starred messages: this user's own stars, newest first; a click opens the chat at that message
+  readonly starredOpen = signal(false);
+  readonly starredList = signal<WaMessage[]>([]);
+  readonly starredLoading = signal(false);
+  private pendingJump: number | null = null;
+  private jumpTries = 0;
+
+  openStarred(): void {
+    this.sideMenu.set(false);
+    this.stopSelect();
+    this.starredOpen.set(true);
+    this.starredLoading.set(true);
+    this.api.starredMessages().subscribe({
+      next: list => { this.starredList.set(list); this.starredLoading.set(false); },
+      error: err => { this.starredLoading.set(false); this.toast.error('Could not load starred messages', firstError(err)); },
+    });
+  }
+
+  toggleStar(m: WaMessage): void {
+    this.closePopups();
+    const starred = !m.starred;
+    const set = (v: boolean) => this.messages.update(list => list.map(x => (x.id === m.id ? { ...x, starred: v } : x)));
+    set(starred);
+    this.api.starMessage(m.id, starred).subscribe({
+      next: () => { if (!starred) this.starredList.update(l => l.filter(x => x.id !== m.id)); },
+      error: err => { set(!starred); this.toast.error(starred ? 'Not starred' : 'Not unstarred', firstError(err)); },
+    });
+  }
+
+  jumpTo(m: WaMessage): void {
+    if (this.isMobile()) { this.starredOpen.set(false); this.panel.set(null); }
+    this.pendingJump = m.id;
+    this.jumpTries = 0;
+    if (this.activeId() === m.conversation_id) this.tryJump();
+    else this.open(m.conversation_id); // open() calls tryJump() once the chat is loaded
+  }
+
+  /** Scrolls to the waiting starred message, loading older pages of the chat until it is there. */
+  private tryJump(): void {
+    const id = this.pendingJump;
+    if (!id) return;
+    setTimeout(() => {
+      if (this.pendingJump !== id) return;
+      const el = document.getElementById(`wa-msg-${id}`);
+      if (el) {
+        this.pendingJump = null;
+        el.scrollIntoView({ block: 'center' });
+        el.classList.add('flash');
+        setTimeout(() => el.classList.remove('flash'), 1800);
+      } else if (!this.noOlder() && this.jumpTries++ < 30) {
+        this.loadOlder();
+      } else {
+        this.pendingJump = null;
+        this.toast.warning('Message not found', 'It may have been deleted from this chat.');
+      }
+    }, 120);
+  }
+
+  // App lock: hides the whole inbox until the user's login password is entered again
+  readonly locked = signal(localStorage.getItem('wa_inbox_locked') === '1');
+  unlockPassword = '';
+  readonly unlocking = signal(false);
+  readonly unlockError = signal('');
+
+  lock(): void {
+    this.sideMenu.set(false);
+    this.closePopups();
+    this.unlockPassword = '';
+    this.unlockError.set('');
+    localStorage.setItem('wa_inbox_locked', '1');
+    this.locked.set(true);
+  }
+
+  unlock(): void {
+    const pw = this.unlockPassword;
+    if (!pw || this.unlocking()) return;
+    this.unlocking.set(true);
+    this.unlockError.set('');
+    this.api.unlockInbox(pw).subscribe({
+      next: () => {
+        this.unlocking.set(false);
+        this.unlockPassword = '';
+        localStorage.removeItem('wa_inbox_locked');
+        this.locked.set(false);
+        this.loadList(true);
+        const id = this.activeId();
+        if (id) { this.scrollDown(true); if (this.active()?.unread_count) this.markRead(id); }
+      },
+      error: err => {
+        this.unlocking.set(false);
+        this.unlockError.set(err?.status === 429 ? 'Too many attempts. Wait a minute and try again.' : err?.error?.errors?.password?.[0] ?? firstError(err));
+      },
+    });
+  }
+
+  // Log out, after a confirm
+  readonly confirmLogout = signal(false);
+
+  askLogout(): void {
+    this.sideMenu.set(false);
+    this.confirmLogout.set(true);
+  }
+
+  logout(): void {
+    this.confirmLogout.set(false);
+    localStorage.removeItem('wa_inbox_locked');
+    this.auth.signOut().subscribe();
+  }
+
+  // ------------------------------------------------------------------ chat header ⋮ menu
+
+  readonly chatMenu = signal(false);
+
+  closeChat(): void {
+    this.closePopups();
+    this.stopMsgSelect();
+    this.showDetails.set(false);
+    this.activeId.set(null);
+    this.active.set(null);
+    this.messages.set([]);
+    this.unread.viewingConversationId.set(null);
+    this.router.navigate([], { queryParams: { c: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  readonly msgSelecting = signal(false);
+  readonly pickedMsgs = signal<Set<number>>(new Set());
+  readonly confirmBulkDelete = signal(false);
+
+  startMsgSelect(): void {
+    this.closePopups();
+    this.pickedMsgs.set(new Set());
+    this.msgSelecting.set(true);
+  }
+
+  stopMsgSelect(): void {
+    this.msgSelecting.set(false);
+    this.pickedMsgs.set(new Set());
+    this.confirmBulkDelete.set(false);
+  }
+
+  togglePicked(m: WaMessage): void {
+    if (m.id < 0) return; // still sending
+    this.pickedMsgs.update(s => {
+      const n = new Set(s);
+      if (n.has(m.id)) n.delete(m.id); else n.add(m.id);
+      return n;
+    });
+  }
+
+  private picked(): WaMessage[] {
+    return this.messages().filter(m => this.pickedMsgs().has(m.id));
+  }
+
+  copyPicked(): void {
+    const text = this.picked().map(m => m.body ?? m.button_text ?? '').filter(Boolean).join('\n');
+    if (!text) { this.toast.warning('Nothing to copy', 'The selected messages have no text.'); return; }
+    navigator.clipboard?.writeText(text).then(() => { this.toast.success('Copied'); this.stopMsgSelect(); }, () => undefined);
+  }
+
+  starPicked(): void {
+    const list = this.picked();
+    if (!list.length) return;
+    forkJoin(list.map(m => this.api.starMessage(m.id, true).pipe(map(() => m.id), catchError(() => of(0))))).subscribe(ids => {
+      const done = new Set(ids.filter(Boolean));
+      this.messages.update(all => all.map(m => (done.has(m.id) ? { ...m, starred: true } : m)));
+      this.stopMsgSelect();
+      if (done.size === list.length) this.toast.success('Starred');
+      else this.toast.warning('Some messages were not starred', `${done.size} of ${list.length} starred.`);
+    });
+  }
+
+  deletePicked(): void {
+    const id = this.activeId();
+    const list = this.picked();
+    if (!id || !list.length || this.deleting()) return;
+    this.deleting.set(true);
+    // one at a time: each delete rewrites the chat's preview line
+    from(list).pipe(
+      concatMap(m => this.api.deleteMessage(id, m.id).pipe(map(() => m.id), catchError(() => of(0)))),
+      toArray(),
+    ).subscribe(ids => {
+      const done = new Set(ids.filter(Boolean));
+      this.deleting.set(false);
+      if (this.activeId() === id) this.messages.update(all => all.filter(m => !done.has(m.id)));
+      this.stopMsgSelect();
+      this.loadList(true);
+      if (done.size === list.length) this.toast.success('Deleted', '');
+      else this.toast.warning('Some messages were not deleted', `${done.size} of ${list.length} deleted.`);
+    });
+  }
+
+  readonly confirmBlock = signal(false);
+
+  askBlock(): void {
+    this.closePopups();
+    this.confirmBlock.set(true);
+  }
+
+  toggleBlock(): void {
+    const c = this.active();
+    if (!c || this.deleting()) return;
+    const blocked = !c.contact?.blocked;
+    this.deleting.set(true);
+    this.api.blockContact(c.id, blocked).subscribe({
+      next: conv => {
+        this.deleting.set(false);
+        this.confirmBlock.set(false);
+        if (this.activeId() === c.id) this.active.set(conv);
+        this.loadList(true);
+        this.toast.success(blocked ? 'Contact blocked' : 'Contact unblocked');
+      },
+      error: err => { this.deleting.set(false); this.confirmBlock.set(false); this.toast.error(blocked ? 'Not blocked' : 'Not unblocked', firstError(err)); },
+    });
+  }
+
+  // ------------------------------------------------------------------ left rail: chats / starred / media / profile
+
+  readonly panel = signal<'media' | 'profile' | null>(null);
+  readonly me = computed(() => this.auth.currentUser());
+  readonly mediaTypes = [
+    { key: '', label: 'All' }, { key: 'image', label: 'Photos' }, { key: 'video', label: 'Videos' },
+    { key: 'document', label: 'Docs' }, { key: 'audio', label: 'Voice' },
+  ];
+  readonly mediaType = signal('');
+  readonly allMedia = signal<WaMessage[]>([]);
+  readonly mediaLoading = signal(false);
+  readonly mediaMore = signal(false);
+
+  railGo(where: 'chats' | 'starred' | 'media' | 'profile'): void {
+    if (this.collapsedView()) this.toggleList(); // a section needs the list panel
+    this.stopSelect();
+    if (where === 'starred') { this.panel.set(null); this.openStarred(); return; }
+    this.starredOpen.set(false);
+    this.panel.set(where === 'chats' ? null : where);
+    if (where === 'media') this.loadAllMedia();
+  }
+
+  loadAllMedia(more = false): void {
+    const last = more ? this.allMedia()[this.allMedia().length - 1] : null;
+    if (!more) this.allMedia.set([]);
+    this.mediaLoading.set(true);
+    this.api.inboxMedia({
+      type: this.mediaType() || undefined, before_id: last?.id, account_id: this.ctx.accountId(), phone_number_id: this.ctx.phoneNumberId(),
+    }).subscribe({
+      next: list => {
+        this.mediaLoading.set(false);
+        this.mediaMore.set(list.length >= 60);
+        this.allMedia.update(old => [...old, ...list]);
+        this.loadMedia(list.filter(m => m.type === 'image'));
+      },
+      error: err => { this.mediaLoading.set(false); this.toast.error('Could not load media', firstError(err)); },
+    });
+  }
+
+  // contact panel: shared media / links / docs, this chat's starred messages, clear chat
+  readonly sharedMedia = signal<WaMessage[]>([]);
+  readonly sharedLinks = signal<string[]>([]);
+  readonly sharedCount = computed(() => this.sharedMedia().length + this.sharedLinks().length);
+  readonly mediaOpen = signal(false);
+  readonly chatStarsOpen = signal(false);
+  readonly chatStars = computed(() => this.starredList().filter(m => m.conversation_id === this.activeId()));
+  readonly confirmClear = signal(false);
+
+  isNarrow(): boolean {
+    return window.innerWidth <= 1280; // the panel covers the conversation
+  }
+
+  private loadShared(id: number): void {
+    this.sharedMedia.set([]);
+    this.sharedLinks.set([]);
+    this.mediaOpen.set(false);
+    this.chatStarsOpen.set(false);
+    this.api.sharedMedia(id).subscribe({
+      next: r => {
+        if (this.activeId() !== id) return;
+        this.sharedMedia.set(r.media);
+        this.sharedLinks.set(r.links);
+        this.loadMedia(r.media.filter(m => m.type === 'image'));
+      },
+    });
+    this.api.starredMessages().subscribe({ next: list => this.starredList.set(list) });
+  }
+
+  toggleChatStars(): void {
+    this.chatStarsOpen.update(v => !v);
+  }
+
+  clearChat(): void {
+    const id = this.activeId();
+    if (!id || this.deleting()) return;
+    this.deleting.set(true);
+    this.api.clearChat(id).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.confirmClear.set(false);
+        if (this.activeId() === id) {
+          this.messages.set([]);
+          this.noOlder.set(true);
+          this.sharedMedia.set([]);
+          this.sharedLinks.set([]);
+        }
+        this.starredList.update(l => l.filter(m => m.conversation_id !== id));
+        this.unread.markedRead(id);
+        this.loadList(true);
+        this.toast.success('Chat cleared', '');
+      },
+      error: err => { this.deleting.set(false); this.toast.error('Could not clear the chat', err?.error?.message); },
+    });
+  }
+
+  // contact name: staff's own name for the number
+  readonly editingName = signal<number | null>(null);
+  nameText = '';
+  readonly canRename = computed(() => this.canSend() || this.auth.hasActionAccess('edit-whatsapp-contacts'));
+
+  editName(): void {
+    const c = this.active();
+    if (!c?.contact) return;
+    this.nameText = c.contact.name?.startsWith('+') ? '' : c.contact.name ?? '';
+    this.editingName.set(c.id);
+  }
+
+  saveName(): void {
+    const c = this.active();
+    if (!c) return;
+    this.api.renameContact(c.id, this.nameText.trim()).subscribe({
+      next: conv => {
+        if (this.activeId() === c.id) this.active.set(conv);
+        this.editingName.set(null);
+        this.loadList(true);
+        this.toast.success('Name saved');
+      },
+      error: err => this.toast.error('Name not saved', firstError(err)),
     });
   }
 
@@ -300,17 +727,21 @@ export class WaInbox implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.ctx.load();
     this.subs.add(this.search$.pipe(debounceTime(300)).subscribe(v => this.search.set(v)));
-    // New messages / delivery ticks / assignments arrive as a socket signal: re-read the list and the open chat at once. The timers only
-    // run as the usual fallback when the socket is down (a slow safety net while it is live).
-    this.subs.add(this.realtime.topic$.subscribe(t => {
-      if (t !== 'whatsapp' && t !== 'all') return;
-      this.lastReadAt = Date.now();
-      this.pollThread();
-      this.loadList(true);
+    // New messages / delivery ticks / assignments arrive as a socket signal: re-read the list and the open chat at once
+    // (a burst of signals is read once). 'all' = the socket reconnected: read what was missed while it was down.
+    this.subs.add(this.realtime.topic$.pipe(filter(t => t === 'whatsapp' || t === 'all'), debounceTime(250)).subscribe(() => this.sync()));
+    // Fallback. Socket down: the open chat every few seconds (only messages after the last one shown) and the list a
+    // little slower. Socket up: a slow safety read, so a signal that never arrived costs at most INBOX_POLL.safetyMs.
+    // This inbox does not use skipPoll(): with SOCKET_ONLY it never polls, and one lost signal hid messages until a reload.
+    this.subs.add(interval(INBOX_POLL.threadMs).subscribe(() => { if (!this.realtime.live()) this.pollThread(); }));
+    this.subs.add(interval(INBOX_POLL.listMs).subscribe(() => { if (!this.realtime.live()) this.loadList(true); }));
+    this.subs.add(interval(INBOX_POLL.threadMs).subscribe(() => {
+      if (this.realtime.live() && Date.now() - this.lastReadAt >= INBOX_POLL.safetyMs && !document.hidden) this.sync();
     }));
-    this.subs.add(interval(4000).subscribe(() => { if (!this.realtime.skipPoll(this.lastReadAt)) this.pollThread(); }));
-    this.subs.add(interval(8000).subscribe(() => { if (!this.realtime.skipPoll(this.lastReadAt)) this.loadList(true); }));
+    // back to this tab: catch up at once (background tabs may get throttled timers and sockets)
+    document.addEventListener('visibilitychange', this.onVisible);
     this.subs.add(interval(30000).subscribe(() => this.now.set(Date.now())));
+    this.mobileQuery.addEventListener('change', this.onMobileChange);
 
     // ?c=<id> opens that chat - on load, and when a new-message pop-up is clicked while the inbox is already open.
     this.subs.add(this.route.queryParamMap.subscribe(p => {
@@ -320,6 +751,8 @@ export class WaInbox implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('visibilitychange', this.onVisible);
+    this.mobileQuery.removeEventListener('change', this.onMobileChange);
     this.unread.viewingConversationId.set(null);
     this.subs.unsubscribe();
     this.objectUrls.forEach(u => URL.revokeObjectURL(u));
@@ -329,7 +762,15 @@ export class WaInbox implements OnInit, OnDestroy {
   /** Esc closes the top-most pop-up, like WhatsApp. */
   @HostListener('document:keydown.escape')
   onEscape(): void {
-    if (this.lightbox()) this.lightbox.set(null);
+    if (this.locked()) return;
+    if (this.chatMenu()) this.chatMenu.set(false);
+    else if (this.confirmBlock()) this.confirmBlock.set(false);
+    else if (this.confirmBulkDelete()) this.confirmBulkDelete.set(false);
+    else if (this.msgSelecting()) this.stopMsgSelect();
+    else if (this.confirmClear()) this.confirmClear.set(false);
+    else if (this.confirmLogout()) this.confirmLogout.set(false);
+    else if (this.sideMenu()) this.sideMenu.set(false);
+    else if (this.lightbox()) this.lightbox.set(null);
     else if (this.pending().length) this.cancelPending();
     else if (this.infoFor()) this.infoFor.set(null);
     else if (this.emojiOpen() || this.attachOpen() || this.menuFor() !== null || this.reactFor() !== null || this.listMenuFor() !== null) this.closePopups();
@@ -337,6 +778,9 @@ export class WaInbox implements OnInit, OnDestroy {
     else if (this.botPanel()) this.botPanel.set(false);
     else if (this.chatSearchOpen()) this.toggleChatSearch();
     else if (this.replyTo) this.replyTo = null;
+    else if (this.selecting()) this.stopSelect();
+    else if (this.starredOpen()) this.starredOpen.set(false);
+    else if (this.panel()) this.panel.set(null);
   }
 
   closePopups(): void {
@@ -345,6 +789,8 @@ export class WaInbox implements OnInit, OnDestroy {
     this.menuFor.set(null);
     this.reactFor.set(null);
     this.listMenuFor.set(null);
+    this.sideMenu.set(false);
+    this.chatMenu.set(false);
   }
 
   // ------------------------------------------------------------------ chat list
@@ -354,6 +800,35 @@ export class WaInbox implements OnInit, OnDestroy {
   }
 
   readonly refreshing = signal(false);
+  readonly listRefreshing = signal(false);
+
+  private readonly onVisible = () => { if (!document.hidden) this.sync(); };
+
+  /** Chat list + only the new messages of the open chat (incremental, after the last message shown). */
+  private sync(): void {
+    if (this.locked()) return;
+    this.lastReadAt = Date.now();
+    this.pollThread();
+    this.loadList(true);
+  }
+
+  /** Header "Refresh chats": the list, counts and previews, and the open chat's new messages and ticks. Keeps the open chat and scroll. */
+  refreshAll(): void {
+    if (this.listRefreshing() || this.locked()) return;
+    this.listRefreshing.set(true);
+    this.lastReadAt = Date.now();
+    this.pollThread();
+    this.api.conversations({
+      account_id: this.ctx.accountId(), phone_number_id: this.ctx.phoneNumberId(), filter: this.filter(), search: this.search(), per_page: 60,
+    }).subscribe({
+      next: r => {
+        this.listRefreshing.set(false);
+        this.applyList(r);
+        this.unread.refresh();
+      },
+      error: err => { this.listRefreshing.set(false); this.toast.error('Could not refresh chats', firstError(err)); },
+    });
+  }
 
   /** Header refresh: reloads the open chat (messages, ticks, reply window) and the chat list now, without waiting for the poll. */
   refreshChat(): void {
@@ -375,28 +850,32 @@ export class WaInbox implements OnInit, OnDestroy {
   }
 
   loadList(quiet = false): void {
+    if (this.locked()) return;
     if (!quiet) this.listLoading.set(true);
     this.api.conversations({
       account_id: this.ctx.accountId(), phone_number_id: this.ctx.phoneNumberId(), filter: this.filter(), search: this.search(), per_page: 60,
     }).subscribe({
-      next: r => {
-        this.conversations.set(r.page?.data ?? []);
-        this.counts.set(r.counts);
-        this.listLoading.set(false);
-        const a = this.active();
-        if (a) {
-          const fresh = this.conversations().find(c => c.id === a.id);
-          if (fresh) this.active.set({ ...fresh, unread_count: 0 });
-        }
-      },
+      next: r => this.applyList(r),
       error: () => this.listLoading.set(false),
     });
+  }
+
+  private applyList(r: any): void {
+    this.conversations.set(r.page?.data ?? []);
+    this.counts.set(r.counts);
+    this.listLoading.set(false);
+    const a = this.active();
+    if (a) {
+      const fresh = this.conversations().find(c => c.id === a.id);
+      if (fresh) this.active.set({ ...fresh, unread_count: 0 });
+    }
   }
 
   // ------------------------------------------------------------------ conversation
 
   open(id: number): void {
     if (this.activeId() === id) return;
+    this.stopMsgSelect();
     this.activeId.set(id);
     this.unread.viewingConversationId.set(id);
     this.messages.set([]);
@@ -420,35 +899,45 @@ export class WaInbox implements OnInit, OnDestroy {
         this.loadMedia(r.messages);
         this.scrollDown(true);
         if (r.conversation?.unread_count) this.markRead(id);
+        this.tryJump();
       },
       error: err => {
         this.threadLoading.set(false);
+        this.pendingJump = null;
         this.toast.error('Could not open the chat', err?.error?.message);
       },
     });
   }
 
   private markRead(id: number): void {
+    if (this.locked()) return; // a locked inbox is not being read
+    // the customer gets blue ticks: only when this tab is really being looked at
+    if (document.hidden) {
+      document.addEventListener('visibilitychange', () => { if (this.activeId() === id) this.markRead(id); }, { once: true });
+      return;
+    }
     this.api.markRead(id).subscribe({ next: () => this.unread.markedRead(id) });
     this.conversations.update(list => list.map(c => (c.id === id ? { ...c, unread_count: 0 } : c)));
   }
 
   private pollThread(): void {
     const id = this.activeId();
-    if (!id || this.threadLoading()) return;
+    if (!id || this.threadLoading() || this.locked()) return;
     const last = [...this.messages()].reverse().find(m => m.id > 0);
     this.api.conversationMessages(id, last ? { after_id: last.id } : {}).subscribe({
       next: r => {
         if (this.activeId() !== id) return;
         this.active.set(r.conversation);
+        const shown = new Set(this.messages().map(m => m.id));
         const fresh = r.messages;
+        const added = fresh.filter(m => !shown.has(m.id));
         if (fresh.length) {
           this.messages.update(list => [
             ...list.filter(m => !fresh.some(f => f.id === m.id || (!!m.client_uid && f.client_uid === m.client_uid))),
             ...fresh,
           ].sort((a, b) => (a.id < 0 ? Number.MAX_SAFE_INTEGER : a.id) - (b.id < 0 ? Number.MAX_SAFE_INTEGER : b.id)));
-          this.loadMedia(fresh);
-          const incoming = fresh.filter(m => m.direction === 'inbound' && m.type !== 'reaction').length;
+          this.loadMedia(added);
+          const incoming = added.filter(m => m.direction === 'inbound' && m.type !== 'reaction').length;
           if (this.atBottom()) this.scrollDown();
           else this.newBelow.update(n => n + incoming);
           if (incoming) this.markRead(id);
@@ -532,8 +1021,9 @@ export class WaInbox implements OnInit, OnDestroy {
         this.loadMedia(r.messages);
         // keep the message the user was reading in place
         setTimeout(() => { if (el) el.scrollTop = el.scrollHeight - before; });
+        this.tryJump();
       },
-      error: () => this.olderLoading.set(false),
+      error: () => { this.olderLoading.set(false); this.pendingJump = null; },
     });
   }
 
