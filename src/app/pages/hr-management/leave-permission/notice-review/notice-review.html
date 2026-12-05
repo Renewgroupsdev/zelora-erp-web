@@ -89,7 +89,7 @@
           <div class="nr-decision-grid">
             <div class="form-field">
               <label for="nr-lwd">Last working day</label>
-              <div class="input-wrap"><i class="bi bi-calendar-x"></i><input id="nr-lwd" type="date" [min]="r.resignationDate" [(ngModel)]="lastWorkingDay" /></div>
+              <div class="input-wrap"><i class="bi bi-calendar-x"></i><input id="nr-lwd" type="date" data-any-date [min]="r.resignationDate" [(ngModel)]="lastWorkingDay" /></div>
             </div>
             <div class="form-field">
               <label for="nr-remarks">Remarks <span class="rv-muted">(required to reject)</span></label>

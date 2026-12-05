@@ -78,6 +78,36 @@ const ACTIONS: Record<string, { icon: string; tone: string; label: string }> = {
       </header>
 
       <div class="la-body">
+        @if (enquiry(); as e) {
+          <section class="la-enquiry">
+            <h3>Enquiry details</h3>
+            <dl>
+              <dt>Name</dt><dd>{{ e.lead.name }}</dd>
+              <dt>Mobile</dt><dd>{{ e.lead.mobile_no }}</dd>
+              @if (e.lead.email) { <dt>Email</dt><dd>{{ e.lead.email }}</dd> }
+              <dt>Source</dt><dd>{{ typeLabel(e.lead.lead_type) || e.lead.source_name || '-' }}</dd>
+              <dt>Enquiry date</dt><dd>{{ e.lead.created_at | date: 'dd MMM yyyy, hh:mm a' }}</dd>
+              @if (e.lead.message) { <dt>Message</dt><dd class="la-msg">{{ e.lead.message }}</dd> }
+              @for (w of e.whatsapp; track $index) {
+                <dt>WhatsApp</dt><dd>{{ w.name }}@if (w.last_message_at) { · last message {{ w.last_message_at | date: 'dd MMM yyyy, hh:mm a' }} }</dd>
+              }
+            </dl>
+            @if (e.history.length) {
+              <h3>Enquiry history</h3>
+              <ul>
+                @for (h of e.history; track h.id) {
+                  <li>
+                    <strong>{{ typeLabel(h.lead_type) || h.source }}</strong> <time>{{ h.created_at | date: 'dd MMM yyyy, hh:mm a' }}</time>
+                    @if (h.campaign_name || h.ad_name || h.form_name || h.headline) {
+                      <small>@if (h.campaign_name) { Campaign: {{ h.campaign_name }} } @if (h.ad_name) { · Ad: {{ h.ad_name }} } @if (h.form_name) { · Form: {{ h.form_name }} } @if (h.headline) { · “{{ h.headline }}” }</small>
+                    }
+                    @if (h.message) { <p class="la-msg">{{ h.message }}</p> }
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
         @if (loading()) {
           <p class="la-muted">Loading…</p>
         } @else if (error()) {
@@ -121,6 +151,13 @@ const ACTIONS: Record<string, { icon: string; tone: string; label: string }> = {
       background: var(--status-purple-bg); color: var(--status-purple-text); }
     .la-close { margin-left: auto; border: 0; background: transparent; color: var(--text-muted); font-size: 16px; cursor: pointer; }
     .la-body { overflow-y: auto; padding: 14px 20px 18px; }
+    .la-enquiry { margin-bottom: 16px; font-size: 12.5px;
+      h3 { margin: 0 0 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--primary-dark); }
+      dl { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 4px 10px; margin: 0 0 12px; }
+      dt { color: var(--text-muted); font-weight: 500; } dd { margin: 0; overflow-wrap: anywhere; }
+      ul { list-style: none; margin: 0; padding: 0; } li { padding: 8px 0; border-top: 1px solid var(--border-soft); }
+      time { font-size: 11px; color: var(--text-muted); margin-left: 6px; } small { display: block; color: var(--text-muted); } p { margin: 2px 0 0; } }
+    .la-msg { white-space: pre-line; overflow-wrap: anywhere; }
     .la-muted { margin: 16px 0; text-align: center; font-size: 12.5px; color: var(--text-muted); }
     .la-error { color: var(--status-red-text); }
     .la-timeline { list-style: none; margin: 0; padding: 0; position: relative;
@@ -159,8 +196,20 @@ export class LeadAuditDialog {
   readonly rows = signal<LeadActivityRow[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly enquiry = signal<any | null>(null);
+
+  typeLabel(type: string | null): string {
+    return ({ website_enquiry: 'Website Enquiry', whatsapp_enquiry: 'WhatsApp Enquiry', meta_enquiry: 'Meta Enquiry' } as Record<string, string>)[type ?? ''] ?? '';
+  }
 
   constructor() {
+    if (this.data.kind !== 'appointment') {
+      // read only; a failure just leaves the section out (the trail below still shows)
+      this.api.GET(`${ApiRoutesConstants.LEAD_ACTIVITIES}/${this.data.id}/enquiries`).subscribe({
+        next: (res: any) => this.enquiry.set(res?.data ?? null),
+        error: () => this.enquiry.set(null),
+      });
+    }
     const base = this.data.kind === 'appointment' ? ApiRoutesConstants.APPOINTMENT_FLOW : ApiRoutesConstants.LEAD_ACTIVITIES;
     this.api.GET(`${base}/${this.data.id}/activities`).subscribe({
       next: (res: any) => { this.rows.set(res?.data ?? []); this.loading.set(false); },

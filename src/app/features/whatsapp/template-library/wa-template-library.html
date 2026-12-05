@@ -1,0 +1,170 @@
+<div class="wa-page">
+  <div class="wa-heading">
+    <div>
+      <h1><span class="wa-heading-icon"><i class="bi bi-collection"></i></span> WhatsApp Template Library</h1>
+      <p>Pick a ready-made template, adjust it and submit it to Meta. Meta decides approval and may change the category.</p>
+    </div>
+    <div class="wa-actions">
+      <button type="button" class="wa-btn" (click)="sync()" [disabled]="syncing()"><i class="bi bi-cloud-download"></i> {{ syncing() ? 'Syncing…' : 'Sync status from Meta' }}</button>
+      <a class="wa-btn" routerLink="/app/whatsapp/templates"><i class="bi bi-file-earmark-richtext"></i> Message Templates</a>
+    </div>
+  </div>
+
+  @if (data(); as d) {
+    <div class="stats">
+      <div class="wa-card stat"><strong>{{ d.stats.library }}</strong><span>Library templates</span></div>
+      <div class="wa-card stat"><strong>{{ d.stats.mine }}</strong><span>My created templates</span></div>
+      <div class="wa-card stat green"><strong>{{ d.stats.approved }}</strong><span>Approved</span></div>
+      <div class="wa-card stat blue"><strong>{{ d.stats.pending }}</strong><span>Pending</span></div>
+      <div class="wa-card stat red"><strong>{{ d.stats.rejected }}</strong><span>Rejected</span></div>
+    </div>
+  }
+
+  <div class="views" role="tablist" aria-label="Library sections">
+    <button type="button" role="tab" [class.on]="view() === 'browse'" [attr.aria-selected]="view() === 'browse'" (click)="setView('browse')"><i class="bi bi-grid"></i> Browse library</button>
+    <button type="button" role="tab" [class.on]="view() === 'mine'" [attr.aria-selected]="view() === 'mine'" (click)="setView('mine')"><i class="bi bi-send-check"></i> My submissions ({{ data()?.submissions?.length ?? 0 }})</button>
+  </div>
+
+  @if (loading() && !data()) {
+    <div class="wa-card pad"><div class="wa-skeleton" style="height: 260px"></div></div>
+  } @else if (loadError()) {
+    <div class="wa-card wa-empty"><div class="wa-empty-icon"><i class="bi bi-cloud-slash"></i></div><h3>Could not load the library</h3><p>{{ loadError() }}</p>
+      <button type="button" class="wa-btn" (click)="load()">Try again</button></div>
+  } @else if (view() === 'mine') {
+    @for (a of accountGroups(); track a.id) {
+      <section class="wa-card account">
+        <h2><i class="bi bi-whatsapp"></i> {{ a.name }} <span class="wa-muted">{{ a.rows.length }}</span></h2>
+        @for (c of a.categories; track c.key) {
+          <h3><i class="bi" [ngClass]="c.icon"></i> {{ c.label }}</h3>
+          <ul>
+            @for (s of c.rows; track s.id) {
+              <li>
+                <div>
+                  <strong>{{ s.name }}</strong>
+                  <small class="wa-muted">{{ s.language_label }}@if (s.submitted_at) { · submitted {{ s.submitted_at | date: 'd MMM y, h:mm a' }} }</small>
+                  @if (s.rejected_reason) { <small class="reason">{{ s.rejected_reason }}</small> }
+                </div>
+                <span class="wa-pill" [ngClass]="tone(s.status)">{{ s.status.replaceAll('_', ' ') | titlecase }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    } @empty {
+      <div class="wa-card wa-empty"><div class="wa-empty-icon"><i class="bi bi-send"></i></div><h3>Nothing submitted from the library yet</h3>
+        <p>Open “Browse library”, choose a template and submit it. Its Meta status appears here, per account.</p></div>
+    }
+  } @else {
+    <div class="cat-cards">
+      @for (c of categories; track c.key) {
+        <button type="button" class="wa-card cat-card" [class.on]="filters().category === c.key" [attr.aria-pressed]="filters().category === c.key" (click)="set('category', filters().category === c.key ? '' : c.key)">
+          <i class="bi" [ngClass]="c.icon"></i>
+          <span><strong>{{ c.label }}</strong><small>{{ c.text }}</small></span>
+          <b>{{ countIn(c.key) }}</b>
+        </button>
+      }
+    </div>
+
+    <div class="wa-card filters">
+      <input class="wa-input search" type="search" placeholder="Search templates" aria-label="Search templates" [ngModel]="filters().search" (ngModelChange)="set('search', $event)" />
+      <select class="wa-input" aria-label="Language" [ngModel]="filters().language" (ngModelChange)="set('language', $event)">
+        <option value="">All languages</option>
+        @for (o of options().languages; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+      </select>
+      <select class="wa-input" aria-label="Industry" [ngModel]="filters().industry" (ngModelChange)="set('industry', $event)">
+        <option value="">All industries</option>
+        @for (o of options().industries; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+      </select>
+      <select class="wa-input" aria-label="Approval status" [ngModel]="filters().status" (ngModelChange)="set('status', $event)">
+        <option value="">Any status</option><option value="NONE">Not submitted</option><option value="APPROVED">Approved</option><option value="PENDING">Pending</option><option value="REJECTED">Rejected</option><option value="PAUSED">Paused</option><option value="DISABLED">Disabled</option>
+      </select>
+      <select class="wa-input" aria-label="Header type" [ngModel]="filters().header" (ngModelChange)="set('header', $event)">
+        <option value="">Any header</option><option value="NONE">No header</option><option value="TEXT">Text</option><option value="IMAGE">Image</option><option value="VIDEO">Video</option><option value="DOCUMENT">Document</option>
+      </select>
+      <select class="wa-input" aria-label="Buttons" [ngModel]="filters().button" (ngModelChange)="set('button', $event)">
+        <option value="">Any buttons</option><option value="ANY">Has buttons</option><option value="NONE">No buttons</option><option value="QUICK_REPLY">Quick reply</option><option value="URL">Website</option><option value="PHONE_NUMBER">Call</option><option value="COPY_CODE">Copy code</option>
+      </select>
+      <select class="wa-input" aria-label="Sort" [ngModel]="filters().sort" (ngModelChange)="set('sort', $event)">
+        <option value="library">Library order</option><option value="recent">Recently submitted</option><option value="name">A to Z</option>
+      </select>
+      <button type="button" class="wa-btn ghost sm" (click)="clear()">Clear</button>
+    </div>
+
+    <div class="browse" [class.with-menu]="topicMenu().length">
+    @if (topicMenu().length) {
+      <nav class="wa-card topics" aria-label="Topics">
+        @for (g of topicMenu(); track g.key) {
+          <button type="button" class="topic" [class.on]="filters().topic === g.key && !filters().type" [attr.aria-expanded]="!!openTopics()[g.key]" (click)="pickTopic(g.key)">
+            <span>{{ g.label }} ({{ g.count }})</span><i class="bi" [class.bi-chevron-up]="openTopics()[g.key]" [class.bi-chevron-down]="!openTopics()[g.key]"></i>
+          </button>
+          @if (openTopics()[g.key]) {
+            @for (u of g.useCases; track u.label) {
+              <label class="use-case"><input type="checkbox" [checked]="filters().topic === g.key && filters().type === u.label" (change)="pickUseCase(g.key, u.label)" /> {{ u.label }} ({{ u.count }})</label>
+            }
+          }
+        }
+      </nav>
+    }
+    <div class="results">
+    @if (!filtered().length) {
+      <div class="wa-card wa-empty"><div class="wa-empty-icon"><i class="bi bi-search"></i></div><h3>No template matches</h3><p>Change the search or clear the filters.</p></div>
+    } @else {
+      <div class="cards">
+        @for (t of visible(); track t.slug) {
+          <article class="wa-card tpl">
+            <header>
+              <strong>{{ t.name }}</strong>
+              <small class="wa-muted">{{ t.category | titlecase }} · {{ t.topic_label ? t.topic_label + ' · ' : '' }}{{ t.type }} · {{ t.industry_label }}</small>
+            </header>
+            <p class="desc wa-muted">{{ t.description }}</p>
+            @let p = previewOf(t);
+            <div class="bubble">
+              @if (p.header) { <b>{{ p.header.format === 'TEXT' ? p.header.text : '[' + (p.header.format | titlecase) + ' header]' }}</b> }
+              <span>{{ p.auth ? '123456 is your verification code.' : p.body }}</span>
+              @if (p.footer) { <small>{{ p.footer }}</small> }
+            </div>
+            <div class="tags">
+              @for (v of t.versions; track v.language) { <span>{{ v.language_label }}</span> }
+              @for (b of t.button_types; track b) { <span><i class="bi bi-ui-radios"></i> {{ buttonLabel(b) }}</span> }
+            </div>
+            <div class="status">
+              @for (s of submissionsOf(t.slug); track s.id) {
+                <span class="wa-pill" [ngClass]="tone(s.status)" [title]="s.name">{{ s.account_name }}: {{ s.status.replaceAll('_', ' ') | titlecase }}</span>
+              } @empty { <span class="wa-pill plain">Not submitted</span> }
+            </div>
+            <footer>
+              <button type="button" class="wa-btn sm" (click)="open(t)"><i class="bi bi-eye"></i> Preview</button>
+              @if (canEdit()) { <button type="button" class="wa-btn sm primary" (click)="use(t)"><i class="bi bi-plus-lg"></i> Use template</button> }
+            </footer>
+          </article>
+        }
+      </div>
+      @if (visible().length < filtered().length) {
+        <button type="button" class="wa-btn more" (click)="more()">Show more ({{ filtered().length - visible().length }})</button>
+      }
+    }
+    </div>
+    </div>
+  }
+
+  @if (selected(); as t) {
+    <div class="overlay" tabindex="-1" (click)="selected.set(null)" (keydown.escape)="selected.set(null)">
+      <div class="wa-card dialog" role="dialog" aria-modal="true" [attr.aria-label]="t.name" (click)="$event.stopPropagation()">
+        <header>
+          <strong>{{ t.name }}</strong>
+          <button type="button" class="wa-btn ghost sm" (click)="selected.set(null)" aria-label="Close preview"><i class="bi bi-x-lg"></i></button>
+        </header>
+        @if (t.versions.length > 1) {
+          <select class="wa-input" aria-label="Preview language" [ngModel]="previewLanguage()" (ngModelChange)="previewLanguage.set($event)">
+            @for (v of t.versions; track v.language) { <option [value]="v.language">{{ v.language_label }}</option> }
+          </select>
+        }
+        @if (preview(); as p) { <app-wa-template-preview [model]="p" /> }
+        <footer>
+          <button type="button" class="wa-btn" (click)="copy()"><i class="bi bi-copy"></i> Copy text</button>
+          @if (canEdit()) { <button type="button" class="wa-btn primary" (click)="use(t, previewLanguage())"><i class="bi bi-plus-lg"></i> Use template</button> }
+        </footer>
+      </div>
+    </div>
+  }
+</div>

@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { WhatsAppApiService } from '../whatsapp-api.service';
 import { WhatsAppContextService } from '../whatsapp-context.service';
-import { WaButtonType, WaLanguage, WaTemplate, WaTemplateForm } from '../whatsapp.models';
+import { WaButtonType, WaLanguage, WaLibraryTemplate, WaTemplate, WaTemplateForm } from '../whatsapp.models';
 import { WaPreviewModel, WaTemplatePreview } from './wa-template-preview';
 
 const BUTTON_LIMITS: Record<string, number> = { URL: 2, PHONE_NUMBER: 1, COPY_CODE: 1, FLOW: 1, QUICK_REPLY: 10 };
@@ -51,6 +51,9 @@ export class WaTemplateBuilder implements OnInit, OnDestroy {
 
   form: WaTemplateForm = blankForm();
 
+  /** The Template Library entry this new template started from (?library=slug). */
+  readonly library = signal<WaLibraryTemplate | null>(null);
+
   readonly isAuth = computed(() => { this.tick(); return this.form.category === 'AUTHENTICATION'; });
   readonly connectedAccounts = computed(() => this.ctx.accounts().filter(a => a.status === 'connected'));
 
@@ -76,6 +79,8 @@ export class WaTemplateBuilder implements OnInit, OnDestroy {
       return out;
     }
     const vars = this.bodyVars();
+    if (f.buttons.some(b => (b.url ?? '').includes('//example.com'))) out.push('Replace the sample website address (example.com) with yours.');
+    if (f.buttons.some(b => b.phone_number === '+910000000000')) out.push('Replace the sample phone number with yours.');
     if (!f.body.text.trim()) out.push('Write the message text.');
     if (f.body.text.length > 1024) out.push('Message text: at most 1024 characters.');
     if (vars.length && vars.join(',') !== vars.map((_, i) => i + 1).join(',')) out.push('Number variables {{1}}, {{2}}, {{3}} … without gaps.');
@@ -169,6 +174,29 @@ export class WaTemplateBuilder implements OnInit, OnDestroy {
       return;
     }
 
+    const slug = this.route.snapshot.queryParamMap.get('library');
+    if (slug) {
+      this.loading.set(true);
+      this.api.libraryTemplate(slug).subscribe({
+        next: entry => {
+          this.library.set(entry);
+          this.form.category = entry.category;
+          this.form.name = entry.slug;
+          this.form.account_id = this.ctx.accountId() ?? this.connectedAccounts()[0]?.id ?? null;
+          this.form.language = this.route.snapshot.queryParamMap.get('language') || 'en';
+          if (entry.auth) this.form.auth = { ...this.form.auth, ...entry.auth };
+          this.applyLibraryText();
+          this.loading.set(false);
+        },
+        error: err => {
+          this.loading.set(false);
+          this.toast.error('Could not open the library template', err?.error?.message);
+          this.router.navigate(['/app/whatsapp/template-library']);
+        },
+      });
+      return;
+    }
+
     if (this.route.snapshot.queryParamMap.get('kind') === 'authentication') {
       this.form.category = 'AUTHENTICATION';
     }
@@ -179,6 +207,13 @@ export class WaTemplateBuilder implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     const url = this.mediaPreviewUrl();
     if (url) URL.revokeObjectURL(url);
+  }
+
+  /** Fills the form with the library text of the chosen language; a language without one keeps the text to be rewritten. */
+  applyLibraryText(): void {
+    const version = this.library()?.versions.find(v => v.language === this.form.language);
+    if (version?.form) Object.assign(this.form, structuredClone(version.form));
+    this.touch();
   }
 
   touch(): void {
@@ -276,13 +311,16 @@ export class WaTemplateBuilder implements OnInit, OnDestroy {
     this.saving.set(true);
     const t = this.editing();
     const payload = payloadFromForm(this.form, !t);
+    const fromLibrary = !t && this.library();
+    if (fromLibrary) payload.library_slug = fromLibrary.slug;
     const req = t ? this.api.updateTemplate(t.id, payload) : this.api.createTemplate(payload);
     req.subscribe({
       next: r => {
         this.saving.set(false);
         const tone = r.data.status === 'REJECTED' ? 'warning' : 'success';
         this.toast[tone](t ? 'Changes submitted' : 'Template submitted', r.message);
-        this.router.navigate(['/app/whatsapp/templates']);
+        if (fromLibrary) this.router.navigate(['/app/whatsapp/template-library'], { queryParams: { view: 'mine' } });
+        else this.router.navigate(['/app/whatsapp/templates']);
       },
       error: err => {
         this.saving.set(false);

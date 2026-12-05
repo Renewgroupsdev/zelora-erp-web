@@ -297,11 +297,11 @@
                   </div>
                   <div class="form-field">
                     <label for="cp-join">Joining date <span>*</span></label>
-                    <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="cp-join" type="date" [min]="today" [(ngModel)]="joiningDate" /></div>
+                    <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="cp-join" type="date" data-any-date [min]="today" [(ngModel)]="joiningDate" /></div>
                   </div>
                   <div class="form-field">
                     <label for="cp-valid">Offer valid until <span>*</span></label>
-                    <div class="input-wrap"><i class="bi bi-hourglass-split"></i><input id="cp-valid" type="date" [min]="today" [(ngModel)]="validUntil" /></div>
+                    <div class="input-wrap"><i class="bi bi-hourglass-split"></i><input id="cp-valid" type="date" data-any-date [min]="today" [(ngModel)]="validUntil" /></div>
                   </div>
                 </div>
                 <p class="hint-text"><i class="bi bi-envelope-paper"></i> The offer letter is emailed to {{ c.email }} as a PDF, with Accept and Decline buttons the candidate can use.</p>

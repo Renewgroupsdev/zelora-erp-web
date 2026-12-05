@@ -25,11 +25,11 @@
 
       <div class="form-field">
         <label for="nf-date">Resignation Date <span>*</span></label>
-        <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="nf-date" type="date" [(ngModel)]="resignationDate" (ngModelChange)="onResignationDateChange()" /></div>
+        <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="nf-date" type="date" data-any-date [(ngModel)]="resignationDate" (ngModelChange)="onResignationDateChange()" /></div>
       </div>
       <div class="form-field">
         <label for="nf-lwd">Last Working Day <span>*</span></label>
-        <div class="input-wrap"><i class="bi bi-calendar-x"></i><input id="nf-lwd" type="date" [min]="minLastWorkingDay()" [(ngModel)]="lastWorkingDay" /></div>
+        <div class="input-wrap"><i class="bi bi-calendar-x"></i><input id="nf-lwd" type="date" data-any-date [min]="minLastWorkingDay()" [(ngModel)]="lastWorkingDay" /></div>
       </div>
 
       <div class="form-field full-width">

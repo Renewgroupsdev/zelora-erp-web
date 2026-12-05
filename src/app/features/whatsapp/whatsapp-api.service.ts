@@ -14,6 +14,8 @@ import {
   WaConnectSession,
   WaEmbeddedConfig,
   WaLanguage,
+  WaLibrary,
+  WaLibraryTemplate,
   WaMessage,
   WaPage,
   WaPhoneNumber,
@@ -156,6 +158,16 @@ export class WhatsAppApiService {
     form.append('type', type);
     form.append('file', file);
     return this.api.POST(`${this.R.WA_ACCOUNTS}/${accountId}/templates/sample`, form) as Observable<any>;
+  }
+
+  // ---- template library ----
+
+  library(accountId?: number | null): Observable<WaLibrary> {
+    return (this.api.GET(this.R.WA_TEMPLATE_LIBRARY + this.qs({ account_id: accountId })) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  libraryTemplate(slug: string): Observable<WaLibraryTemplate> {
+    return (this.api.GET(`${this.R.WA_TEMPLATE_LIBRARY}/${encodeURIComponent(slug)}`) as Observable<any>).pipe(map(r => r.data));
   }
 
   // ---- messages ----

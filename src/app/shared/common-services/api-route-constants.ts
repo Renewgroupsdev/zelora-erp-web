@@ -196,6 +196,7 @@ export class ApiRoutesConstants {
    public static WA_CONNECT_DIRECT = "whatsapp/accounts/connect/direct";
    public static WA_PHONE_NUMBERS = "whatsapp/phone-numbers";
    public static WA_TEMPLATES = "whatsapp/templates";
+   public static WA_TEMPLATE_LIBRARY = "whatsapp/template-library";
    public static WA_SEND_TEMPLATE = "whatsapp/messages/template";
    public static WA_MESSAGES = "whatsapp/messages";
    public static WA_RECIPIENTS = "whatsapp/recipients";

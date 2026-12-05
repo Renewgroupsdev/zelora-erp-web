@@ -11,11 +11,11 @@
         <button type="button" role="tab" [class.active]="view() === 'monthly'" (click)="setView('monthly')">Monthly Summary</button>
       </div>
       @if (view() === 'daily') {
-        <input class="date-input" type="date" aria-label="Attendance date" [max]="today" [ngModel]="date()" (ngModelChange)="setDate($event)" />
+        <input class="date-input" type="date" data-any-date aria-label="Attendance date" [max]="today" [ngModel]="date()" (ngModelChange)="setDate($event)" />
       } @else {
-        <input class="date-input" type="date" aria-label="From date" title="From" [max]="rangeTo()" [ngModel]="rangeFrom()" (ngModelChange)="setRangeFrom($event)" />
+        <input class="date-input" type="date" data-any-date aria-label="From date" title="From" [max]="rangeTo()" [ngModel]="rangeFrom()" (ngModelChange)="setRangeFrom($event)" />
         <span class="range-sep">to</span>
-        <input class="date-input" type="date" aria-label="To date" title="To" [max]="today" [ngModel]="rangeTo()" (ngModelChange)="setRangeTo($event)" />
+        <input class="date-input" type="date" data-any-date aria-label="To date" title="To" [max]="today" [ngModel]="rangeTo()" (ngModelChange)="setRangeTo($event)" />
       }
       <button *appCan="'export-attendance'" type="button" class="ghost-btn" (click)="exportExcel()"><i class="bi bi-file-earmark-excel"></i> Export Excel</button>
     </div>

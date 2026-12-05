@@ -41,18 +41,18 @@
         </div>
         <div class="form-field">
           <label for="lf-from">From <span>*</span></label>
-          <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="lf-from" type="date" [(ngModel)]="fromDate" /></div>
+          <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="lf-from" type="date" data-any-date [(ngModel)]="fromDate" /></div>
         </div>
         @if (!halfDay) {
           <div class="form-field">
             <label for="lf-to">To <span>*</span></label>
-            <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="lf-to" type="date" [min]="fromDate" [(ngModel)]="toDate" /></div>
+            <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="lf-to" type="date" data-any-date [min]="fromDate" [(ngModel)]="toDate" /></div>
           </div>
         }
       } @else {
         <div class="form-field full-width">
           <label for="lf-pdate">Date <span>*</span></label>
-          <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="lf-pdate" type="date" [(ngModel)]="fromDate" /></div>
+          <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="lf-pdate" type="date" data-any-date [(ngModel)]="fromDate" /></div>
         </div>
         <div class="form-field">
           <label for="lf-ftime">From Time</label>

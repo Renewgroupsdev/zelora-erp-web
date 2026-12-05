@@ -98,9 +98,9 @@ export class OnboardingExit implements OnInit {
         <select id="x-emp" class="swal2-select" style="width:100%;margin:6px 0">${emps.map(e => `<option value="${e.id}">${e.empCode} · ${escapeHtml(e.name)}</option>`).join('')}</select>
         <select id="x-type" class="swal2-select" style="width:100%;margin:6px 0"><option>Resignation</option><option>Termination</option><option>Retirement</option><option>Absconding</option></select>
         <label style="display:block;text-align:left;font-size:13px;margin-top:6px">Resignation date</label>
-        <input id="x-res" type="date" class="swal2-input" value="${today}" style="width:100%;margin:2px 0">
+        <input id="x-res" type="date" data-any-date class="swal2-input" value="${today}" style="width:100%;margin:2px 0">
         <label style="display:block;text-align:left;font-size:13px;margin-top:6px">Last working day (30-day notice)</label>
-        <input id="x-lwd" type="date" class="swal2-input" value="${addDays(today, 30)}" style="width:100%;margin:2px 0">
+        <input id="x-lwd" type="date" data-any-date class="swal2-input" value="${addDays(today, 30)}" style="width:100%;margin:2px 0">
         <input id="x-reason" class="swal2-input" placeholder="Reason" maxlength="200" style="width:100%;margin:8px 0">`,
       showCancelButton: true,
       confirmButtonText: 'Start exit process',

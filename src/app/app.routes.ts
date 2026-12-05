@@ -47,6 +47,7 @@ export const routes: Routes = [
           { path: 'templates', loadComponent: () => import('./features/whatsapp/templates/wa-templates').then(m => m.WaTemplates) },
           { path: 'templates/new', loadComponent: () => import('./features/whatsapp/templates/wa-template-builder').then(m => m.WaTemplateBuilder) },
           { path: 'templates/:id/edit', loadComponent: () => import('./features/whatsapp/templates/wa-template-builder').then(m => m.WaTemplateBuilder) },
+          { path: 'template-library', loadComponent: () => import('./features/whatsapp/template-library/wa-template-library').then(m => m.WaTemplateLibrary) },
           { path: 'send', loadComponent: () => import('./features/whatsapp/send/wa-send').then(m => m.WaSend) },
           { path: 'history', loadComponent: () => import('./features/whatsapp/history/wa-history').then(m => m.WaHistory) },
           { path: 'inbox', loadComponent: () => import('./features/whatsapp/inbox/wa-inbox').then(m => m.WaInbox) },

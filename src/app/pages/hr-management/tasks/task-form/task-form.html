@@ -64,16 +64,16 @@
           </div>
           <div class="form-field">
             <label for="tk-start">Planned start</label>
-            <div class="input-wrap"><i class="bi bi-calendar3"></i><input id="tk-start" type="date" name="plannedDate" [(ngModel)]="model.plannedDate" /></div>
+            <div class="input-wrap"><i class="bi bi-calendar3"></i><input id="tk-start" type="date" data-any-date name="plannedDate" [(ngModel)]="model.plannedDate" /></div>
           </div>
           <div class="form-field">
             <label for="tk-due">Due date <span>*</span></label>
-            <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="tk-due" type="date" name="dueDate" required [(ngModel)]="model.dueDate" #due="ngModel" [class.is-invalid]="submitted() && due.invalid" /></div>
+            <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="tk-due" type="date" data-any-date name="dueDate" required [(ngModel)]="model.dueDate" #due="ngModel" [class.is-invalid]="submitted() && due.invalid" /></div>
             @if (submitted() && due.invalid) { <small class="error-text">Due date is required.</small> }
           </div>
           <div class="form-field">
             <label for="tk-done">Completed on</label>
-            <div class="input-wrap"><i class="bi bi-calendar-check"></i><input id="tk-done" type="date" name="completedDate" [(ngModel)]="model.completedDate" /></div>
+            <div class="input-wrap"><i class="bi bi-calendar-check"></i><input id="tk-done" type="date" data-any-date name="completedDate" [(ngModel)]="model.completedDate" /></div>
           </div>
           <div class="form-field">
             <label for="tk-result">Result status</label>

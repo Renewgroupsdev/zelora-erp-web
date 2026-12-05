@@ -59,7 +59,7 @@
             </label>
             <label class="wa-field">
               <span>Language</span>
-              <select class="wa-input" name="language" [(ngModel)]="form.language" [disabled]="!!editing()">
+              <select class="wa-input" name="language" [(ngModel)]="form.language" (ngModelChange)="applyLibraryText()" [disabled]="!!editing()">
                 @for (l of languages(); track l.code) { <option [value]="l.code">{{ l.label }} ({{ l.code }})</option> }
               </select>
             </label>

@@ -107,6 +107,7 @@ export class LeadManagement implements OnInit {
     { key: 'contact', header: 'Contact', type: 'text', width: '9%' },
     { key: 'gender', header: 'Gender', type: 'text', width: '5%' },
     { key: 'source', header: 'Source', type: 'text', width: '7%' },
+    { key: 'lead_type', header: 'Lead Type', type: 'badge', width: '9%', sortable: false },
     { key: 'service_category', header: 'Service Category', type: 'text', width: '9%' },
     { key: 'service_request', header: 'Service Request', type: 'text', width: '9%' },
     { key: 'branch', header: 'Branch', type: 'branch', width: '9%' },
@@ -114,6 +115,23 @@ export class LeadManagement implements OnInit {
     // { key: 'next_follow_up', header: 'Next Follow-up', type: 'text', width: '8%' },
     { key: 'action', header: 'Action', type: 'action', width: '15%', sortable: false },
   ];
+
+  readonly leadTypeTabs = [
+    { value: '', label: 'All Leads' },
+    { value: 'website_enquiry', label: 'Website Enquiries' },
+    { value: 'whatsapp_enquiry', label: 'WhatsApp Enquiries' },
+    { value: 'meta_enquiry', label: 'Meta Enquiries' },
+  ];
+  leadType = '';
+  private readonly leadTypeLabels: Record<string, string> = {
+    website_enquiry: 'Website Enquiry', whatsapp_enquiry: 'WhatsApp Enquiry', meta_enquiry: 'Meta Enquiry',
+  };
+
+  setLeadType(value: string): void {
+    this.leadType = value;
+    this.currentPage = 1;
+    this.loadLeadData();
+  }
 
   readonly pageSizeOptions = [10, 30, 50, 100];
   isLoading = false;
@@ -231,6 +249,7 @@ export class LeadManagement implements OnInit {
 
     const sourceId = this.filterState.source ? this.sourceIdByName.get(this.filterState.source) : undefined;
     if (sourceId) params.set('source_id', String(sourceId));
+    if (this.leadType) params.set('lead_type', this.leadType);
 
     // branch_id[] = keys ("branch:9" / "franchise:7"): an id alone is ambiguous.
     this.filterState.branch
@@ -299,6 +318,7 @@ export class LeadManagement implements OnInit {
       },
       contact: lead.mobile_no ?? '',
       source: lead.source_name ?? '',
+      lead_type: this.leadTypeLabels[lead.lead_type] ?? '',
       service_category: lead.service_category_name ?? '',
       service_request: lead.service_request_name ?? '',
       // Leads filed without a branch show a common label (display only; nothing is stored).

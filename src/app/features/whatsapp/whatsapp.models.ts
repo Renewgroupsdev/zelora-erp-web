@@ -212,6 +212,52 @@ export interface WaTemplateForm {
   };
 }
 
+export interface WaLibraryForm {
+  header: WaTemplateForm['header'];
+  body: WaTemplateForm['body'];
+  footer: WaTemplateForm['footer'];
+  buttons: WaTemplateForm['buttons'];
+}
+
+export interface WaLibraryTemplate {
+  slug: string;
+  name: string;
+  category: WaTemplateCategory;
+  type: string;
+  topic: string | null;
+  topic_label: string | null;
+  industry: string;
+  industry_label: string;
+  description: string;
+  header_type: WaTemplateForm['header']['format'];
+  button_types: string[];
+  auth: Partial<WaTemplateForm['auth']> | null;
+  /** One per translated language; `form` is null for authentication (Meta writes the text). */
+  versions: { language: string; language_label: string; form: WaLibraryForm | null }[];
+}
+
+export interface WaLibrarySubmission {
+  id: number;
+  library_slug: string;
+  account_id: number;
+  account_name: string | null;
+  name: string;
+  language: string;
+  language_label: string;
+  category: WaTemplateCategory;
+  status: string;
+  rejected_reason: string | null;
+  meta_template_id: string | null;
+  submitted_at: string | null;
+}
+
+export interface WaLibrary {
+  templates: WaLibraryTemplate[];
+  topics: { key: string; label: string }[];
+  submissions: WaLibrarySubmission[];
+  stats: { library: number; mine: number; approved: number; pending: number; rejected: number };
+}
+
 export interface WaLanguage { code: string; label: string; }
 
 export interface WaPage<T> { data: T[]; current_page: number; last_page: number; per_page: number; total: number; }
