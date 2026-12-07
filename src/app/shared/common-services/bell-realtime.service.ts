@@ -80,6 +80,18 @@ export class BellRealtimeService {
 
   private wasLive = false;
 
+  /**
+   * A WhatsApp message pushed on private-whatsapp.{account} (`whatsapp.message`: the message itself over Reverb, ids only over Firebase).
+   * Listened to here once for the whole session, and pages subscribe to this stream: a listener added by the inbox page itself would be
+   * skipped as "already listening" when the inbox is opened a second time, and the page would stop updating live.
+   */
+  readonly waMessage$ = new Subject<any>();
+
+  /** Starts listening to these WhatsApp accounts' channels (idempotent; call again after the socket reconnects). */
+  watchWhatsApp(accountIds: number[]): void {
+    for (const id of accountIds) this.socket.listen('bell', `whatsapp.${id}`, 'whatsapp.message', (data) => this.waMessage$.next(data));
+  }
+
   constructor() {
     // (re)connected: re-read every list once (events sent while the socket was down are lost)
     effect(() => {
