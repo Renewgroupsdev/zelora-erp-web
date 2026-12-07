@@ -152,3 +152,58 @@ app-common-table-card {
 
   i { color: #25d366; }
 }
+
+/* Lead type switcher: one segmented control, the active segment is a solid primary fill (no gradient). */
+.lead-type-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 4px;
+  background: var(--bg-light-green-soft);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+}
+
+.lead-type-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+
+  i {
+    font-size: 1rem;
+  }
+
+  &:hover:not(.active) {
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  &.active {
+    background: var(--primary);
+    color: #fff;
+    box-shadow: 0 1px 3px var(--primary-shadow);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lead-type-tab {
+    transition: none;
+  }
+}

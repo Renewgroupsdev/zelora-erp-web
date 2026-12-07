@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -23,7 +23,7 @@ type Filter = 'all' | 'unread' | 'open' | 'pending' | 'resolved' | 'mine' | 'una
 interface PendingFile { file: File; url: string | null; kind: 'image' | 'video' | 'audio' | 'document'; caption: string; }
 
 /** Inbox fallback reads (ms): socket down -> open chat / chat list; socket up -> one safety read when no signal came for this long. */
-const INBOX_POLL = { threadMs: 4000, listMs: 8000, safetyMs: 60_000 };
+const INBOX_POLL = { threadMs: 4000, listMs: 8000, safetyMs: 5 * 60_000 };
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const MAX_MB: Record<string, number> = { image: 5, video: 16, audio: 16, document: 100 };
@@ -51,6 +51,7 @@ export class WaInbox implements OnInit, OnDestroy {
   readonly ctx = inject(WhatsAppContextService);
   private readonly unread = inject(WhatsAppUnreadService);
   private readonly realtime = inject(BellRealtimeService);
+  private readonly zone = inject(NgZone);
   private lastReadAt = Date.now();
   private readonly bot = inject(WhatsAppChatbotService);
 
@@ -226,6 +227,13 @@ export class WaInbox implements OnInit, OnDestroy {
     effect(() => {
       this.ctx.accountId(); this.ctx.phoneNumberId(); this.filter(); this.search();
       untracked(() => this.loadList());
+    });
+    // Live customer messages: one socket channel per visible account, listened to by the session-wide bell service (idempotent;
+    // re-run when the socket (re)connects). This page only subscribes to its stream in ngOnInit, so opening the inbox again works too.
+    effect(() => {
+      const ids = this.ctx.accounts().map(a => a.id);
+      if (!this.realtime.live()) return;
+      untracked(() => this.realtime.watchWhatsApp(ids));
     });
     // the contact panel's notes / ad details follow the open chat
     effect(() => {
@@ -729,7 +737,11 @@ export class WaInbox implements OnInit, OnDestroy {
     this.subs.add(this.search$.pipe(debounceTime(300)).subscribe(v => this.search.set(v)));
     // New messages / delivery ticks / assignments arrive as a socket signal: re-read the list and the open chat at once
     // (a burst of signals is read once). 'all' = the socket reconnected: read what was missed while it was down.
-    this.subs.add(this.realtime.topic$.pipe(filter(t => t === 'whatsapp' || t === 'all'), debounceTime(250)).subscribe(() => this.sync()));
+    this.subs.add(this.realtime.waMessage$.subscribe(d => this.zone.run(() => this.onSocketMessage(d))));
+    // Messages themselves arrive as pushes (onSocketMessage). 'whatsapp' = a chat-level change, read from the list only; 'all' = the
+    // socket reconnected: read what was missed while it was down (list + the open chat).
+    this.subs.add(this.realtime.topic$.pipe(filter(t => t === 'whatsapp'), debounceTime(600)).subscribe(() => this.onChangeSignal()));
+    this.subs.add(this.realtime.topic$.pipe(filter(t => t === 'all'), debounceTime(250)).subscribe(() => this.sync()));
     // Fallback. Socket down: the open chat every few seconds (only messages after the last one shown) and the list a
     // little slower. Socket up: a slow safety read, so a signal that never arrived costs at most INBOX_POLL.safetyMs.
     // This inbox does not use skipPoll(): with SOCKET_ONLY it never polls, and one lost signal hid messages until a reload.
@@ -752,6 +764,7 @@ export class WaInbox implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     document.removeEventListener('visibilitychange', this.onVisible);
+    clearTimeout(this.idsOnlyTimer);
     this.mobileQuery.removeEventListener('change', this.onMobileChange);
     this.unread.viewingConversationId.set(null);
     this.subs.unsubscribe();
@@ -928,23 +941,81 @@ export class WaInbox implements OnInit, OnDestroy {
       next: r => {
         if (this.activeId() !== id) return;
         this.active.set(r.conversation);
-        const shown = new Set(this.messages().map(m => m.id));
-        const fresh = r.messages;
-        const added = fresh.filter(m => !shown.has(m.id));
-        if (fresh.length) {
-          this.messages.update(list => [
-            ...list.filter(m => !fresh.some(f => f.id === m.id || (!!m.client_uid && f.client_uid === m.client_uid))),
-            ...fresh,
-          ].sort((a, b) => (a.id < 0 ? Number.MAX_SAFE_INTEGER : a.id) - (b.id < 0 ? Number.MAX_SAFE_INTEGER : b.id)));
-          this.loadMedia(added);
-          const incoming = added.filter(m => m.direction === 'inbound' && m.type !== 'reaction').length;
-          if (this.atBottom()) this.scrollDown();
-          else this.newBelow.update(n => n + incoming);
-          if (incoming) this.markRead(id);
-        }
+        this.mergeFresh(id, r.messages);
         this.refreshStatuses(id);
       },
     });
+  }
+
+  /** Adds messages to the open chat (from the poll or straight from the socket): no duplicates, in order, scroll / badge, mark read. */
+  private mergeFresh(id: number, fresh: WaMessage[]): void {
+    if (!fresh.length || this.activeId() !== id) return;
+    const shown = new Set(this.messages().map(m => m.id));
+    const added = fresh.filter(m => !shown.has(m.id));
+    this.messages.update(list => [
+      ...list.filter(m => !fresh.some(f => f.id === m.id || (!!m.client_uid && f.client_uid === m.client_uid))),
+      ...fresh,
+    ].sort((a, b) => (a.id < 0 ? Number.MAX_SAFE_INTEGER : a.id) - (b.id < 0 ? Number.MAX_SAFE_INTEGER : b.id)));
+    this.loadMedia(added);
+    const incoming = added.filter(m => m.direction === 'inbound' && m.type !== 'reaction').length;
+    if (this.atBottom()) this.scrollDown();
+    else this.newBelow.update(n => n + incoming);
+    if (incoming) this.markRead(id);
+  }
+
+  /**
+   * A customer message pushed over the socket (private-whatsapp.{account}, `whatsapp.message`): shown in the open chat and the
+   * chat list at once, with no API call. A chat that is not in the list yet (first message) triggers one list read.
+   */
+  private onSocketMessage(data: { conversation_id: number; message: WaMessage & { hidden?: boolean }; conversation: Partial<WaConversation> }): void {
+    if (!data?.message || this.locked()) return;
+    this.lastPushAt = Date.now();
+    const id = data.conversation_id;
+    const { hidden, ...message } = data.message;
+
+    // Firebase mode sends ids only (no customer text): drop a deleted message, otherwise read what changed - at once, but once for a burst
+    if (!message.type) {
+      if (hidden) this.messages.update(list => list.filter(m => m.id !== message.id));
+      clearTimeout(this.idsOnlyTimer);
+      this.idsOnlyTimer = setTimeout(() => this.zone.run(() => { if (this.activeId() === id) this.pollThread(); this.loadList(true); }), 150);
+      return;
+    }
+
+    // the open chat: a new message is added, a changed one (delivery tick, failure, saved media) is replaced in place, a deleted one leaves
+    if (this.activeId() === id) {
+      if (hidden) this.messages.update(list => list.filter(m => m.id !== message.id));
+      else {
+        const before = this.messages().find(m => m.id === message.id);
+        this.mergeFresh(id, [{ ...message, starred: before?.starred ?? message.starred }]);
+      }
+    }
+
+    // the chat list: patch the row from the pushed summary; a chat that is not in the list yet (first message) is read once
+    const row = this.conversations().find(c => c.id === id);
+    if (!row) { this.loadList(true); return; }
+    const open = this.activeId() === id;
+    const summary = data.conversation;
+    const moved = !!summary.last_message_at && summary.last_message_at !== row.last_message_at;
+    const patched: WaConversation = {
+      ...row, ...summary,
+      unread_count: open && !document.hidden ? 0 : (summary.unread_count ?? row.unread_count),
+      window_open: message.direction === 'inbound' ? true : row.window_open,
+    };
+    this.conversations.update(list => moved ? [patched, ...list.filter(c => c.id !== id)] : list.map(c => (c.id === id ? patched : c)));
+  }
+
+  /** When the last socket push arrived: a "whatsapp changed" signal that comes with a push needs no API read. */
+  private lastPushAt = 0;
+  private idsOnlyTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * Signal that something WhatsApp changed on the server (also sent for chat-level changes a push does not carry: assigned, resolved,
+   * read elsewhere). Nothing to read when a push came with it. Without a push (it did not reach this page) the open chat and the
+   * list are read, so a message never waits for a tab change or a reload.
+   */
+  private onChangeSignal(): void {
+    if (this.locked() || Date.now() - this.lastPushAt < 2000) return;
+    this.sync();
   }
 
   // ------------------------------------------------------------------ test tool: reply as the customer

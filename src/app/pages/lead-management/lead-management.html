@@ -45,10 +45,12 @@
     (exportClick)="onExport($event)"
   ></app-common-filter-card>
 
-  <div class="lead-type-tabs d-flex flex-wrap gap-2" role="group" aria-label="Lead type">
+  <div class="lead-type-tabs" role="group" aria-label="Lead type">
     @for (tab of leadTypeTabs; track tab.value) {
-      <button type="button" class="btn btn-sm rounded-pill" [class.btn-primary]="leadType === tab.value" [class.btn-outline-secondary]="leadType !== tab.value"
-        [attr.aria-pressed]="leadType === tab.value" (click)="setLeadType(tab.value)">{{ tab.label }}</button>
+      <button type="button" class="lead-type-tab" [class.active]="leadType === tab.value"
+        [attr.aria-pressed]="leadType === tab.value" (click)="setLeadType(tab.value)">
+        <i class="bi {{ tab.icon }}" aria-hidden="true"></i><span>{{ tab.label }}</span>
+      </button>
     }
   </div>
 

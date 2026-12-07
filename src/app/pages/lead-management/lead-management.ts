@@ -83,6 +83,7 @@ export class LeadManagement implements OnInit {
     { label: 'Follow-ups Today', value: '0', trendText: 'Due today', trendDirection: 'neutral', icon: 'bi-arrow-repeat', iconVariant: 'blue' },
     { label: 'Overdue', value: '0', trendText: 'Missed follow-ups', trendDirection: 'neutral', icon: 'bi-exclamation-circle', iconVariant: 'orange' },
     { label: 'Not Contacted', value: '0', trendText: 'Never called', trendDirection: 'neutral', icon: 'bi-telephone-x', iconVariant: 'green' },
+    { label: 'Not Interested', value: '0', trendText: 'Marked invalid', trendDirection: 'neutral', icon: 'bi-hand-thumbs-down', iconVariant: 'red' },
     { label: 'Conversion Rate', value: '0%', trendText: 'Answered calls, last 30 days', trendDirection: 'neutral', icon: 'bi-graph-up-arrow', iconVariant: 'purple' },
   ];
 
@@ -117,10 +118,10 @@ export class LeadManagement implements OnInit {
   ];
 
   readonly leadTypeTabs = [
-    { value: '', label: 'All Leads' },
-    { value: 'website_enquiry', label: 'Website Enquiries' },
-    { value: 'whatsapp_enquiry', label: 'WhatsApp Enquiries' },
-    { value: 'meta_enquiry', label: 'Meta Enquiries' },
+    { value: '', label: 'All Leads', icon: 'bi-grid' },
+    { value: 'website_enquiry', label: 'Website Enquiries', icon: 'bi-globe2' },
+    { value: 'whatsapp_enquiry', label: 'WhatsApp Enquiries', icon: 'bi-whatsapp' },
+    { value: 'meta_enquiry', label: 'Meta Enquiries', icon: 'bi-meta' },
   ];
   leadType = '';
   private readonly leadTypeLabels: Record<string, string> = {
@@ -235,6 +236,7 @@ export class LeadManagement implements OnInit {
     this.setStat('Follow-ups Today', s.follow_ups_today ?? 0);
     this.setStat('Overdue', s.follow_ups_overdue ?? 0);
     this.setStat('Not Contacted', s.never_contacted ?? 0);
+    this.setStat('Not Interested', s.not_interested ?? 0);
     this.setStat('Conversion Rate', `${s.conversion_rate ?? 0}%`);
   }
 
