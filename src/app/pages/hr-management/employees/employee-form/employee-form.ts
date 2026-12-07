@@ -1,6 +1,6 @@
 import { PhoneInput } from '../../../../shared/directives/phone-input.directive';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
@@ -27,6 +27,37 @@ let designationCache: { name: string; slug?: string }[] | null = null;
   imports: [PhoneInput, CommonModule, FormsModule, MatDialogModule],
   templateUrl: './employee-form.html',
   styleUrl: '../../../../shared/styles/erp-dialog.scss',
+  styles: [`
+    .desig-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer;
+      padding:9px 12px 9px 38px;min-height:40px;font:inherit;color:var(--text-primary,#1f2937);background:var(--app-surface-bg,#fff);
+      border:1px solid var(--border-soft-strong,#d1d5db);border-radius:10px;transition:border-color .15s,box-shadow .15s}
+    .desig-trigger:hover{border-color:var(--primary-border-strong,var(--primary,#4f46e5))}
+    .desig-trigger.open,.desig-trigger:focus-visible{outline:none;border-color:var(--primary,#4f46e5);box-shadow:0 0 0 3px var(--primary-soft,rgba(79,70,229,.15))}
+    .desig-trigger.is-invalid{border-color:#dc3545}
+    .desig-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .desig-value.placeholder{color:var(--text-muted,#9ca3af)}
+    .desig-arrow{font-size:.8rem;color:var(--text-muted,#9ca3af);transition:transform .2s}
+    .desig-trigger.open .desig-arrow{transform:rotate(180deg)}
+    .desig-backdrop{position:fixed;inset:0;z-index:1050}
+    .desig-panel{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:1051;background:var(--app-surface-bg,#fff);
+      border:1px solid var(--border-soft-strong,#e5e7eb);border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18);overflow:hidden;animation:desigIn .12s ease-out}
+    @keyframes desigIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+    .desig-search{position:relative;padding:10px;border-bottom:1px solid var(--border-soft-strong,#eef0f3)}
+    .desig-search>i.bi-search{position:absolute;left:22px;top:50%;transform:translateY(-50%);color:var(--text-muted,#9ca3af)}
+    .desig-search input{width:100%;padding:8px 30px 8px 34px;border:1px solid var(--border-soft-strong,#d1d5db);border-radius:8px;font:inherit;background:transparent;color:inherit}
+    .desig-search input:focus{outline:none;border-color:var(--primary,#4f46e5);box-shadow:0 0 0 3px var(--primary-soft,rgba(79,70,229,.15))}
+    .desig-clear{position:absolute;right:18px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--text-muted,#9ca3af);cursor:pointer;padding:4px}
+    .desig-list{max-height:260px;overflow-y:auto;padding:6px;scrollbar-width:thin}
+    .desig-opt{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:.9rem}
+    .desig-opt.active{background:var(--primary-soft,rgba(79,70,229,.08))}
+    .desig-opt.selected{color:var(--primary,#4f46e5);font-weight:600}
+    .desig-avatar{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:600;
+      background:var(--primary-soft,rgba(79,70,229,.12));color:var(--primary,#4f46e5)}
+    .desig-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .desig-check{color:var(--primary,#4f46e5)}
+    .desig-empty{padding:22px 12px;text-align:center;color:var(--text-muted,#9ca3af);font-size:.88rem}
+    .desig-foot{padding:6px 12px;font-size:.75rem;color:var(--text-muted,#9ca3af);border-top:1px solid var(--border-soft-strong,#eef0f3);background:rgba(127,127,127,.04)}
+  `],
 })
 export class EmployeeForm implements OnInit {
   private readonly api = inject(ApiDataService);
@@ -77,6 +108,39 @@ export class EmployeeForm implements OnInit {
 
   readonly employeeTypes = EMPLOYEE_TYPES;
   /** Designation options are the login roles. */
+  // ---- Designation picker (searchable dropdown) ----
+  readonly desigOpen = signal(false);
+  readonly desigQuery = signal('');
+  readonly desigActive = signal(0);
+  private readonly desigSearch = viewChild<ElementRef<HTMLInputElement>>('desigSearch');
+  readonly filteredRoles = computed(() => {
+    const q = this.desigQuery().trim().toLowerCase();
+    const all = this.roles();
+    return q ? all.filter(r => r.toLowerCase().includes(q)) : all;
+  });
+  toggleDesig(): void { if (this.desigOpen()) this.closeDesig(); else this.openDesig(); }
+  openDesig(): void {
+    this.desigQuery.set('');
+    this.desigActive.set(Math.max(this.roles().indexOf(this.model.designation), 0));
+    this.desigOpen.set(true);
+    setTimeout(() => { this.desigSearch()?.nativeElement.focus(); this.scrollActive(); });
+  }
+  closeDesig(): void { this.desigOpen.set(false); }
+  pickDesig(r: string): void { this.model.designation = r; this.closeDesig(); }
+  private scrollActive(): void { document.querySelector('.desig-opt.active')?.scrollIntoView({ block: 'nearest' }); }
+  onDesigKey(e: KeyboardEvent): void {
+    if (!this.desigOpen()) {
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); this.openDesig(); }
+      return;
+    }
+    const list = this.filteredRoles();
+    if (e.key === 'ArrowDown') { e.preventDefault(); this.desigActive.set(Math.min(this.desigActive() + 1, list.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); this.desigActive.set(Math.max(this.desigActive() - 1, 0)); }
+    else if (e.key === 'Enter') { e.preventDefault(); const r = list[this.desigActive()]; if (r) this.pickDesig(r); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.closeDesig(); }
+    else return;
+    setTimeout(() => this.scrollActive());
+  }
   readonly roles = signal<string[]>([]);
   /** True until the first role list is in (the dropdown says "Loading…" meanwhile). */
   readonly rolesLoading = signal(true);

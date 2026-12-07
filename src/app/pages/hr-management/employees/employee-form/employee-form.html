@@ -135,13 +135,33 @@
         <div class="form-field">
           <label for="em-desig">Designation <span>*</span></label>
           <div class="input-wrap"><i class="bi bi-person-workspace"></i>
-            <select id="em-desig" name="designation" required [(ngModel)]="model.designation" #desig="ngModel" [class.is-invalid]="submitted() && desig.invalid">
-              <option value="">{{ rolesLoading() && !roles().length ? 'Loading designations…' : 'Select designation' }}</option>
-              @for (r of roles(); track r) { <option [value]="r">{{ r }}</option> }
-            </select>
-            <i class="bi bi-chevron-down select-arrow"></i>
+            <button type="button" id="em-desig" class="desig-trigger" [class.is-invalid]="submitted() && !model.designation" [class.open]="desigOpen()" (click)="toggleDesig()" (keydown)="onDesigKey($event)" aria-haspopup="listbox" [attr.aria-expanded]="desigOpen()">
+              <span class="desig-value" [class.placeholder]="!model.designation">{{ model.designation || (rolesLoading() && !roles().length ? 'Loading designations…' : 'Select designation') }}</span>
+              <i class="bi bi-chevron-down desig-arrow"></i>
+            </button>
+            @if (desigOpen()) {
+              <div class="desig-backdrop" (click)="closeDesig()"></div>
+              <div class="desig-panel" role="listbox">
+                <div class="desig-search"><i class="bi bi-search"></i>
+                  <input #desigSearch type="text" placeholder="Search designation…" autocomplete="off" name="desigSearch" [ngModel]="desigQuery()" (ngModelChange)="desigQuery.set($event); desigActive.set(0)" (keydown)="onDesigKey($event)" />
+                  @if (desigQuery()) { <button type="button" class="desig-clear" (click)="desigQuery.set(''); desigActive.set(0)" aria-label="Clear search"><i class="bi bi-x-lg"></i></button> }
+                </div>
+                <div class="desig-list">
+                  @for (r of filteredRoles(); track r; let i = $index) {
+                    <div class="desig-opt" role="option" [class.selected]="r === model.designation" [class.active]="i === desigActive()" [attr.aria-selected]="r === model.designation" (mouseenter)="desigActive.set(i)" (click)="pickDesig(r)">
+                      <span class="desig-avatar">{{ r.charAt(0).toUpperCase() }}</span>
+                      <span class="desig-name">{{ r }}</span>
+                      @if (r === model.designation) { <i class="bi bi-check2 desig-check"></i> }
+                    </div>
+                  } @empty {
+                    <div class="desig-empty">No designation matches "{{ desigQuery() }}"</div>
+                  }
+                </div>
+                <div class="desig-foot">{{ filteredRoles().length }} of {{ roles().length }} designations</div>
+              </div>
+            }
           </div>
-          @if (submitted() && desig.invalid) { <small class="error-text">Designation is required.</small> }
+          @if (submitted() && !model.designation) { <small class="error-text">Designation is required.</small> }
         </div>
         <div class="form-field">
           <label for="em-dept">Department</label>
