@@ -57,6 +57,8 @@ export interface AuthScope {
   can_switch: boolean;
   /** Sees every branch / franchise (the "Header Branch / Franchise Filter" action). */
   all_access?: boolean;
+  /** View types the header offers (Dashboard "View: ..." actions): ['branch'] or ['franchise']; null = no limit. */
+  types?: string[] | null;
   /** The login's main branch / franchise (null = none assigned). */
   unit: { id: number; name: string; code: string; type: UnitType | string } | null;
 }

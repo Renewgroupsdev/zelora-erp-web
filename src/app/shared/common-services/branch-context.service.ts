@@ -48,12 +48,23 @@ export class BranchContextService {
     const user = this.auth.currentUser();
     return !!(this.options.scope()?.all_access ?? user?.scope?.all_access);
   });
+  /** Types the Dashboard "View" permissions limit the header to (null = no limit). */
+  readonly allowedTypes = computed<ScopeType[] | null>(() => {
+    const user = this.auth.currentUser();
+    const t = this.options.scope()?.types ?? user?.scope?.types ?? null;
+    return t && t.length ? (t as ScopeType[]) : null;
+  });
   /** The login's own branch / franchise (what a login without the permission is held to). */
   readonly ownUnit = computed(() => this.auth.currentUser()?.scope?.unit ?? this.options.scope()?.unit ?? null);
 
   /** What is in force: the picked filter, or the login's own unit when it may not switch. */
   readonly selection = computed<ScopeSelection>(() => {
-    if (this.canSwitch()) return this.picked();
+    if (this.canSwitch()) {
+      const p = this.picked();
+      const only = this.allowedTypes();
+      // A saved / default choice outside the allowed View types falls back to the first allowed one.
+      return only && !only.includes(p.type) ? { type: only[0], id: null } : p;
+    }
     const own = this.ownUnit();
     return own ? { type: own.type === 'franchise' ? 'franchise' : 'branch', id: own.id } : ALL;
   });

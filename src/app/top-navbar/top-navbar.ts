@@ -164,7 +164,11 @@ export class TopNavbar {
    * branches / franchises only the types it has, and "All" means all of its own.
    */
   readonly availableScopeTypes = computed<ScopeTypeInfo[]>(() => {
-    if (this.branchContext.allAccess()) return this.scopeTypes;
+    if (this.branchContext.allAccess()) {
+      // Dashboard "View" permissions: Branch only / Franchise only (no "All" row).
+      const only = this.branchContext.allowedTypes();
+      return only ? this.scopeTypes.filter(t => only.includes(t.value)) : this.scopeTypes;
+    }
     const has = { branch: this.branchOptions.branches().length > 0, franchise: this.branchOptions.franchises().length > 0 };
     return this.scopeTypes
       .filter(t => t.value === 'all' || has[t.value as 'branch' | 'franchise'])
