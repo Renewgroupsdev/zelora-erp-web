@@ -866,7 +866,7 @@ export class WaInbox implements OnInit, OnDestroy {
   }
 
   loadList(quiet = false): void {
-    if (this.locked()) return;
+    if (this.locked() || !this.auth.isAuthenticated()) return;
     if (!quiet) this.listLoading.set(true);
     this.api.conversations({
       account_id: this.ctx.accountId(), phone_number_id: this.ctx.phoneNumberId(), filter: this.filter(), search: this.search(), per_page: 60,
@@ -938,7 +938,7 @@ export class WaInbox implements OnInit, OnDestroy {
 
   private pollThread(): void {
     const id = this.activeId();
-    if (!id || this.threadLoading() || this.locked()) return;
+    if (!id || this.threadLoading() || this.locked() || !this.auth.isAuthenticated()) return;
     const last = [...this.messages()].reverse().find(m => m.id > 0);
     this.api.conversationMessages(id, last ? { after_id: last.id } : {}).subscribe({
       next: r => {
