@@ -198,19 +198,33 @@
                   @if (c.last_message_direction === 'outbound') { <i class="bi bi-check2-all"></i> }
                   {{ c.last_message_preview || 'Tap to start chatting' }}
                 </span>
-                @if (c.unread_count) { <span class="unread-badge">{{ c.unread_count }}</span> }
+                @if (c.muted) { <i class="bi bi-volume-mute-fill row-ico" [title]="muteLabel(c)"></i> }
+                @if (c.favourite) { <i class="bi bi-heart-fill row-ico fav" title="Favourite"></i> }
+                @if (c.unread_count) { <span class="unread-badge" [class.muted]="c.muted">{{ c.unread_count }}</span> }
                 @else if (c.status === 'pending') { <span class="tag-mini" title="Pending">P</span> }
-                @if (canDelete()) {
-                  <button type="button" class="row-more" [class.on]="listMenuFor() === c.id" (click)="$event.stopPropagation(); listMenuFor.set(listMenuFor() === c.id ? null : c.id); menuFor.set(null)" (keydown.enter)="$event.stopPropagation()" title="Chat menu" aria-label="Chat menu" [attr.aria-expanded]="listMenuFor() === c.id"><i class="bi bi-chevron-down"></i></button>
-                }
+                @if (c.pinned) { <i class="bi bi-pin-angle-fill row-ico" title="Pinned"></i> }
+                <button type="button" class="row-more" [class.on]="listMenuFor() === c.id" (click)="$event.stopPropagation(); listMenuFor.set(listMenuFor() === c.id ? null : c.id); muteMenuFor.set(null); menuFor.set(null)" (keydown.enter)="$event.stopPropagation()" title="Chat menu" aria-label="Chat menu" [attr.aria-expanded]="listMenuFor() === c.id"><i class="bi bi-chevron-down"></i></button>
               </div>
               @if (listMenuFor() === c.id) {
                 <div class="row-menu" role="menu" (click)="$event.stopPropagation()">
-                  <button type="button" role="menuitem" class="danger" (click)="askDeleteChat(c)"><i class="bi bi-trash3"></i> Delete chat</button>
+                  @if (muteMenuFor() === c.id) {
+                    <div class="menu-title">Mute notifications for…</div>
+                    <button type="button" role="menuitem" (click)="setFlag(c, { muted: '8h' }, 'Muted for 8 hours')">8 hours</button>
+                    <button type="button" role="menuitem" (click)="setFlag(c, { muted: '1w' }, 'Muted for 1 week')">1 week</button>
+                    <button type="button" role="menuitem" (click)="setFlag(c, { muted: 'always' }, 'Muted')">Always</button>
+                  } @else {
+                    <button type="button" role="menuitem" (click)="setFlag(c, { archived: !c.archived }, c.archived ? 'Chat unarchived' : 'Chat archived')"><i class="bi" [class.bi-archive]="!c.archived" [class.bi-box-arrow-up]="c.archived"></i> {{ c.archived ? 'Unarchive' : 'Archive' }}</button>
+                    @if (c.muted) { <button type="button" role="menuitem" (click)="setFlag(c, { muted: null }, 'Notifications on')"><i class="bi bi-volume-up"></i> Unmute</button> }
+                    @else { <button type="button" role="menuitem" (click)="muteMenuFor.set(c.id)"><i class="bi bi-volume-mute"></i> Mute notifications</button> }
+                    @if (!c.archived) { <button type="button" role="menuitem" (click)="setFlag(c, { pinned: !c.pinned }, c.pinned ? 'Chat unpinned' : 'Chat pinned')"><i class="bi" [class.bi-pin-angle]="!c.pinned" [class.bi-pin-angle-fill]="c.pinned"></i> {{ c.pinned ? 'Unpin chat' : 'Pin chat' }}</button> }
+                    <button type="button" role="menuitem" (click)="setFlag(c, { favourite: !c.favourite }, c.favourite ? 'Removed from favourites' : 'Added to favourites')"><i class="bi" [class.bi-heart]="!c.favourite" [class.bi-heart-fill]="c.favourite"></i> {{ c.favourite ? 'Remove from favourites' : 'Add to favourites' }}</button>
+                    @if (canDelete()) { <button type="button" role="menuitem" class="danger" (click)="askDeleteChat(c)"><i class="bi bi-trash3"></i> Delete chat</button> }
+                  }
                 </div>
               }
               <div class="chat-meta">
                 @if (sourceLabel(c); as src) { <span class="src-badge" [attr.data-src]="c.lead_source">{{ src }}</span> }
+                @for (t of (c.contact?.tags ?? []).slice(0, 2); track t) { <span class="label-chip sm">{{ t }}</span> }
                 <span>+{{ c.contact?.wa_id }}</span>
                 <span><i class="bi bi-whatsapp"></i> {{ c.phone_number?.display_phone_number }}</span>
                 @if (c.assigned_user) { <span><i class="bi bi-person-fill"></i> {{ c.assigned_user.name }}</span> }
@@ -258,6 +272,8 @@
               <button type="button" role="menuitem" (click)="closePopups(); showDetails.set(true)"><i class="bi bi-info-circle"></i> Contact info</button>
               <button type="button" role="menuitem" (click)="closePopups(); chatSearchOpen() || toggleChatSearch()"><i class="bi bi-search"></i> Search</button>
               <button type="button" role="menuitem" (click)="startMsgSelect()"><i class="bi bi-check2-square"></i> Select messages</button>
+              <button type="button" role="menuitem" (click)="exportChat('txt')"><i class="bi bi-file-earmark-text"></i> Export chat (text)</button>
+              <button type="button" role="menuitem" (click)="exportChat('csv')"><i class="bi bi-file-earmark-spreadsheet"></i> Export chat (Excel / CSV)</button>
               <button type="button" role="menuitem" (click)="closeChat()"><i class="bi bi-x-circle"></i> Close chat</button>
               @if (canRename() || canDelete()) { <hr /> }
               @if (canRename()) { <button type="button" role="menuitem" (click)="askBlock()"><i class="bi bi-slash-circle"></i> {{ active()?.contact?.blocked ? 'Unblock' : 'Block' }}</button> }
@@ -330,6 +346,8 @@
                     @if (canReply(m)) { <button type="button" (click)="reply(m)"><i class="bi bi-reply"></i> Reply</button> }
                     @if (canSend() && m.wamid && !isSim(m) && windowLabel().open) { <button type="button" (click)="reactFor.set(m.id); menuFor.set(null)"><i class="bi bi-emoji-smile"></i> React</button> }
                     <button type="button" (click)="toggleStar(m)"><i class="bi" [class.bi-star]="!m.starred" [class.bi-star-fill]="m.starred"></i> {{ m.starred ? 'Unstar' : 'Star' }}</button>
+                    @if (canForward(m)) { <button type="button" (click)="openForward(m)"><i class="bi bi-forward"></i> Forward</button> }
+                    @if (canRetry(m)) { <button type="button" (click)="retry(m)"><i class="bi bi-arrow-repeat"></i> Retry</button> }
                     @if (m.body || m.button_text) { <button type="button" (click)="copy(m)"><i class="bi bi-copy"></i> Copy</button> }
                     @if (m.media) { <button type="button" (click)="download(m)"><i class="bi bi-download"></i> Download</button> }
                     @if (m.direction === 'outbound') { <button type="button" (click)="infoFor.set(m); closePopups()"><i class="bi bi-info-circle"></i> Message info</button> }
@@ -383,11 +401,12 @@
                   <span class="spacer" [class.out]="m.direction === 'outbound'"></span>
                 }
                 @if (m.type === 'template' && m.content?.footer) { <div class="t-foot">{{ m.content.footer }}</div> }
-                @if (m.error) { <div class="err"><i class="bi bi-exclamation-circle-fill"></i> {{ m.error.title }}</div> }
+                @if (m.error) { <div class="err"><i class="bi bi-exclamation-circle-fill"></i> {{ m.error.title }} @if (canRetry(m)) { <button type="button" class="retry-btn" (click)="retry(m)"><i class="bi bi-arrow-repeat"></i> Retry</button> }</div> }
 
                 <span class="meta" [class.on-media]="timeOnMedia(m)">
                   @if (m.starred) { <i class="bi bi-star-fill star-mark" title="Starred"></i> }
                   @if (m.source === 'automation' || m.source === 'chatbot') { <i class="bi bi-robot" [title]="m.source === 'chatbot' ? 'Chat bot' : 'Automatic'"></i> }
+                  @if (m.edited_at) { <span class="edited-tag">Edited</span> }
                   <time>{{ (m.timestamp ?? m.created_at) | date: 'h:mm a' }}</time>
                   @if (m.direction === 'outbound') { <i class="bi tick" [class]="tick$(m).icon + ' ' + tick$(m).cls" [title]="tick$(m).title"></i> }
                 </span>
@@ -570,6 +589,26 @@
           <button type="button" class="ico" [class.on]="emojiOpen()" (click)="emojiOpen.set(!emojiOpen()); attachOpen.set(false)" [disabled]="!windowLabel().open" title="Emoji" aria-label="Emoji"><i class="bi bi-emoji-smile"></i></button>
           <button type="button" class="ico" [class.on]="attachOpen()" (click)="attachOpen.set(!attachOpen()); emojiOpen.set(false)" title="Attach" aria-label="Attach"><i class="bi bi-plus-lg"></i></button>
           <button type="button" class="ico" [class.on]="templatePanel()" (click)="$event.stopPropagation(); templatePanel() ? templatePanel.set(false) : openTemplates()" title="Send a template" aria-label="Send a template"><i class="bi bi-file-earmark-richtext"></i></button>
+          @if (canAi()) {
+            <span class="ai-wrap" (click)="$event.stopPropagation()">
+              <button type="button" class="ico" [class.on]="aiMenu()" (click)="aiMenu.set(!aiMenu()); emojiOpen.set(false); attachOpen.set(false)" [disabled]="aiBusy()" title="AI writing assistant" aria-label="AI writing assistant">
+                @if (aiBusy()) { <span class="ai-spin"></span> } @else { <i class="bi bi-stars"></i> }
+              </button>
+              @if (aiMenu()) {
+                <div class="ai-menu" role="menu">
+                  <button type="button" role="menuitem" (click)="aiAssist('reply')"><i class="bi bi-reply"></i> Suggest a reply</button>
+                  <button type="button" role="menuitem" (click)="aiAssist('followup')"><i class="bi bi-arrow-repeat"></i> Follow-up message</button>
+                  <button type="button" role="menuitem" (click)="aiAssist('summarize')"><i class="bi bi-card-text"></i> Summarize this chat</button>
+                  @if (text.trim()) {
+                    <div class="ai-sep">Rewrite my message</div>
+                    @for (t of aiTones; track t.key) { <button type="button" role="menuitem" (click)="aiAssist('rewrite', { tone: t.key })"><i class="bi bi-magic"></i> {{ t.label }}</button> }
+                    <div class="ai-sep">Translate my message</div>
+                    @for (l of aiLanguages; track l) { <button type="button" role="menuitem" (click)="aiAssist('translate', { language: l })"><i class="bi bi-translate"></i> {{ l }}</button> }
+                  }
+                </div>
+              }
+            </span>
+          }
           @if (canBot()) {
             <button type="button" class="ico" [class.on]="botPanel()" (click)="$event.stopPropagation(); botPanel() ? botPanel.set(false) : openBot()" title="Send chat bot message" aria-label="Send chat bot message"><i class="bi bi-robot"></i></button>
           }
@@ -733,6 +772,20 @@
           </dl>
         </section>
 
+        <!-- customer labels -->
+        <section class="info-card">
+          <h3 class="info-title">Labels</h3>
+          <div class="labels">
+            @for (t of active()?.contact?.tags ?? []; track t) {
+              <span class="label-chip">{{ t }}@if (canRename()) { <button type="button" (click)="removeLabel(t)" [attr.aria-label]="'Remove label ' + t"><i class="bi bi-x"></i></button> }</span>
+            } @empty { <span class="muted">No labels yet</span> }
+          </div>
+          @if (canRename()) {
+            <div class="label-new"><input type="text" maxlength="30" [(ngModel)]="labelText" (keydown.enter)="addLabel()" placeholder="Add a label (e.g. VIP, Hair PRP)" aria-label="New label" />
+              <button type="button" (click)="addLabel()" [disabled]="!labelText.trim()" aria-label="Add label"><i class="bi bi-plus-lg"></i></button></div>
+          }
+        </section>
+
         <!-- assignment -->
         <section class="info-card">
           <h3 class="info-title">Assigned to</h3>
@@ -839,6 +892,56 @@
 
   <!-- message info -->
   <!-- WhatsApp-style delete confirm -->
+  @if (aiSummary(); as summary) {
+    <div class="overlay" (click)="aiSummary.set(null)">
+      <div class="del-dialog" role="dialog" aria-modal="true" aria-label="Chat summary" (click)="$event.stopPropagation()">
+        <h3><i class="bi bi-stars"></i> Chat summary</h3>
+        <p class="ai-summary">{{ summary }}</p>
+        <div class="btns"><button type="button" class="del-btn ghost" (click)="aiSummary.set(null)">Close</button><button type="button" class="del-btn" (click)="addSummaryNote(summary)">Save as note</button></div>
+      </div>
+    </div>
+  }
+
+  @if (forwardMsg(); as fm) {
+    <div class="overlay" (click)="forwardMsg.set(null)">
+      <div class="fwd-dialog" role="dialog" aria-modal="true" aria-label="Forward message to" (click)="$event.stopPropagation()">
+        <div class="fwd-head"><button type="button" class="ico" (click)="forwardMsg.set(null)" aria-label="Close"><i class="bi bi-x-lg"></i></button><h3>Forward message to</h3></div>
+        <div class="fwd-search"><i class="bi bi-search"></i><input type="search" placeholder="Search name or number" [ngModel]="forwardQuery()" (ngModelChange)="forwardQuery.set($event)" name="fwdSearch" /></div>
+        <ul class="fwd-list">
+          @for (t of forwardTargets(); track t.id) {
+            <li (click)="toggleForwardPick(t.id)" [class.on]="forwardPick().includes(t.id)">
+              <span class="pick" [class.on]="forwardPick().includes(t.id)"><i class="bi bi-check-lg"></i></span>
+              <span class="avatar sm" [style.background]="avatarColor(t.contact?.wa_id)">{{ initials(t.contact?.name) || '#' }}</span>
+              <span class="fwd-name"><strong>{{ t.contact?.name }}</strong><small>+{{ t.contact?.wa_id }}</small></span>
+              @if (!t.window_open) { <small class="fwd-closed" title="24-hour reply window closed">window closed</small> }
+            </li>
+          } @empty { <li class="fwd-empty">No chats found</li> }
+        </ul>
+        <div class="fwd-foot">
+          <span class="fwd-preview">{{ fm.body || fm.media?.filename || fm.type }}</span>
+          <button type="button" class="edit-ok" (click)="sendForward()" [disabled]="!forwardPick().length || forwarding()" aria-label="Forward"><i class="bi bi-send-fill"></i></button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (editing(); as em) {
+    <div class="overlay" (click)="closeEdit()">
+      <div class="edit-dialog" role="dialog" aria-modal="true" aria-label="Edit message" (click)="$event.stopPropagation(); editEmojiOpen.set(false)">
+        <div class="edit-head"><button type="button" class="ico" (click)="closeEdit()" aria-label="Close"><i class="bi bi-x-lg"></i></button><h3>Edit message</h3></div>
+        <div class="edit-preview"><div class="edit-bubble">{{ em.body }}<span class="edit-time">{{ (em.sent_at || em.created_at) | date: 'HH:mm' }}</span></div></div>
+        <div class="edit-row">
+          <textarea #editBox rows="1" [(ngModel)]="editText" placeholder="Type a message" (keydown.enter)="$event.preventDefault(); saveEdit()" (keydown.escape)="closeEdit()"></textarea>
+          <button type="button" class="ico" (click)="$event.stopPropagation(); editEmojiOpen.set(!editEmojiOpen())" aria-label="Emoji"><i class="bi bi-emoji-smile"></i></button>
+          <button type="button" class="edit-ok" (click)="saveEdit()" [disabled]="!editChanged()" aria-label="Send edited message"><i class="bi bi-check-lg"></i></button>
+        </div>
+        @if (editEmojiOpen()) { <div class="edit-emoji" (click)="$event.stopPropagation()"><app-wa-emoji-picker (picked)="addEditEmoji($event)" /></div> }
+        <label class="edit-also"><input type="checkbox" [(ngModel)]="editAlsoSend" /> Also send the new text to the customer</label>
+        <p class="edit-note"><i class="bi bi-info-circle"></i> The message shows as "Edited" in the inbox. WhatsApp Business cannot change a message already on the customer's phone.</p>
+      </div>
+    </div>
+  }
+
   @if (confirmDelete(); as d) {
     <div class="overlay" (click)="confirmDelete.set(null)">
       <div class="del-dialog" role="alertdialog" aria-modal="true" [attr.aria-label]="d.kind === 'chat' ? 'Delete this chat?' : 'Delete message?'" (click)="$event.stopPropagation()">

@@ -1,0 +1,138 @@
+<div class="ai" [class.show-chat]="!listOpen()">
+  <!-- chats of this user -->
+  <aside class="ai-list" aria-label="AI chats">
+    <header>
+      <h2><i class="bi bi-stars"></i> AI Assistant</h2>
+      <button type="button" class="ico" (click)="newChat()" [disabled]="generating()" title="New AI chat" aria-label="New AI chat"><i class="bi bi-pencil-square"></i></button>
+    </header>
+    <div class="ai-search"><i class="bi bi-search"></i><input type="search" placeholder="Search AI chats" [ngModel]="query" (ngModelChange)="onSearch($event)" aria-label="Search AI chats" /></div>
+    <ul>
+      @if (chatsLoading() && !chats().length) {
+        @for (i of [1, 2, 3, 4]; track i) { <li class="row skel"><span class="av"></span><span class="wa-skeleton line"></span></li> }
+      } @else {
+        @for (c of chats(); track c.id) {
+          <li class="row" [class.on]="activeId() === c.id" (click)="open(c.id)">
+            <span class="av"><i class="bi bi-stars"></i></span>
+            <div class="row-body">
+              @if (renaming() === c.id) {
+                <input class="rename" [(ngModel)]="renameText" (click)="$event.stopPropagation()" (keydown.enter)="saveRename(c)" (keydown.escape)="renaming.set(null)" (blur)="saveRename(c)" autofocus />
+              } @else {
+                <div class="row-top"><strong>{{ c.title }}</strong><time>{{ when(c.last_message_at) }}</time></div>
+                <div class="row-sub">{{ c.preview || 'No messages yet' }}</div>
+              }
+            </div>
+            <button type="button" class="row-more" (click)="$event.stopPropagation(); menuFor.set(menuFor() === c.id ? null : c.id)" aria-label="Chat menu"><i class="bi bi-three-dots-vertical"></i></button>
+            @if (menuFor() === c.id) {
+              <div class="menu" (click)="$event.stopPropagation()">
+                <button type="button" (click)="startRename(c)"><i class="bi bi-pencil"></i> Rename</button>
+                <button type="button" (click)="confirm.set({ kind: 'clear', chat: c }); menuFor.set(null)"><i class="bi bi-eraser"></i> Clear chat</button>
+                <button type="button" class="danger" (click)="confirm.set({ kind: 'delete', chat: c }); menuFor.set(null)"><i class="bi bi-trash3"></i> Delete chat</button>
+              </div>
+            }
+          </li>
+        } @empty {
+          <li class="empty">{{ query ? 'No AI chats match your search.' : 'Start your first AI chat.' }}</li>
+        }
+      }
+    </ul>
+  </aside>
+
+  <!-- conversation -->
+  <section class="ai-chat" aria-label="AI conversation">
+    <header class="ai-head">
+      <button type="button" class="ico back" (click)="listOpen.set(true)" aria-label="Back to chats"><i class="bi bi-arrow-left"></i></button>
+      <span class="av lg"><i class="bi bi-stars"></i></span>
+      <div class="ai-title"><strong>{{ name() }}</strong><small>{{ active()?.title || 'Your personal AI assistant' }}</small></div>
+      @if (active() && (config()?.models?.length ?? 0) > 1) {
+        <select class="model" [ngModel]="active()?.model" (ngModelChange)="setModel($event)" [disabled]="generating()" aria-label="AI model">
+          @for (m of config()!.models; track m) { <option [value]="m">{{ m }}</option> }
+        </select>
+      }
+      @if (active()) {
+        <button type="button" class="ico" (click)="confirm.set({ kind: 'clear', chat: active()! })" [disabled]="generating() || !messages().length" title="Clear chat" aria-label="Clear chat"><i class="bi bi-eraser"></i></button>
+      }
+    </header>
+
+    @if (config() && !config()!.configured) {
+      <div class="banner"><i class="bi bi-exclamation-triangle"></i> The AI assistant is not connected yet. An admin must add the provider key (<b>AI_API_KEY</b>) in the server settings.</div>
+    }
+
+    <div class="thread" #thread>
+      @if (threadLoading()) {
+        <div class="center"><span class="dots"><i></i><i></i><i></i></span></div>
+      } @else if (!messages().length && !generating()) {
+        <div class="welcome">
+          <span class="av xl"><i class="bi bi-stars"></i></span>
+          <h3>{{ name() }}</h3>
+          <p>Your assistant for customer replies, translations, summaries and marketing messages.</p>
+          <p class="note"><i class="bi bi-info-circle"></i> Independent AI assistant ({{ config()?.provider }}). Check important facts before sending to customers.</p>
+          <div class="chips">
+            @for (s of config()?.suggestions ?? []; track s) { <button type="button" (click)="useSuggestion(s)" [disabled]="!canSend()">{{ s }}</button> }
+          </div>
+        </div>
+      } @else {
+        @for (m of messages(); track m.id) {
+          <div class="msg" [class.me]="m.role === 'user'" [class.failed]="m.status === 'failed'">
+            <div class="bubble">
+              @if (m.attachments.length) {
+                <div class="atts">@for (a of m.attachments; track $index) { <span class="att"><i class="bi" [class.bi-image]="a.kind === 'image'" [class.bi-file-earmark-text]="a.kind === 'document'"></i> {{ a.name }}</span> }</div>
+              }
+              @if (m.status === 'failed') { <div class="err"><i class="bi bi-exclamation-circle-fill"></i> {{ m.error || 'The assistant could not answer.' }}</div> }
+              @else if (m.role === 'assistant') { <div class="md" [innerHTML]="md(m.content)"></div> }
+              @else { <div class="plain">{{ m.content }}</div> }
+              @if (m.status === 'stopped') { <div class="stopped">Stopped</div> }
+              <time>{{ when(m.created_at) }}</time>
+            </div>
+            @if (m.role === 'assistant') {
+              <div class="actions">
+                @if (m.content) { <button type="button" (click)="copy(m)" title="Copy"><i class="bi bi-copy"></i></button> }
+                @if (m.id === lastAssistantId() && !generating()) { <button type="button" (click)="regenerate()" title="Regenerate response"><i class="bi bi-arrow-repeat"></i></button> }
+              </div>
+            }
+          </div>
+        }
+        @if (generating()) {
+          <div class="msg">
+            <div class="bubble">
+              @if (live()) { <div class="md" [innerHTML]="md(live())"></div> } @else { <span class="dots"><i></i><i></i><i></i></span> }
+            </div>
+          </div>
+        }
+      }
+    </div>
+
+    <footer class="composer">
+      @if (files().length) {
+        <div class="files">
+          @for (f of files(); track $index) {
+            <span class="file">
+              @if (previewUrl(f); as url) { <img [src]="url" alt="" /> } @else { <i class="bi bi-file-earmark-text"></i> }
+              <span class="fname">{{ f.name }}</span>
+              <button type="button" (click)="removeFile($index)" aria-label="Remove file"><i class="bi bi-x"></i></button>
+            </span>
+          }
+        </div>
+      }
+      <div class="row-in">
+        <input #file type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.csv,.json,.log" (change)="pickFiles(file)" />
+        <button type="button" class="ico" (click)="file.click()" [disabled]="generating()" title="Attach image or document" aria-label="Attach"><i class="bi bi-paperclip"></i></button>
+        <textarea #box rows="1" [(ngModel)]="text" (input)="grow()" (keydown)="onKey($event)" [disabled]="!config()?.configured" placeholder="Ask {{ name() }} anything" aria-label="Message the AI assistant"></textarea>
+        @if (generating()) {
+          <button type="button" class="send stop" (click)="stop()" title="Stop generating" aria-label="Stop generating"><i class="bi bi-stop-fill"></i></button>
+        } @else {
+          <button type="button" class="send" (click)="send()" [disabled]="!canSend() || (!text.trim() && !files().length)" title="Send" aria-label="Send"><i class="bi bi-send-fill"></i></button>
+        }
+      </div>
+    </footer>
+  </section>
+</div>
+
+@if (confirm(); as w) {
+  <div class="overlay" (click)="confirm.set(null)">
+    <div class="dialog" role="alertdialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h3>{{ w.kind === 'delete' ? 'Delete this AI chat?' : 'Clear this AI chat?' }}</h3>
+      <p>{{ w.kind === 'delete' ? '"' + w.chat.title + '" and all its messages will be removed.' : 'All messages of "' + w.chat.title + '" will be removed. The chat stays.' }}</p>
+      <div class="btns"><button type="button" class="ghost" (click)="confirm.set(null)">Cancel</button><button type="button" class="go" (click)="doConfirm()">{{ w.kind === 'delete' ? 'Delete' : 'Clear' }}</button></div>
+    </div>
+  </div>
+}

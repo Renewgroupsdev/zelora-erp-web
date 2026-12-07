@@ -9,6 +9,7 @@ import { BellRealtimeService } from '../../../shared/common-services/bell-realti
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { templatePreview } from '../templates/wa-templates';
 import { WaPreviewModel, WaTemplatePreview } from '../templates/wa-template-preview';
+import { WaAiApiService } from '../ai/wa-ai-api.service';
 import { WhatsAppApiService } from '../whatsapp-api.service';
 import { WhatsAppChatbotService } from '../chatbot/whatsapp-chatbot.service';
 import { CbFlowSummary } from '../chatbot/chatbot.models';
@@ -17,7 +18,7 @@ import { WhatsAppUnreadService } from '../whatsapp-unread.service';
 import { WaConversation, WaConversationDetails, WaMessage, WaTemplate } from '../whatsapp.models';
 import { WaEmojiPicker } from './wa-emoji-picker';
 
-type Filter = 'all' | 'unread' | 'open' | 'pending' | 'resolved' | 'mine' | 'unassigned' | 'ads' | 'facebook' | 'instagram' | 'organic';
+type Filter = 'all' | 'unread' | 'open' | 'pending' | 'resolved' | 'mine' | 'unassigned' | 'ads' | 'facebook' | 'instagram' | 'organic' | 'favourites' | 'archived';
 
 /** A file waiting in the send preview (WhatsApp's "add a caption" screen). */
 interface PendingFile { file: File; url: string | null; kind: 'image' | 'video' | 'audio' | 'document'; caption: string; }
@@ -210,9 +211,10 @@ export class WaInbox implements OnInit, OnDestroy {
 
   /** Chips shown like WhatsApp's All / Unread / Favourites; the rest are in the ▾ menu. */
   readonly filters: { key: Filter; label: string }[] = [
-    { key: 'all', label: 'All' }, { key: 'unread', label: 'Unread' }, { key: 'ads', label: 'Ad leads' }, { key: 'mine', label: 'Mine' },
+    { key: 'all', label: 'All' }, { key: 'unread', label: 'Unread' }, { key: 'favourites', label: 'Favourites' }, { key: 'ads', label: 'Ad leads' }, { key: 'mine', label: 'Mine' },
   ];
   readonly moreFilterList: { key: Filter; label: string; icon: string }[] = [
+    { key: 'archived', label: 'Archived', icon: 'bi-archive' },
     { key: 'facebook', label: 'Facebook ad leads', icon: 'bi-facebook' },
     { key: 'instagram', label: 'Instagram ad leads', icon: 'bi-instagram' },
     { key: 'organic', label: 'Normal WhatsApp chats', icon: 'bi-whatsapp' },
@@ -802,6 +804,7 @@ export class WaInbox implements OnInit, OnDestroy {
     this.menuFor.set(null);
     this.reactFor.set(null);
     this.listMenuFor.set(null);
+    this.aiMenu.set(false);
     this.sideMenu.set(false);
     this.chatMenu.set(false);
   }
@@ -1267,12 +1270,50 @@ export class WaInbox implements OnInit, OnDestroy {
    * Edit: the text goes back into the box with the original quoted. The WhatsApp Business API cannot change a message
    * already delivered to the customer's phone, so the corrected text is sent as a new message that quotes the original.
    */
+  readonly editing = signal<WaMessage | null>(null);
+  readonly editEmojiOpen = signal(false);
+  editText = '';
+  editAlsoSend = true;
+  @ViewChild('editBox') editBox?: ElementRef<HTMLTextAreaElement>;
+
   edit(m: WaMessage): void {
     this.closePopups();
-    this.replyTo = m;
-    this.text = m.body ?? '';
-    this.toast.info('Editing message', 'The corrected text is sent as a new message that quotes the original.');
-    setTimeout(() => { this.autoGrow(); const el = this.composer?.nativeElement; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); });
+    this.editText = m.body ?? '';
+    this.editEmojiOpen.set(false);
+    this.editing.set(m);
+    setTimeout(() => { const el = this.editBox?.nativeElement; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); });
+  }
+
+  closeEdit(): void { this.editing.set(null); this.editEmojiOpen.set(false); }
+
+  editChanged(): boolean {
+    const t = this.editText.trim();
+    return !!t && t !== (this.editing()?.body ?? '').trim();
+  }
+
+  addEditEmoji(e: string): void {
+    const el = this.editBox?.nativeElement;
+    const s = el?.selectionStart ?? this.editText.length;
+    const end = el?.selectionEnd ?? s;
+    this.editText = this.editText.slice(0, s) + e + this.editText.slice(end);
+    setTimeout(() => { el?.focus(); el?.setSelectionRange(s + e.length, s + e.length); });
+  }
+
+  saveEdit(): void {
+    const m = this.editing();
+    const c = this.active();
+    if (!m || !c || !this.editChanged()) return;
+    const text = this.editText.trim();
+    this.closeEdit();
+    this.api.editMessage(c.id, m.id, text).subscribe({
+      next: res => {
+        this.messages.update(list => list.map(x => (x.id === m.id ? { ...x, ...res.data } : x)));
+        this.loadList(true);
+        // the customer's phone keeps the old text: send the new one as a plain message (no quote)
+        if (this.editAlsoSend && this.windowLabel().open) this.post(c.id, { type: 'text', text }, { type: 'text', body: text });
+      },
+      error: err => this.toast.error('Not edited', firstError(err)),
+    });
   }
 
   // ------------------------------------------------------------------ delete for me / delete chat
@@ -1285,6 +1326,184 @@ export class WaInbox implements OnInit, OnDestroy {
   askDeleteMessage(m: WaMessage): void {
     this.closePopups();
     this.confirmDelete.set({ kind: 'message', message: m });
+  }
+
+  // ------------------------------------------------------------------ pin / archive / mute / favourite (personal)
+
+  readonly muteMenuFor = signal<number | null>(null);
+
+  /** Updates one chat in the list and, when it is the open chat, the header copy too. */
+  private patchChat(id: number, patch: Partial<WaConversation>): void {
+    this.conversations.update(list => list.map(c => (c.id === id ? { ...c, ...patch } : c)));
+    if (this.active()?.id === id) this.active.update(c => (c ? { ...c, ...patch } : c));
+  }
+
+  setFlag(c: WaConversation, body: { pinned?: boolean; archived?: boolean; favourite?: boolean; muted?: '8h' | '1w' | 'always' | null }, done?: string): void {
+    this.closePopups();
+    this.muteMenuFor.set(null);
+    this.api.setConversationFlags(c.id, body).subscribe({
+      next: r => {
+        this.patchChat(c.id, r.data);
+        this.loadList(true); // pinned first / archived leaves the list
+        if (done) this.toast.success(done);
+      },
+      error: err => this.toast.error('Not changed', firstError(err)),
+    });
+  }
+
+  muteLabel(c: WaConversation): string {
+    if (!c.muted_until) return 'Muted';
+    const d = new Date(c.muted_until);
+    return d.getFullYear() > new Date().getFullYear() + 50 ? 'Muted always' : `Muted until ${d.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+  }
+
+  // ------------------------------------------------------------------ labels and export
+
+  labelText = '';
+
+  addLabel(): void {
+    const c = this.active();
+    const t = this.labelText.trim();
+    if (!c || !t) return;
+    this.labelText = '';
+    this.saveLabels(c, [...(c.contact?.tags ?? []), t]);
+  }
+
+  removeLabel(tag: string): void {
+    const c = this.active();
+    if (c) this.saveLabels(c, (c.contact?.tags ?? []).filter(x => x !== tag));
+  }
+
+  private saveLabels(c: WaConversation, tags: string[]): void {
+    this.api.setLabels(c.id, tags).subscribe({
+      next: r => { if (this.activeId() === c.id) this.active.set(r.data); this.loadList(true); },
+      error: err => this.toast.error('Labels not saved', firstError(err)),
+    });
+  }
+
+  exportChat(format: 'txt' | 'csv'): void {
+    const c = this.active();
+    this.closePopups();
+    if (!c) return;
+    this.api.exportChat(c.id, format).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `whatsapp-${(c.contact?.name || c.contact?.wa_id || 'chat').replace(/[^\p{L}\p{N}]+/gu, '-')}.${format}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        this.toast.success('Chat exported');
+      },
+      error: err => this.toast.error('Chat not exported', firstError(err)),
+    });
+  }
+
+  // ------------------------------------------------------------------ AI writing assistance (composer ✨)
+
+  private readonly aiApi = inject(WaAiApiService);
+  readonly canAi = computed(() => this.auth.hasActionAccess('view-whatsapp-ai'));
+  readonly aiMenu = signal(false);
+  readonly aiBusy = signal(false);
+  readonly aiSummary = signal<string | null>(null);
+  readonly aiLanguages = ['English', 'Tamil', 'Malayalam', 'Kannada'];
+  readonly aiTones: { key: string; label: string }[] = [
+    { key: 'professional', label: 'Professional' }, { key: 'friendly', label: 'Friendly' }, { key: 'polite', label: 'Polite' }, { key: 'short', label: 'Shorter' },
+  ];
+
+  /** Reply / follow-up / rewrite / translate fill the message box for review (nothing is sent); summarize opens a panel. */
+  aiAssist(task: 'reply' | 'rewrite' | 'translate' | 'summarize' | 'followup', opt: { language?: string; tone?: string } = {}): void {
+    const c = this.active();
+    if (!c || this.aiBusy()) return;
+    this.aiMenu.set(false);
+    this.aiBusy.set(true);
+    this.aiApi.assist({ task, text: this.text.trim() || undefined, whatsapp_conversation_id: c.id, ...opt }).subscribe({
+      next: out => {
+        this.aiBusy.set(false);
+        if (task === 'summarize') { this.aiSummary.set(out); return; }
+        this.text = out;
+        setTimeout(() => { this.autoGrow(); this.composer?.nativeElement.focus(); });
+      },
+      error: err => { this.aiBusy.set(false); this.toast.error('AI assistant', firstError(err)); },
+    });
+  }
+
+  /** Keeps the AI summary as an internal note on the chat (not sent to the customer). */
+  addSummaryNote(summary: string): void {
+    const c = this.active();
+    if (!c) return;
+    this.aiSummary.set(null);
+    this.api.addNote(c.id, 'AI summary:\n' + summary).subscribe({
+      next: n => { this.details.update(d => (d ? { ...d, notes: [n, ...d.notes] } : d)); this.toast.success('Saved as a note'); },
+      error: err => this.toast.error('Note not saved', firstError(err)),
+    });
+  }
+
+  // ------------------------------------------------------------------ forward
+
+  readonly forwardMsg = signal<WaMessage | null>(null);
+  readonly forwardPick = signal<number[]>([]);
+  readonly forwardQuery = signal('');
+  readonly forwarding = signal(false);
+  readonly forwardTargets = computed(() => {
+    const q = this.forwardQuery().trim().toLowerCase();
+    return this.conversations().filter(c => c.id !== this.activeId() && (!q || `${c.contact?.name ?? ''} ${c.contact?.wa_id ?? ''}`.toLowerCase().includes(q)));
+  });
+
+  canForward(m: WaMessage): boolean {
+    return this.canSend() && !this.isSim(m) && m.status !== 'failed' && ((m.type === 'text' && !!m.body) || ['image', 'video', 'audio', 'document'].includes(m.type));
+  }
+
+  openForward(m: WaMessage): void {
+    this.closePopups();
+    this.forwardPick.set([]);
+    this.forwardQuery.set('');
+    this.forwardMsg.set(m);
+  }
+
+  toggleForwardPick(id: number): void {
+    this.forwardPick.update(p => (p.includes(id) ? p.filter(x => x !== id) : p.length < 5 ? [...p, id] : p));
+  }
+
+  sendForward(): void {
+    const m = this.forwardMsg();
+    const from = this.activeId();
+    if (!m || !from || !this.forwardPick().length || this.forwarding()) return;
+    this.forwarding.set(true);
+    this.api.forwardMessage(from, m.id, this.forwardPick()).subscribe({
+      next: r => this.finishForward(r.data),
+      error: err => {
+        const rows = err?.error?.data;
+        if (Array.isArray(rows)) this.finishForward(rows);
+        else { this.forwarding.set(false); this.toast.error('Not forwarded', firstError(err)); }
+      },
+    });
+  }
+
+  private finishForward(rows: { conversation_id: number; ok: boolean; message: string }[]): void {
+    this.forwarding.set(false);
+    const ok = rows.filter(r => r.ok).length;
+    const bad = rows.find(r => !r.ok);
+    if (ok) this.toast.success(ok === 1 ? 'Message forwarded' : `Forwarded to ${ok} chats`);
+    if (bad) this.toast.warning('Not forwarded to every chat', bad.message);
+    this.forwardMsg.set(null);
+    this.loadList(true);
+  }
+
+  // ------------------------------------------------------------------ retry a failed message
+
+  canRetry(m: WaMessage): boolean {
+    return m.direction === 'outbound' && m.status === 'failed' && m.type === 'text' && !!m.body && this.canSend() && this.windowLabel().open;
+  }
+
+  /** Sends the same text again as a new message, then hides the failed one. */
+  retry(m: WaMessage): void {
+    const c = this.active();
+    if (!c || !m.body) return;
+    this.closePopups();
+    this.post(c.id, { type: 'text', text: m.body, reply_to: m.context_wamid ?? null }, { type: 'text', body: m.body });
+    if (m.id > 0) this.api.deleteMessage(c.id, m.id).subscribe({ error: () => undefined });
+    this.messages.update(list => list.filter(x => x.id !== m.id));
   }
 
   /** From the chat header (the open chat) or from a chat row's ⌄ menu (any chat). */

@@ -51,6 +51,7 @@ export const routes: Routes = [
           { path: 'send', loadComponent: () => import('./features/whatsapp/send/wa-send').then(m => m.WaSend) },
           { path: 'history', loadComponent: () => import('./features/whatsapp/history/wa-history').then(m => m.WaHistory) },
           { path: 'inbox', loadComponent: () => import('./features/whatsapp/inbox/wa-inbox').then(m => m.WaInbox) },
+          { path: 'ai-assistant', loadComponent: () => import('./features/whatsapp/ai/wa-ai').then(m => m.WaAi) },
           { path: 'ad-leads', loadComponent: () => import('./features/whatsapp/ad-leads/wa-ad-leads').then(m => m.WaAdLeads) },
           // Chat Bot: template -> quick-reply button -> next template flows (dashboard, visual builder)
           { path: 'chatbot', loadComponent: () => import('./features/whatsapp/chatbot/wa-chatbot').then(m => m.WaChatbot) },

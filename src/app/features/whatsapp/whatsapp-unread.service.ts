@@ -123,7 +123,7 @@ export class WhatsAppUnreadService implements OnDestroy {
     const fresh: WaConversation[] = [];
     for (const c of chats) {
       const stamp = c.last_message_at ?? '';
-      if (this.seeded && c.last_message_direction === 'inbound' && this.seen.get(c.id) !== stamp && this.viewingConversationId() !== c.id) {
+      if (this.seeded && c.last_message_direction === 'inbound' && !c.muted && this.seen.get(c.id) !== stamp && this.viewingConversationId() !== c.id) {
         fresh.push(c);
       }
       this.seen.set(c.id, stamp);

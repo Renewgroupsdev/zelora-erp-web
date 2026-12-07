@@ -284,6 +284,8 @@ export interface WaMessage {
   status: string;
   error: { code: string; title: string | null; detail: string | null } | null;
   source: string;
+  /** Set when the text was edited in the inbox (ISO time). */
+  edited_at?: string | null;
   sent_by?: { id: number; name: string } | null;
   contact?: { id: number; name: string; wa_id: string } | null;
   phone_number?: { id: number; label: string } | null;
@@ -328,6 +330,12 @@ export interface WaConversation {
   lead_source?: 'facebook_ad' | 'instagram_ad' | 'ad' | null;
   ad?: WaAd | null;
   needs_attention: boolean;
+  /** Personal to the signed-in user (pin / archive / favourite / mute). */
+  pinned?: boolean;
+  archived?: boolean;
+  favourite?: boolean;
+  muted?: boolean;
+  muted_until?: string | null;
   assigned_user: { id: number; name: string } | null;
   unread_count: number;
   last_message_at: string | null;

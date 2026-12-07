@@ -248,6 +248,21 @@ export class WhatsAppApiService {
     return this.api.POST(`${this.R.WA_CONVERSATIONS}/${id}/simulate-inbound`, form) as Observable<any>;
   }
 
+  /** Pin / archive / favourite / mute a chat for the signed-in user. muted: null unmutes, else 8h | 1w | always. */
+  setConversationFlags(id: number, body: { pinned?: boolean; archived?: boolean; favourite?: boolean; muted?: '8h' | '1w' | 'always' | null }): Observable<{ data: { pinned: boolean; archived: boolean; favourite: boolean; muted: boolean; muted_until: string | null } }> {
+    return this.api.PUT(`${this.R.WA_CONVERSATIONS}/${id}/flags`, body) as Observable<any>;
+  }
+
+  /** Forward a text / file message to up to 5 other chats; every chat is answered on its own. */
+  forwardMessage(conversationId: number, messageId: number, conversationIds: number[]): Observable<{ success: boolean; data: { conversation_id: number; ok: boolean; message: string }[] }> {
+    return this.api.POST(`${this.R.WA_CONVERSATIONS}/${conversationId}/messages/${messageId}/forward`, { conversation_ids: conversationIds }) as Observable<any>;
+  }
+
+  /** Edit the text of a message you sent (shown with an "Edited" tag in the inbox). */
+  editMessage(conversationId: number, messageId: number, text: string): Observable<{ data: WaMessage }> {
+    return this.api.PUT(`${this.R.WA_CONVERSATIONS}/${conversationId}/messages/${messageId}`, { text }) as Observable<any>;
+  }
+
   /** "Delete for me": hides the message in the inbox (WhatsApp cannot delete it on the customer's phone). */
   deleteMessage(conversationId: number, messageId: number): Observable<{ data: { id: number; conversation: WaConversation } }> {
     return this.api.Delete(`${this.R.WA_CONVERSATIONS}/${conversationId}/messages/${messageId}`, {}) as Observable<any>;
@@ -304,6 +319,16 @@ export class WhatsAppApiService {
 
   setConversationStatus(id: number, status: string): Observable<{ data: WaConversation }> {
     return this.api.PUT(`${this.R.WA_CONVERSATIONS}/${id}/status`, { status }) as Observable<any>;
+  }
+
+  /** Customer labels (tags) of the chat's contact. */
+  setLabels(id: number, tags: string[]): Observable<{ data: WaConversation }> {
+    return this.api.PUT(`${this.R.WA_CONVERSATIONS}/${id}/labels`, { tags }) as Observable<any>;
+  }
+
+  /** The chat as a downloadable transcript (txt) or spreadsheet (csv). */
+  exportChat(id: number, format: 'txt' | 'csv'): Observable<Blob> {
+    return this.api.GET_BLOB(`${this.R.WA_CONVERSATIONS}/${id}/export?format=${format}`) as Observable<Blob>;
   }
 
   /** Media of a message as a Blob (the API proxies Meta and keeps a copy). */
