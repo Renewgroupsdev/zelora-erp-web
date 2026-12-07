@@ -1,6 +1,6 @@
 import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Subscription, interval } from 'rxjs';
+import { Subscription, debounceTime, filter, interval } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { BellRealtimeService } from '../../shared/common-services/bell-realtime.service';
 import { WhatsAppApiService } from './whatsapp-api.service';
@@ -16,6 +16,7 @@ export interface WaIncomingAlert {
   count: number;
 }
 
+const NOTIFICATION_ICON = 'assets/Renew-plus-logo-favicon.png';
 const POLL_MS = 10_000;
 const ALERT_MS = 7_000;
 
@@ -58,7 +59,8 @@ export class WhatsAppUnreadService implements OnDestroy {
     this.refresh();
     // A WhatsApp message / status / assignment was saved on the server: re-read the unread chats at once (socket). The timer is only
     // the slow safety net while the socket is live (or the usual poll when it is not).
-    this.sub = this.realtime.topic$.subscribe(t => { if (t === 'whatsapp' || t === 'all') this.refresh(); });
+    // (a burst of signals - message saved, chat updated, tick - is read once)
+    this.sub = this.realtime.topic$.pipe(filter(t => t === 'whatsapp' || t === 'all'), debounceTime(800)).subscribe(() => this.refresh());
     this.sub.add(interval(POLL_MS).subscribe(() => { if (!this.realtime.skipPoll(this.lastReadAt)) this.refresh(); }));
   }
 
@@ -146,7 +148,8 @@ export class WhatsAppUnreadService implements OnDestroy {
 
     // Desktop notification when the ERP tab is not the one being looked at.
     if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-      const n = new Notification(name, { body: preview, tag: `wa-${c.id}`, icon: 'favicon.ico' });
+      // the Renew Plus logo (same file as the browser tab icon in index.html), not the default favicon.ico
+      const n = new Notification(name, { body: preview, tag: `wa-${c.id}`, icon: NOTIFICATION_ICON });
       n.onclick = () => { window.focus(); this.openChat(c.id); n.close(); };
     }
   }

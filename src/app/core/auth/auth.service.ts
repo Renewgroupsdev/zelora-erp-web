@@ -6,6 +6,7 @@ import { Observable, Subject, catchError, finalize, from, map, of, switchMap, ta
 import { environment } from '../../../environments/environment';
 import { ApiDataService } from '../http/api.service';
 import { ApiRoutesConstants } from '../../shared/common-services/api-route-constants';
+import { SOCKET_ONLY } from '../../shared/common-services/realtime-mode';
 import { ApiResponse, AuthUser, LoginResponse, LoginResponseData, ResetPasswordPayload } from './auth.model';
 import { IdleService } from '../idle-service/idle.service';
 import { GeoLocationService } from './geo-location.service';
@@ -57,10 +58,14 @@ export class AuthService {
       if (!this.isAuthenticated() || Date.now() - this.menusRefreshedAt < 10_000) return;
       this.refreshMenus(true);
     });
-    setInterval(() => {
-      if (document.visibilityState !== 'visible' || !this.isAuthenticated()) return;
-      this.refreshMenus(true);
-    }, 30_000);
+    // No timer in socket-only mode: a Roles & Permissions change arrives as the socket's `permissions` event (and everything missed
+    // while the socket was down is re-read once when it reconnects).
+    if (!SOCKET_ONLY) {
+      setInterval(() => {
+        if (document.visibilityState !== 'visible' || !this.isAuthenticated()) return;
+        this.refreshMenus(true);
+      }, 30_000);
+    }
   }
 
   private menusRefreshedAt = 0;

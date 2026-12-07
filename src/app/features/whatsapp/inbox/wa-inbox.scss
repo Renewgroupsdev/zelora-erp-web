@@ -2,6 +2,9 @@
 @use 'wa-doodle' as doodle;
 @use 'wa-features';
 
+// The page element is a flex column item of the WhatsApp shell: .wa below stretches to the space the shell leaves.
+:host { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+
 // Customer Inbox drawn like WhatsApp Web: its own palette (light + dark), chat wallpaper, bubbles with tails.
 .wa {
   --w-panel: #ffffff;
@@ -37,7 +40,7 @@
   display: grid;
   grid-template-columns: var(--rail) 400px minmax(0, 1fr);
   --rail: 64px;
-  height: calc(100vh - 200px);
+  flex: 1 1 auto; // fills what the shell leaves (no guessed 100vh offset, so no page scrollbar beside the thread's)
   min-height: 540px;
   overflow: hidden;
   border: 1px solid var(--w-line);
@@ -312,7 +315,7 @@
 
 @media (max-width: 1280px) { .wa, .wa.with-info { grid-template-columns: var(--rail) 340px minmax(0, 1fr); } .info { position: absolute; right: 0; top: 0; bottom: 0; z-index: 20; width: 340px; box-shadow: -10px 0 30px -14px rgba(11, 20, 26, .4); } .tpl-sheet-body { grid-template-columns: 1fr; } .tpl-preview { display: none; } }
 @media (max-width: 760px) {
-  .wa, .wa.with-info { grid-template-columns: 1fr; height: calc(100vh - 160px); border-radius: 10px; }
+  .wa, .wa.with-info { grid-template-columns: 1fr; border-radius: 10px; }
   .info { width: 100%; }
   .wa.has-active .side { display: none; }
   .wa:not(.has-active) .main { display: none; }

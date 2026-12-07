@@ -78,8 +78,11 @@ import { WhatsAppContextService } from './whatsapp-context.service';
     </div>
   `,
   styles: [`
-    :host { display: block; }
-    .wa-shell { display: flex; flex-direction: column; gap: 14px; }
+    /* Fill the page area exactly (the layout's <main> is the scroller): the inbox takes the space left under the switcher and
+       tabs, so only the chat list / thread scroll and the page itself gets no second scrollbar. Taller pages still scroll. */
+    :host { display: block; height: 100%; }
+    .wa-shell { display: flex; flex-direction: column; gap: 14px; height: 100%; }
+    .wa-switcher, app-auto-module-tabs { flex: none; }
     .wa-switcher {
       display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px 8px 14px;
       border: 1px solid var(--card-border); border-radius: 14px; background: var(--app-surface-solid);

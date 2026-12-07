@@ -84,7 +84,7 @@ export class BellRealtimeService {
     // (re)connected: re-read every list once (events sent while the socket was down are lost)
     effect(() => {
       const live = this.live();
-      if (live && !this.wasLive) queueMicrotask(() => { this.topic$.next('all'); this.record$.next({ table: '*', action: 'saved' }); this.loadSupport(); this.loadHrAlerts(); });
+      if (live && !this.wasLive) queueMicrotask(() => { this.topic$.next('all'); this.record$.next({ table: '*', action: 'saved' }); this.loadSupport(); this.loadHrAlerts(); this.auth.refreshMenus(); /* a permission change missed while down (no timer re-reads it) */ });
       this.wasLive = live;
     });
     // signed out: close the bell's part of the socket
