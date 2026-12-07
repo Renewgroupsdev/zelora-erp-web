@@ -1184,6 +1184,26 @@ export class WaInbox implements OnInit, OnDestroy {
     setTimeout(() => this.composer?.nativeElement?.focus());
   }
 
+  /** Edit window of WhatsApp itself: a plain text message you sent, up to 15 minutes ago. */
+  canEdit(m: WaMessage): boolean {
+    if (m.direction !== 'outbound' || m.type !== 'text' || !m.body || !this.canReply(m)) return false;
+    if (m.source === 'automation' || m.source === 'chatbot') return false;
+    const sent = Date.parse(m.sent_at ?? m.created_at ?? '');
+    return !Number.isNaN(sent) && Date.now() - sent <= 15 * 60 * 1000;
+  }
+
+  /**
+   * Edit: the text goes back into the box with the original quoted. The WhatsApp Business API cannot change a message
+   * already delivered to the customer's phone, so the corrected text is sent as a new message that quotes the original.
+   */
+  edit(m: WaMessage): void {
+    this.closePopups();
+    this.replyTo = m;
+    this.text = m.body ?? '';
+    this.toast.info('Editing message', 'The corrected text is sent as a new message that quotes the original.');
+    setTimeout(() => { this.autoGrow(); const el = this.composer?.nativeElement; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); });
+  }
+
   // ------------------------------------------------------------------ delete for me / delete chat
 
   /** Added with the test tool: WhatsApp does not know it, so it cannot be reacted to (or quoted). */

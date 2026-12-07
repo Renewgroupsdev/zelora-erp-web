@@ -333,6 +333,7 @@
                     @if (m.body || m.button_text) { <button type="button" (click)="copy(m)"><i class="bi bi-copy"></i> Copy</button> }
                     @if (m.media) { <button type="button" (click)="download(m)"><i class="bi bi-download"></i> Download</button> }
                     @if (m.direction === 'outbound') { <button type="button" (click)="infoFor.set(m); closePopups()"><i class="bi bi-info-circle"></i> Message info</button> }
+                    @if (canEdit(m)) { <button type="button" (click)="edit(m)"><i class="bi bi-pencil"></i> Edit</button> }
                     @if (canDelete()) { <button type="button" class="danger" (click)="askDeleteMessage(m)"><i class="bi bi-trash3"></i> Delete</button> }
                   </div>
                 }
