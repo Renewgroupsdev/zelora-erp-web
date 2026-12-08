@@ -10,6 +10,8 @@ export interface ModuleTab {
   badge?: number;
   /** Red bubble instead of orange. */
   warn?: boolean;
+  /** Active only on this exact URL (for a landing tab whose path is the parent of the other tabs). */
+  exact?: boolean;
 }
 
 /**

@@ -1,0 +1,139 @@
+:host { display: block; min-width: 0; }
+
+/* In a roomy spot (e.g. the call details card) the pill may use the full width. */
+:host(.wide) .rp { max-width: none; }
+
+.rp {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 190px;
+  max-width: 250px;
+  height: 34px;
+  padding: 3px 8px 3px 3px;
+  border: 1px solid var(--card-border, #dfe9e7);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary, #19796b) 5%, var(--app-surface-solid, #fff));
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover { border-color: color-mix(in srgb, var(--primary, #19796b) 35%, var(--card-border, #dfe9e7)); }
+  &.playing { border-color: var(--primary, #19796b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #19796b) 14%, transparent); }
+  &.failed { background: #fdf1f0; border-color: #f0c9c6; }
+  &.failed .rp-play { background: #a73232; }
+}
+
+.rp-play {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary-dark, #0a6257);
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+
+  &:hover:not(:disabled) { background: var(--primary, #19796b); }
+  &:focus-visible { outline: 2px solid var(--primary, #19796b); outline-offset: 2px; }
+  /* the play triangle looks off-centre without a nudge */
+  .bi-play-fill { margin-left: 1px; }
+}
+
+.rp-spin { display: inline-block; font-size: 13px; animation: rp-rotate 0.8s linear infinite; }
+
+.rp-track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 40px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+
+  /* the visible 4px rail sits inside a 14px hit area so it is easy to click */
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--primary, #19796b) 18%, transparent);
+  }
+
+  &:focus-visible { outline: 2px solid var(--primary, #19796b); outline-offset: 2px; border-radius: 4px; }
+}
+
+.rp-fill {
+  position: relative;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--primary, #19796b);
+  transition: width 0.2s linear;
+
+  /* knob: only while hovering or playing */
+  &::after {
+    content: '';
+    position: absolute;
+    right: -5px;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--primary-dark, #0a6257);
+    border: 2px solid #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+}
+
+.rp:hover .rp-fill::after,
+.rp.playing .rp-fill::after { opacity: 1; }
+
+.rp-time {
+  flex: 0 0 auto;
+  color: var(--text-dark, #183330);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  i { font-style: normal; color: var(--text-muted, #6a7c79); font-weight: 400; margin: 0 1px; }
+}
+
+.rp-error { flex: 1 1 auto; color: #a73232; font-size: 11px; font-weight: 600; }
+
+.rp-dl {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--text-muted, #6a7c79);
+  font-size: 12px;
+  text-decoration: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+
+  &:disabled { cursor: progress; }
+  &:hover { background: color-mix(in srgb, var(--primary, #19796b) 12%, transparent); color: var(--primary-dark, #0a6257); }
+  &:focus-visible { outline: 2px solid var(--primary, #19796b); outline-offset: 1px; }
+}
+
+@keyframes rp-rotate { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-spin { animation-duration: 2.4s; }
+  .rp-fill { transition: none; }
+}

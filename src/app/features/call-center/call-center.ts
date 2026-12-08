@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterOutlet } from '@angular/router';
+import { ModuleTab, ModuleTabs } from '../../shared/components/module-tabs/module-tabs';
 import { Subscription, interval, of, startWith, switchMap } from 'rxjs';
 import { SOCKET_ONLY } from '../../shared/common-services/realtime-mode';
 import { TelephonyService } from '../../core/telephony/telephony.service';
@@ -12,9 +13,9 @@ import { Dialer } from './dialer/dialer';
 @Component({
   selector: 'app-call-center',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive ],
+  imports: [RouterOutlet, ModuleTabs],
   templateUrl: './call-center.html',
-  styleUrl: './call-center.scss',
+  styleUrls: ['../../shared/styles/erp-page.scss', './call-center.scss'],
 })
 export class CallCenter implements OnInit, OnDestroy {
   private readonly api = inject(ApiDataService);
@@ -24,6 +25,21 @@ export class CallCenter implements OnInit, OnDestroy {
   readonly unreadAlerts = signal(0);
   readonly isBranchHeadView = computed(() => !isTelecallerRole(this.auth.currentUser()));
   private subs = new Subscription();
+
+  /** Same numbered chevron strip as HR Management. */
+  readonly tabs = computed<ModuleTab[]>(() => {
+    const tabs: ModuleTab[] = [
+      { label: 'Overview', icon: 'bi-speedometer2', path: '/app/call-center', exact: true },
+      { label: 'Call History', icon: 'bi-clock-history', path: '/app/call-center/history' },
+    ];
+    if (this.isBranchHeadView()) {
+      tabs.push(
+        { label: 'Branch Alerts', icon: 'bi-bell', path: '/app/call-center/missed', badge: this.unreadAlerts(), warn: true },
+        { label: 'Telecallers', icon: 'bi-people', path: '/app/call-center/telecallers' },
+      );
+    }
+    return tabs;
+  });
 
   ngOnInit(): void {
     if (!this.isBranchHeadView()) return;

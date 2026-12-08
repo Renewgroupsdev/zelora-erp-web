@@ -11,10 +11,13 @@ import { ToastService } from '../../../shared/common-services/toast.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { isTelecallerRole } from '../../../core/auth/auth.model';
 import { CommonDetailCard } from '../../../shared/components/common-detail-card/common-detail-card';
-import { DetailCardIconVariant } from '../../../shared/models/common-components.model';
+import { DetailCardIconVariant, TablePageChangeEvent, TableRow } from '../../../shared/models/common-components.model';
 import { CallAlert } from '../call-alert.model';
+import { ALERT_KINDS, alertAgo, alertKind } from '../alert-kind';
 import { CallDetails } from '../call-details/call-details';
 import { openCallOutcome } from '../call-disposition/open-call-outcome';
+import { CommonTableCard } from '../../../shared/components/common-table-card/common-table-card';
+import { RECENT_CALL_COLUMNS, recentCallRows } from '../call-table';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 
 interface DashboardStat {
@@ -31,7 +34,7 @@ interface DashboardStat {
 @Component({
   selector: 'app-call-center-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, CallDetails, CommonDetailCard, CanActionDirective],
+  imports: [CommonModule, RouterLink, CallDetails, CommonDetailCard, CommonTableCard, CanActionDirective],
   templateUrl: './call-center-dashboard.html',
   styleUrl: './call-center-dashboard.scss',
 })
@@ -44,9 +47,20 @@ export class CallCenterDashboard implements OnInit, OnDestroy {
 
   readonly statusClass = callStatusClass;
   readonly customerNumber = customerNumber;
+  readonly kind = alertKind;
+  readonly ago = alertAgo;
+  readonly kindInfo = (alert: CallAlert) => ALERT_KINDS[alertKind(alert)];
   readonly formatDuration = formatCallDuration;
   readonly isBranchHeadView = computed(() => !isTelecallerRole(this.auth.currentUser()));
 
+  readonly callColumns = RECENT_CALL_COLUMNS;
+  callRows: TableRow[] = [];
+  readonly pageSizeOptions = [10, 30, 50, 100];
+  pageSize = 10;
+  currentPage = 1;
+  totalRecords = 0;
+  /** True only for the first load and page changes - the 10-second refresh updates quietly. */
+  loadingCalls = true;
   calls: CallLog[] = [];
   alerts: CallAlert[] = [];
   report: CallReportSummary | null = null;
@@ -85,12 +99,32 @@ export class CallCenterDashboard implements OnInit, OnDestroy {
     this.subs.unsubscribe();
   }
 
+  get callsInfoText(): string {
+    if (!this.totalRecords) return 'Live call activity';
+    const from = (this.currentPage - 1) * this.pageSize + 1;
+    return `Live call activity · showing ${from}-${from + this.calls.length - 1} of ${this.totalRecords} calls`;
+  }
+
+  onCallsPage(event: TablePageChangeEvent): void {
+    // A new page size restarts from the first page.
+    this.currentPage = event.pageSize === this.pageSize ? event.page : 1;
+    this.pageSize = event.pageSize;
+    this.loadingCalls = true;
+    this.load(true);
+  }
+
   load(reportErrors: boolean): void {
-    this.api.GET(`${ApiRoutesConstants.CALL_LIST}?per_page=10`).subscribe({
+    this.api.GET(`${ApiRoutesConstants.CALL_LIST}?per_page=${this.pageSize}&page=${this.currentPage}`).subscribe({
       next: (response: any) => {
-        if (response?.success) this.calls = response.data?.data ?? [];
+        this.loadingCalls = false;
+        if (response?.success) {
+          this.calls = response.data?.data ?? [];
+          this.totalRecords = Number(response.data?.total ?? this.calls.length);
+          this.callRows = recentCallRows(this.calls);
+        }
       },
       error: (error: any) => {
+        this.loadingCalls = false;
         if (reportErrors) this.toast.error(error?.error?.message || 'Unable to load call data.');
       },
     });
@@ -110,8 +144,8 @@ export class CallCenterDashboard implements OnInit, OnDestroy {
     });
   }
 
-  openCall(call: CallLog): void {
-    this.selectedCall = call;
+  openRow(row: TableRow): void {
+    this.selectedCall = this.calls.find(call => call.id === row['id']) ?? null;
   }
 
   logOutcome(call: CallLog): void {

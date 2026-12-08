@@ -1,0 +1,28 @@
+<div class="rp" [class.playing]="playing" [class.failed]="failed">
+  <button type="button" class="rp-play" (click)="toggle()"
+          [attr.aria-label]="failed ? 'Retry recording' : playing ? 'Pause recording' : 'Play recording'"
+          [attr.title]="failed ? 'Retry' : null">
+    <i class="bi" [ngClass]="waiting ? 'bi-arrow-repeat rp-spin' : failed ? 'bi-arrow-clockwise' : playing ? 'bi-pause-fill' : 'bi-play-fill'" aria-hidden="true"></i>
+  </button>
+
+  @if (failed) {
+    <span class="rp-error" title="The recording file could not be loaded. Press retry, or use download.">Can't play · retry</span>
+  } @else {
+    <div class="rp-track" role="slider" tabindex="0" aria-label="Seek recording"
+         [attr.aria-valuemin]="0" [attr.aria-valuemax]="duration | number: '1.0-0'" [attr.aria-valuenow]="current | number: '1.0-0'"
+         (click)="seek($event)" (keydown.arrowright)="nudge(5, $event)" (keydown.arrowleft)="nudge(-5, $event)">
+      <span class="rp-fill" [style.width.%]="percent"></span>
+    </div>
+    <span class="rp-time">{{ format(current) }}@if (duration) { <i>/</i> {{ format(duration) }} }</span>
+  }
+
+  @if (downloadPath) {
+    <button type="button" class="rp-dl" (click)="download()" [disabled]="downloading" title="Download recording" aria-label="Download recording">
+      <i class="bi" [ngClass]="downloading ? 'bi-arrow-repeat rp-spin' : 'bi-download'" aria-hidden="true"></i>
+    </button>
+  } @else {
+    <a class="rp-dl" [href]="src" download target="_blank" rel="noopener" title="Download recording" aria-label="Download recording">
+      <i class="bi bi-download" aria-hidden="true"></i>
+    </a>
+  }
+</div>

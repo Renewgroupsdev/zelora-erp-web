@@ -44,7 +44,7 @@ export interface CommonFilterState {
 
 export type ExportFormat = 'csv' | 'xlsx' | 'pdf';
 
-export type TableColumnType = 'text' | 'lead' | 'branch' | 'badge' | 'action' | 'rowActions' | 'avatarGroup' | 'callLog' | 'quickActions' | 'rating';
+export type TableColumnType = 'text' | 'lead' | 'branch' | 'badge' | 'action' | 'rowActions' | 'avatarGroup' | 'callLog' | 'quickActions' | 'rating' | 'recording';
 
 export interface QuickAction {
   key: string;
@@ -70,6 +70,8 @@ export interface TableColumn {
   /** Smallest readable width in px (default 100, or the button width for action columns). The table scrolls sideways rather than squeezing a column below this. */
   minWidth?: number;
   sortable?: boolean;
+  /** `recording` columns: API path of the file download, `{id}` is replaced by the row's id. */
+  downloadPath?: string;
 }
 
 export interface LeadCell {
