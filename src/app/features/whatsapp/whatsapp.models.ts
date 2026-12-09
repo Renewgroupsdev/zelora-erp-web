@@ -408,3 +408,32 @@ export interface WaWebhookCheck {
   numbers: { id: number; label: string; phone_number_id: string; is_test_number: boolean }[];
   problems: { level: 'error' | 'warning' | 'info'; title: string; fix: string; action: 'resubscribe' | null }[];
 }
+
+// ---- billing & usage (Meta Connections -> Billing & Usage) ----
+
+/** Meta-confirmed cost / volume of one category + pricing type (pricing_analytics). cost null = Meta returned none. */
+export interface WaBillingConfirmedRow { category: string; type: string; volume: number; cost: number | null; currency: string | null; }
+export interface WaBillingDaily { date: string; category: string; cost: number | null; volume: number; }
+export interface WaBillingAllowance {
+  phone_number_id: number; account_id: number; display_phone_number: string | null; month: string; allowance: number;
+  free_used: number; remaining: number; paid_service: number; other_free_service: number; source: string;
+}
+export interface WaBillingSync {
+  account_id: number; source: string; status: 'success' | 'partial' | 'failed' | 'unavailable'; rows_saved: number;
+  message: string | null; started_at: string | null; finished_at: string | null;
+}
+export interface WaBillingSummary {
+  period: { from: string; to: string };
+  meta_confirmed: { by_category: WaBillingConfirmedRow[]; daily: WaBillingDaily[] };
+  estimated: { totals: { delivered: number; billable: number; estimated_cost: number; confirmed_cost: number | null }; missing_rates: string[]; note: string };
+  service_allowance: WaBillingAllowance[];
+  status: { last_syncs: WaBillingSync[]; unavailable: Record<string, string>; billing_hub_url: string };
+}
+export interface WaTemplateSpendRow {
+  account_id: number; template_name: string; delivered: number; billable: number; free: number; estimated_cost: number; estimate_complete: boolean;
+  by_category: Record<string, { delivered: number; billable: number; estimated_cost: number }>;
+  meta_confirmed: { amount_spent: number | null; sent: number; delivered: number; read: number; currency: string | null } | null;
+}
+export interface WaTemplateSpend { rows: WaTemplateSpendRow[]; totals: WaBillingSummary['estimated']['totals']; missing_rates: string[]; }
+export interface WaBillingRate { id: number; whatsapp_business_account_id: number | null; category: string; currency: string; rate: string; effective_from: string; }
+export interface WaBillingSyncLog { id: number; whatsapp_business_account_id: number; source: string; status: string; rows_saved: number; message: string | null; started_at: string; finished_at: string | null; range_from: string | null; range_to: string | null; }

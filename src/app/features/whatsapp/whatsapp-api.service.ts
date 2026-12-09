@@ -6,6 +6,10 @@ import {
   WaAccount,
   WaWebhookCheck,
   WaAdLeadsReport,
+  WaBillingRate,
+  WaBillingSummary,
+  WaBillingSyncLog,
+  WaTemplateSpend,
   WaConversation,
   WaConversationDetails,
   WaNote,
@@ -352,5 +356,39 @@ export class WhatsAppApiService {
 
   makeDefault(id: number): Observable<{ message: string; data: WaPhoneNumber }> {
     return this.api.POST(`${this.R.WA_PHONE_NUMBERS}/${id}/default`, {}) as Observable<any>;
+  }
+
+  // ---- billing & usage ----
+
+  billingSummary(params: Record<string, string | number | null | undefined>): Observable<WaBillingSummary> {
+    return (this.api.GET(this.R.WA_BILLING + "/summary" + this.qs(params)) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  billingTemplates(params: Record<string, string | number | null | undefined>): Observable<WaTemplateSpend> {
+    return (this.api.GET(this.R.WA_BILLING + "/templates" + this.qs(params)) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  billingTemplatesCsv(params: Record<string, string | number | null | undefined>): Observable<Blob> {
+    return this.api.GET_BLOB(this.R.WA_BILLING + "/templates" + this.qs({ ...params, format: "csv" })) as Observable<Blob>;
+  }
+
+  billingSyncLogs(accountId?: number | null): Observable<WaBillingSyncLog[]> {
+    return (this.api.GET(this.R.WA_BILLING + "/sync-logs" + this.qs({ account_id: accountId })) as Observable<any>).pipe(map(r => r.data ?? []));
+  }
+
+  billingSync(accountId: number): Observable<{ message: string }> {
+    return this.api.POST(this.R.WA_BILLING + "/sync", { account_id: accountId }) as Observable<any>;
+  }
+
+  billingRates(): Observable<WaBillingRate[]> {
+    return (this.api.GET(this.R.WA_BILLING + "/rates") as Observable<any>).pipe(map(r => r.data ?? []));
+  }
+
+  saveBillingRate(body: { account_id: number | null; category: string; rate: number; effective_from: string; currency?: string }): Observable<{ message: string }> {
+    return this.api.POST(this.R.WA_BILLING + "/rates", body) as Observable<any>;
+  }
+
+  deleteBillingRate(id: number): Observable<{ message: string }> {
+    return this.api.Delete(this.R.WA_BILLING + "/rates/" + id, {}) as Observable<any>;
   }
 }

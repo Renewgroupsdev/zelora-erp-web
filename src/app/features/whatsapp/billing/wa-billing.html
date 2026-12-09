@@ -1,0 +1,202 @@
+<div class="wa-page">
+  <div class="wa-heading">
+    <div>
+      <h1><span class="wa-heading-icon"><i class="bi bi-cash-coin"></i></span> Billing &amp; Usage</h1>
+      <p>What WhatsApp messages cost, by template and category. Meta-confirmed, estimated and unavailable figures are kept apart.</p>
+    </div>
+    <div class="wa-actions">
+      @if (lastSyncedAt()) { <span class="muted">Meta data read {{ lastSyncedAt() | date: 'dd MMM, HH:mm' }}</span> } @else { <span class="muted">Not read from Meta yet</span> }
+      @if (canManage()) {
+        <button type="button" class="wa-btn" (click)="refreshFromMeta()" [disabled]="syncing() || !ctx.accounts().length"><i class="bi bi-arrow-repeat"></i> Sync from Meta</button>
+      }
+      <button type="button" class="wa-btn" (click)="load()" [disabled]="loading()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+      <a class="wa-btn primary" [href]="summary()?.status?.billing_hub_url ?? 'https://business.facebook.com/latest/billing_hub/'" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right"></i> Open Meta Billing Hub</a>
+    </div>
+  </div>
+
+  @if (error()) { <div class="banner err" role="alert"><i class="bi bi-exclamation-triangle"></i> {{ error() }}</div> }
+  @if (notice()) { <div class="banner ok" role="status"><i class="bi bi-check-circle"></i> {{ notice() }}</div> }
+
+  <div class="wa-card toolbar">
+    <div class="chips" role="tablist" aria-label="Period">
+      @for (p of presets; track p.k) {
+        <button type="button" role="tab" class="chip" [class.on]="preset() === p.k" [attr.aria-selected]="preset() === p.k" (click)="setPreset(p.k)">{{ p.l }}</button>
+      }
+    </div>
+    @if (preset() === 'custom') {
+      <div class="range">
+        <input type="date" class="wa-input" [ngModel]="from()" (ngModelChange)="from.set($event)" aria-label="From" />
+        <span>to</span>
+        <input type="date" class="wa-input" [ngModel]="to()" (ngModelChange)="to.set($event)" aria-label="To" />
+      </div>
+    }
+  </div>
+
+  <!-- what Meta does not expose -->
+  <div class="wa-card unavailable">
+    <div class="u-head"><i class="bi bi-info-circle"></i> <strong>Not available through Meta's API</strong></div>
+    <div class="u-grid">
+      @for (u of summary()?.status?.unavailable | keyvalue; track u.key) {
+        <div class="u-item"><span class="u-label">{{ u.key.replace('_', ' ') }}</span><span class="u-badge">API unavailable</span><small>{{ u.value }}</small></div>
+      } @empty {
+        <div class="u-item"><span class="u-label">Available funds, funding transactions, payment methods</span><span class="u-badge">API unavailable</span><small>Open Meta Billing Hub.</small></div>
+      }
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="wa-card stat confirmed">
+      <span class="tag">Meta confirmed</span>
+      <span class="label">Spend in period</span>
+      @if (loading() && !summary()) { <div class="wa-skeleton big"></div> }
+      @else { <strong class="val">{{ confirmedTotal() === null ? (summary()?.meta_confirmed?.by_category?.length ? 'Not available' : 'Not synced yet') : money(confirmedTotal()) }}</strong> }
+      <small>{{ confirmedVolume() | number }} messages counted by Meta</small>
+    </div>
+    <div class="wa-card stat estimated">
+      <span class="tag est">Estimate</span>
+      <span class="label">Receipts × your rate card</span>
+      @if (loading() && !summary()) { <div class="wa-skeleton big"></div> }
+      @else { <strong class="val">{{ money(summary()?.estimated?.totals?.estimated_cost ?? 0) }}</strong> }
+      <small>{{ summary()?.estimated?.totals?.billable ?? 0 | number }} billable of {{ summary()?.estimated?.totals?.delivered ?? 0 | number }} delivered</small>
+      @if (summary()?.estimated?.missing_rates?.length) { <small class="warn">No rate entered for: {{ summary()!.estimated.missing_rates.join(', ') }}</small> }
+    </div>
+    <div class="wa-card stat">
+      <span class="tag na">Unavailable</span>
+      <span class="label">Available funds</span>
+      <strong class="val muted">—</strong>
+      <small>Shown only in Meta Billing Hub</small>
+    </div>
+  </div>
+
+  <div class="subtabs" role="tablist">
+    @for (t of [['overview','Overview'],['templates','Template spend'],['allowance','Free service messages'],['sync','Sync history'],['rates','Rate card']]; track t[0]) {
+      <button type="button" role="tab" class="subtab" [class.on]="tab() === $any(t[0])" [attr.aria-selected]="tab() === $any(t[0])" (click)="tab.set($any(t[0]))">{{ t[1] }}</button>
+    }
+  </div>
+
+  @switch (tab()) {
+    @case ('overview') {
+      <div class="grid2">
+        <div class="wa-card pad">
+          <h3>Daily spend <span class="tag">Meta confirmed</span></h3>
+          @if (dailyChart().length) { <app-bf-columns [data]="dailyChart()" aName="Spend" [money]="true" emptyText="No Meta spend data" /> }
+          @else { <div class="wa-empty"><div class="wa-empty-icon"><i class="bi bi-graph-up"></i></div><h3>No confirmed spend yet</h3><p>Use “Sync from Meta”. Nothing is drawn from estimates.</p></div> }
+        </div>
+        <div class="wa-card pad">
+          <h3>By category <span class="tag">Meta confirmed</span></h3>
+          @if (summary()?.meta_confirmed?.by_category?.length) {
+            <table class="tbl">
+              <thead><tr><th>Category</th><th>Type</th><th class="num">Messages</th><th class="num">Cost</th></tr></thead>
+              <tbody>
+                @for (r of summary()!.meta_confirmed.by_category; track r.category + r.type) {
+                  <tr><td class="cap">{{ r.category.toLowerCase().replace('_', ' ') }}</td><td>{{ r.type.toLowerCase().replace('_', ' ') }}</td><td class="num">{{ r.volume | number }}</td><td class="num">{{ money(r.cost, r.currency) }}</td></tr>
+                }
+              </tbody>
+            </table>
+          } @else { <div class="wa-empty"><p>No category data from Meta for this period.</p></div> }
+        </div>
+      </div>
+    }
+
+    @case ('templates') {
+      <div class="wa-card pad">
+        <div class="row-between">
+          <h3>Spend per template</h3>
+          <div class="filters">
+            <label class="search"><i class="bi bi-search"></i><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Template name" aria-label="Search templates" /></label>
+            <button type="button" class="wa-btn" (click)="exportCsv()"><i class="bi bi-filetype-csv"></i> Export CSV</button>
+          </div>
+        </div>
+        <p class="muted">Delivered counts come from Meta's delivery receipts. “Estimated” = billable messages × your rate card. “Meta amount spent” appears after template analytics has been synced
+          (Meta must have insights enabled for the account; it is not split by phone number).</p>
+        @if (!templates()) {
+          <div class="wa-skeleton row-skel"></div>
+        } @else if (!filteredTemplates().length) {
+          <div class="wa-empty"><div class="wa-empty-icon"><i class="bi bi-file-earmark-text"></i></div><h3>No priced messages in this period</h3><p>Template messages show here once Meta's delivery receipts arrive.</p></div>
+        } @else {
+          <div class="scroll">
+            <table class="tbl">
+              <thead><tr><th>Template</th>@if (!ctx.accountId()) { <th>Account</th> }<th class="num">Delivered</th><th class="num">Billable</th><th class="num">Free</th><th class="num">Estimated</th><th class="num">Meta amount spent</th></tr></thead>
+              <tbody>
+                @for (r of filteredTemplates(); track r.account_id + r.template_name) {
+                  <tr>
+                    <td><strong>{{ r.template_name }}</strong>
+                      <div class="cats">@for (c of categoryRows(r); track c.name) { <span class="cat">{{ c.name }}: {{ c.billable }}/{{ c.delivered }}</span> }</div></td>
+                    @if (!ctx.accountId()) { <td>{{ accountName(r.account_id) }}</td> }
+                    <td class="num">{{ r.delivered | number }}</td><td class="num">{{ r.billable | number }}</td><td class="num">{{ r.free | number }}</td>
+                    <td class="num">{{ r.estimate_complete ? money(r.estimated_cost) : 'Rate missing' }}</td>
+                    <td class="num">{{ r.meta_confirmed ? money(r.meta_confirmed.amount_spent, r.meta_confirmed.currency) : 'Not synced' }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot><tr><td [attr.colspan]="ctx.accountId() ? 1 : 2">Total</td><td class="num">{{ templates()!.totals.delivered | number }}</td><td class="num">{{ templates()!.totals.billable | number }}</td><td></td>
+                <td class="num">{{ money(templates()!.totals.estimated_cost) }}</td><td class="num">{{ templates()!.totals.confirmed_cost === null ? 'Not synced' : money(templates()!.totals.confirmed_cost) }}</td></tr></tfoot>
+            </table>
+          </div>
+        }
+      </div>
+    }
+
+    @case ('allowance') {
+      <div class="wa-card pad">
+        <h3>Free service messages <span class="tag est">Counted from receipts</span></h3>
+        <p class="muted">Meta gives each business number a monthly free tier of service messages; it does not roll over. Each number is counted on its own, outgoing service messages only.
+          Meta's billing month can differ from the calendar month shown here.</p>
+        @if (!summary()?.service_allowance?.length) {
+          <div class="wa-empty"><p>No business numbers to show.</p></div>
+        } @else {
+          <div class="allow">
+            @for (a of summary()!.service_allowance; track a.phone_number_id) {
+              <div class="allow-row">
+                <div class="allow-head"><strong>{{ a.display_phone_number ?? 'Number ' + a.phone_number_id }}</strong><small>{{ a.month }}</small></div>
+                <div class="bar" role="progressbar" [attr.aria-valuenow]="a.free_used" aria-valuemin="0" [attr.aria-valuemax]="a.allowance"><span [style.width.%]="a.allowance ? (a.free_used / a.allowance * 100) : 0"></span></div>
+                <div class="allow-nums"><span>Used <b>{{ a.free_used | number }}</b> of {{ a.allowance | number }}</span><span>Remaining <b>{{ a.remaining | number }}</b></span><span>Paid service <b>{{ a.paid_service | number }}</b></span></div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    @case ('sync') {
+      <div class="wa-card pad">
+        <h3>Synchronisation history</h3>
+        @if (!logs().length) { <div class="wa-empty"><p>Nothing has been read from Meta yet.</p></div> }
+        @else {
+          <div class="scroll"><table class="tbl">
+            <thead><tr><th>Started</th><th>Account</th><th>Source</th><th>Status</th><th>Range</th><th class="num">Rows</th><th>Note</th></tr></thead>
+            <tbody>@for (l of logs(); track l.id) {
+              <tr><td>{{ l.started_at | date: 'dd MMM yyyy, HH:mm' }}</td><td>{{ accountName(l.whatsapp_business_account_id) }}</td><td>{{ l.source.replace('_', ' ') }}</td>
+                <td><span class="pill" [class]="l.status">{{ l.status }}</span></td><td>{{ l.range_from }} → {{ l.range_to }}</td><td class="num">{{ l.rows_saved }}</td><td>{{ l.message }}</td></tr>
+            }</tbody>
+          </table></div>
+        }
+      </div>
+    }
+
+    @case ('rates') {
+      <div class="wa-card pad">
+        <h3>Rate card <span class="tag est">Used for estimates only</span></h3>
+        <p class="muted">Enter Meta's published per-message rate for your country and currency. Estimates use the newest rate on or before each delivery date. Meta's own amounts never use this table.</p>
+        @if (canManage()) {
+          <form class="rate-form" (ngSubmit)="saveRate()">
+            <select class="wa-input" name="category" [(ngModel)]="rate.category" aria-label="Category">@for (c of categories; track c) { <option [value]="c">{{ c }}</option> }</select>
+            <input class="wa-input" name="rate" type="number" step="0.0001" min="0" [(ngModel)]="rate.rate" placeholder="Rate per message" aria-label="Rate" required />
+            <input class="wa-input" name="eff" type="date" [(ngModel)]="rate.effective_from" aria-label="Effective from" required />
+            <label class="chk"><input type="checkbox" name="company" [(ngModel)]="rate.company" /> All accounts</label>
+            <button class="wa-btn primary" type="submit" [disabled]="rate.rate === null || (!rate.company && !ctx.accountId())">Save rate</button>
+          </form>
+          @if (!rate.company && !ctx.accountId()) { <p class="muted">Choose an account in the header, or tick “All accounts”.</p> }
+        }
+        @if (!rates().length) { <div class="wa-empty"><p>No rates entered yet, so template estimates show “Rate missing”.</p></div> }
+        @else {
+          <table class="tbl"><thead><tr><th>Category</th><th>Applies to</th><th class="num">Rate</th><th>From</th><th></th></tr></thead>
+            <tbody>@for (r of rates(); track r.id) {
+              <tr><td class="cap">{{ r.category }}</td><td>{{ r.whatsapp_business_account_id ? accountName(r.whatsapp_business_account_id) : 'All accounts' }}</td><td class="num">{{ r.rate }} {{ r.currency }}</td><td>{{ r.effective_from | date: 'dd MMM yyyy' }}</td>
+                <td>@if (canManage()) { <button class="wa-btn sm danger" type="button" (click)="deleteRate(r)" aria-label="Remove rate"><i class="bi bi-trash"></i></button> }</td></tr>
+            }</tbody></table>
+        }
+      </div>
+    }
+  }
+</div>
