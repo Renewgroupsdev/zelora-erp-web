@@ -12,7 +12,6 @@ import { CommonTableCard } from '../../../shared/components/common-table-card/co
 import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { DetailCardData, FilterOption, QuickAction, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { CANDIDATE_STAGES } from '../../../shared/models/hr.model';
-import { downloadExcel, fileStamp } from '../../../shared/utils/export.util';
 import { displayDate, inr } from '../../../shared/utils/format.util';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { HrListBase } from '../hr-list-base';
@@ -21,7 +20,7 @@ import { EmployeeForm } from '../employees/employee-form/employee-form';
 import { ManpowerForm } from './manpower-form/manpower-form';
 import { ManpowerReview } from './manpower-review/manpower-review';
 import { downloadOfferLetter } from './offer-letter';
-import { downloadResume, exportCandidates } from './resume';
+import { downloadResume } from './resume';
 import { VacancyApplyForm } from './vacancy-apply-form/vacancy-apply-form';
 import { VacancyDetail } from './vacancy-detail/vacancy-detail';
 import { hrSuccess } from '../hr-alert';
@@ -375,14 +374,5 @@ export class Recruitment extends HrListBase implements OnInit {
         this.act(this.hr.setVacancyStatus(id, 'Open'));
         break;
     }
-  }
-
-  exportExcel(): void {
-    if (this.view() === 'candidates') {
-      const ids = new Set(this.filteredRows.map(r => r['id']));
-      exportCandidates(this.hr.candidates().filter(c => ids.has(c.id)), id => this.vacancyName(id));
-      return;
-    }
-    downloadExcel(`${this.view()}-${fileStamp()}`, [this.exportSheet(this.view() === 'requests' ? 'Manpower Requests' : 'Vacancies')]);
   }
 }

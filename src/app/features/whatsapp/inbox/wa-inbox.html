@@ -333,7 +333,7 @@
                     <button type="button" class="side-react" (click)="$event.stopPropagation(); reactFor.set(reactFor() === m.id ? null : m.id); menuFor.set(null)" title="React" aria-label="React"><i class="bi bi-emoji-smile"></i></button>
                   }
                   <div class="tools" (click)="$event.stopPropagation()">
-                    <button type="button" class="tool" (click)="menuFor.set(menuFor() === m.id ? null : m.id); reactFor.set(null)" title="Menu" aria-label="Message menu"><i class="bi bi-chevron-down"></i></button>
+                    <button type="button" class="tool" (click)="toggleMsgMenu(m, $event)" title="Menu" aria-label="Message menu"><i class="bi bi-chevron-down"></i></button>
                   </div>
                 }
                 @if (reactFor() === m.id) {
@@ -342,7 +342,7 @@
                   </div>
                 }
                 @if (menuFor() === m.id) {
-                  <div class="msg-menu" (click)="$event.stopPropagation()">
+                  <div class="msg-menu" [style.top.px]="menuPos().top" [style.bottom.px]="menuPos().bottom" [style.right.px]="menuPos().right" [style.max-height.px]="menuPos().maxHeight" (click)="$event.stopPropagation()">
                     @if (canReply(m)) { <button type="button" (click)="reply(m)"><i class="bi bi-reply"></i> Reply</button> }
                     @if (canSend() && m.wamid && !isSim(m) && windowLabel().open) { <button type="button" (click)="reactFor.set(m.id); menuFor.set(null)"><i class="bi bi-emoji-smile"></i> React</button> }
                     <button type="button" (click)="toggleStar(m)"><i class="bi" [class.bi-star]="!m.starred" [class.bi-star-fill]="m.starred"></i> {{ m.starred ? 'Unstar' : 'Star' }}</button>
