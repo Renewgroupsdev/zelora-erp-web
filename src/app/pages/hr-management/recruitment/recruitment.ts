@@ -147,9 +147,60 @@ export class Recruitment extends HrListBase implements OnInit {
     }
   }
 
+  /** Indeed employer-account connection (GET hr/integrations -> data.indeed). Same OAuth round-trip as LinkedIn. */
+  readonly indeed = signal<{ connected: boolean; account?: string | null }>({ connected: false });
+  readonly indeedBusy = signal(false);
+
+  private loadIndeed(): void {
+    if (!this.hr.canApprove()) return;
+    (this.api.GET(ApiRoutesConstants.HR_INTEGRATIONS) as Observable<any>).subscribe({
+      next: res => this.indeed.set({ connected: !!res?.data?.indeed?.connected, account: res?.data?.indeed?.account }),
+      error: () => undefined,
+    });
+  }
+
+  /** Asks the server for Indeed's authorization URL and goes there; Indeed sends the browser back here with ?indeed=connected|error. */
+  connectIndeed(): void {
+    this.indeedBusy.set(true);
+    (this.api.GET(`${ApiRoutesConstants.HR_INTEGRATIONS}/indeed/connect`) as Observable<any>).subscribe({
+      next: res => {
+        const url = res?.data?.url;
+        if (url) window.location.href = url;
+        else { this.indeedBusy.set(false); this.fail({ error: { message: 'Indeed did not return a sign-in address.' } }, 'Could not connect Indeed'); }
+      },
+      error: err => { this.indeedBusy.set(false); this.fail(err, 'Could not connect Indeed'); },
+    });
+  }
+
+  async disconnectIndeed(): Promise<void> {
+    const ask = await Swal.fire({ icon: 'warning', title: 'Disconnect Indeed?', text: 'Jobs will no longer be posted to Indeed and applicants will stop loading.', showCancelButton: true, confirmButtonText: 'Disconnect', confirmButtonColor: '#d33' });
+    if (!ask.isConfirmed) return;
+    this.indeedBusy.set(true);
+    (this.api.Delete(`${ApiRoutesConstants.HR_INTEGRATIONS}/indeed`, {}) as Observable<any>).pipe(finalize(() => this.indeedBusy.set(false))).subscribe({
+      next: () => { this.indeed.set({ connected: false }); void hrSuccess('Indeed disconnected'); },
+      error: err => this.fail(err, 'Could not disconnect Indeed'),
+    });
+  }
+
+  /** Back from Indeed: ?indeed=connected&account=... or ?indeed=error&message=... */
+  private handleIndeedReturn(): void {
+    const q = this.route.snapshot.queryParamMap;
+    const result = q.get('indeed');
+    if (!result) return;
+    void this.router.navigate([], { queryParams: { indeed: null, account: null, message: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    if (result === 'connected') {
+      this.indeed.set({ connected: true, account: q.get('account') });
+      void hrSuccess('Indeed connected', 'Approved vacancies are now posted to Indeed.');
+    } else {
+      Swal.fire({ icon: 'error', title: 'Indeed was not connected', text: q.get('message') || 'Access was not granted.', confirmButtonColor: '#6C63FF' });
+    }
+  }
+
   ngOnInit(): void {
     this.handleLinkedInReturn();
+    this.handleIndeedReturn();
     this.loadLinkedIn();
+    this.loadIndeed();
     // Departments / branches feed the filters and the request form; employees are needed to open a hired candidate's record.
     this.hr.loadBranches().subscribe({ next: () => (this.filters = this.filtersFor(this.view())), error: () => undefined });
     this.hr.loadDepartments().subscribe({ next: () => (this.filters = this.filtersFor(this.view())), error: () => undefined });

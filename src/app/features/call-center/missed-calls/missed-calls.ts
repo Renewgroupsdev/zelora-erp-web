@@ -5,8 +5,11 @@ import { TelephonyService } from '../../../core/telephony/telephony.service';
 import { ApiRoutesConstants } from '../../../shared/common-services/api-route-constants';
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { CallAlert } from '../call-alert.model';
+import { ALERT_KINDS, alertAgo, alertKind, isHighPriority } from '../alert-kind';
 import { PageLoader } from '../../../shared/components/page-loader/page-loader';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
+
+type AlertFilter = 'all' | 'unread' | 'read';
 
 /** Branch-head escalations for missed / rejected / unassigned calls, with call-back. */
 @Component({
@@ -23,6 +26,28 @@ export class MissedCalls implements OnInit {
 
   alerts: CallAlert[] = [];
   loading = false;
+  filter: AlertFilter = 'all';
+  readonly filters: { key: AlertFilter; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'unread', label: 'Unread' },
+    { key: 'read', label: 'Read' },
+  ];
+
+  get visible(): CallAlert[] {
+    return this.filter === 'all' ? this.alerts : this.alerts.filter(alert => alert.status === this.filter);
+  }
+
+  count(filter: AlertFilter): number {
+    return filter === 'all' ? this.alerts.length : this.alerts.filter(alert => alert.status === filter).length;
+  }
+
+  readonly kind = alertKind;
+  readonly isHighPriority = isHighPriority;
+  readonly ago = alertAgo;
+
+  kindInfo(alert: CallAlert) {
+    return ALERT_KINDS[alertKind(alert)];
+  }
 
   ngOnInit(): void {
     this.load();

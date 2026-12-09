@@ -5,6 +5,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSortModule, Sort, SortDirection } from '@angular/material/sort';
 import { MatTable, MatTableModule } from '@angular/material/table';
 import { PageLoader } from '../page-loader/page-loader';
+import { CallRecordingPlayer } from '../call-recording-player/call-recording-player';
 import { RecordHistory } from '../record-history/record-history';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CallerAvatar, CallerLogEntry, LeadCell, QuickAction, TableColumn, TablePageChangeEvent, TableReorderEvent, TableRow, TableTransferEvent } from '../../models/common-components.model';
@@ -20,6 +21,10 @@ const STATUS_MAP: Record<string, 'green' | 'orange' | 'red' | 'gray' | 'blue'> =
   'partially received': 'orange', partial: 'orange', open: 'orange', 'debit note': 'orange',
   rejected: 'red', urgent: 'red', 'low stock': 'red', 'out of stock': 'red',
   ordered: 'blue', 'credit note': 'blue',
+  // Call Center
+  connected: 'green', answered: 'green', missed: 'red', 'no answer': 'red', busy: 'red', ringing: 'orange', initiated: 'orange', hold: 'orange', waiting: 'orange',
+  // Telecaller presence
+  offline: 'red', available: 'green', 'on call': 'blue', 'wrap-up': 'orange', 'on break': 'orange', away: 'gray',
   // HR Management
   onboarding: 'blue', 'on notice': 'orange', exited: 'red',
   present: 'green', 'half day': 'orange', absent: 'red', 'on leave': 'blue', permission: 'blue', holiday: 'gray', 'not marked': 'gray',
@@ -56,7 +61,7 @@ const AVATAR_PALETTE_SIZE = 5;
 @Component({
   selector: 'app-common-table-card',
   standalone: true,
-  imports: [CommonModule, MatTableModule, MatPaginatorModule, MatSortModule, DragDropModule, PageLoader, RecordHistory],
+  imports: [CommonModule, MatTableModule, MatPaginatorModule, MatSortModule, DragDropModule, PageLoader, RecordHistory, CallRecordingPlayer],
   templateUrl: './common-table-card.html',
   styleUrl: './common-table-card.scss',
 })
@@ -255,7 +260,7 @@ export class CommonTableCard {
 
   onRowClick(event: Event, row: TableRow): void {
     // Buttons and links inside a row (quick actions, name link) have their own behaviour.
-    if ((event.target as HTMLElement).closest('button, a')) return;
+    if ((event.target as HTMLElement).closest('button, a, audio, .rp')) return;
     this.rowSelect.emit(row);
   }
 

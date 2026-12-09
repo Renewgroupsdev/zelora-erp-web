@@ -393,6 +393,14 @@
               </div>
             }
 
+            @else if (col.type === 'recording') {
+              @if (isBlank(row[col.key])) {
+                <span class="text-cell empty-cell">-</span>
+              } @else {
+                <app-call-recording-player [src]="row[col.key] + ''" [downloadPath]="col.downloadPath ? col.downloadPath.replace('{id}', row['id'] + '') : ''" [fileName]="row['callId'] ? row['callId'] + '' : ''"></app-call-recording-player>
+              }
+            }
+
             @else {
               <span class="text-cell" [class.empty-cell]="isBlank(row[col.key])" [title]="isBlank(row[col.key]) ? '' : row[col.key]">{{ isBlank(row[col.key]) ? '-' : row[col.key] }}</span>
             }

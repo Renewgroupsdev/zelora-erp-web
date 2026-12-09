@@ -12,6 +12,11 @@
         <button type="button" role="tab" [class.active]="view() === 'candidates'" (click)="setView('candidates')">All Candidates</button>
       </div>
       @if (hr.canApprove()) {
+        @if (indeed().connected) {
+          <button type="button" class="ghost-btn li-connected" [disabled]="indeedBusy()" (click)="disconnectIndeed()" title="Click to disconnect"><i class="bi bi-briefcase-fill"></i> Indeed connected{{ indeed().account ? ' · ' + indeed().account : '' }}</button>
+        } @else {
+          <button type="button" class="ghost-btn" [disabled]="indeedBusy()" (click)="connectIndeed()"><i class="bi bi-briefcase"></i> {{ indeedBusy() ? 'Opening Indeed…' : 'Connect Indeed' }}</button>
+        }
         @if (linkedin().connected) {
           <button type="button" class="ghost-btn li-connected" [disabled]="linkBusy()" (click)="disconnectLinkedIn()" title="Click to disconnect"><i class="bi bi-linkedin"></i> LinkedIn connected{{ linkedin().account ? ' · ' + linkedin().account : '' }}</button>
         } @else {

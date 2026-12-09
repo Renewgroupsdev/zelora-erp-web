@@ -1,21 +1,14 @@
-<section class="call-center">
-  <header class="cc-header">
-    <h6 class="cc-title"><i class="bi bi-headset"></i> Call Center</h6>
+<section class="call-center purchase-page container-fluid px-0">
+  <header class="page-header d-flex flex-wrap align-items-center justify-content-between">
+    <div class="page-header-text">
+      <h6 class="page-title"><i class="bi bi-headset"></i> Tele Caller</h6>
+      <p class="page-subtitle">Live calls, recordings and branch alerts for every telecaller.</p>
+    </div>
 
     <!-- <app-dialer (called)="refreshAlertCount()"></app-dialer> -->
   </header>
 
-  <nav class="tabs">
-    <a routerLink="." routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Overview</a>
-    <a routerLink="history" routerLinkActive="active">Call History</a>
-    @if (isBranchHeadView()) {
-      <a routerLink="missed" routerLinkActive="active">
-        Branch Alerts
-        @if (unreadAlerts()) { <span class="count">{{ unreadAlerts() }}</span> }
-      </a>
-      <a routerLink="telecallers" routerLinkActive="active">Telecallers</a>
-    }
-  </nav>
+  <app-module-tabs [tabs]="tabs()" label="Call Center"></app-module-tabs>
 
   <router-outlet></router-outlet>
 </section>

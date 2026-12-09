@@ -1,1 +1,4 @@
 @use '../call-center-tables' as *;
+
+.table-fill { flex: 1 1 auto; min-height: 0; display: flex; }
+app-common-table-card { flex: 1 1 auto; min-height: 0; }
