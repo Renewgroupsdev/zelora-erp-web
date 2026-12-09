@@ -24,7 +24,6 @@ type Filter = 'all' | 'unread' | 'open' | 'pending' | 'resolved' | 'mine' | 'una
 interface PendingFile { file: File; url: string | null; kind: 'image' | 'video' | 'audio' | 'document'; caption: string; }
 
 /** Inbox fallback reads (ms): socket down -> open chat / chat list; socket up -> one safety read when no signal came for this long. */
-const INBOX_POLL = { threadMs: 4000, listMs: 8000, safetyMs: 5 * 60_000 };
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const MAX_MB: Record<string, number> = { image: 5, video: 16, audio: 16, document: 100 };
@@ -103,6 +102,8 @@ export class WaInbox implements OnInit, OnDestroy {
   simFile: File | null = null;
   simPreview: string | null = null;
   readonly menuFor = signal<number | null>(null);
+  /** viewport position of the open message menu (fixed, so the scrolling thread never clips it) */
+  readonly menuPos = signal<{ top: number | null; bottom: number | null; right: number; maxHeight: number }>({ top: 0, bottom: null, right: 0, maxHeight: 400 });
   readonly reactFor = signal<number | null>(null);
   readonly infoFor = signal<WaMessage | null>(null);
   readonly lightbox = signal<WaMessage | null>(null);
@@ -744,16 +745,8 @@ export class WaInbox implements OnInit, OnDestroy {
     // socket reconnected: read what was missed while it was down (list + the open chat).
     this.subs.add(this.realtime.topic$.pipe(filter(t => t === 'whatsapp'), debounceTime(600)).subscribe(() => this.onChangeSignal()));
     this.subs.add(this.realtime.topic$.pipe(filter(t => t === 'all'), debounceTime(250)).subscribe(() => this.sync()));
-    // Fallback. Socket down: the open chat every few seconds (only messages after the last one shown) and the list a
-    // little slower. Socket up: a slow safety read, so a signal that never arrived costs at most INBOX_POLL.safetyMs.
-    // This inbox does not use skipPoll(): with SOCKET_ONLY it never polls, and one lost signal hid messages until a reload.
-    this.subs.add(interval(INBOX_POLL.threadMs).subscribe(() => { if (!this.realtime.live()) this.pollThread(); }));
-    this.subs.add(interval(INBOX_POLL.listMs).subscribe(() => { if (!this.realtime.live()) this.loadList(true); }));
-    this.subs.add(interval(INBOX_POLL.threadMs).subscribe(() => {
-      if (this.realtime.live() && Date.now() - this.lastReadAt >= INBOX_POLL.safetyMs && !document.hidden) this.sync();
-    }));
-    // back to this tab: catch up at once (background tabs may get throttled timers and sockets)
-    document.addEventListener('visibilitychange', this.onVisible);
+    // Socket only: no background polling. If the socket is down nothing is read until it reconnects (topic 'all' above
+    // then reads what was missed); sending / opening a chat still reads once.
     this.subs.add(interval(30000).subscribe(() => this.now.set(Date.now())));
     this.mobileQuery.addEventListener('change', this.onMobileChange);
 
@@ -765,7 +758,6 @@ export class WaInbox implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    document.removeEventListener('visibilitychange', this.onVisible);
     clearTimeout(this.idsOnlyTimer);
     this.mobileQuery.removeEventListener('change', this.onMobileChange);
     this.unread.viewingConversationId.set(null);
@@ -798,6 +790,21 @@ export class WaInbox implements OnInit, OnDestroy {
     else if (this.panel()) this.panel.set(null);
   }
 
+  toggleMsgMenu(m: WaMessage, ev: Event): void {
+    this.reactFor.set(null);
+    if (this.menuFor() === m.id) { this.menuFor.set(null); return; }
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const gap = 4, edge = 8;
+    const below = window.innerHeight - r.bottom - gap - edge;
+    const above = r.top - gap - edge;
+    const flip = below < 320 && above > below;
+    const right = Math.max(edge, Math.min(window.innerWidth - r.right, window.innerWidth - 196));
+    this.menuPos.set(flip
+      ? { top: null, bottom: window.innerHeight - r.top + gap, right, maxHeight: above }
+      : { top: r.bottom + gap, bottom: null, right, maxHeight: below });
+    this.menuFor.set(m.id);
+  }
+
   closePopups(): void {
     this.emojiOpen.set(false);
     this.attachOpen.set(false);
@@ -818,7 +825,6 @@ export class WaInbox implements OnInit, OnDestroy {
   readonly refreshing = signal(false);
   readonly listRefreshing = signal(false);
 
-  private readonly onVisible = () => { if (!document.hidden) this.sync(); };
 
   /** Chat list + only the new messages of the open chat (incremental, after the last message shown). */
   private sync(): void {
@@ -1071,6 +1077,7 @@ export class WaInbox implements OnInit, OnDestroy {
 
   /** Scrolling to the top loads older messages; leaving the bottom shows the jump-down button. */
   onThreadScroll(): void {
+    if (this.menuFor() !== null) this.menuFor.set(null);
     const el = this.thread?.nativeElement;
     if (!el) return;
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;

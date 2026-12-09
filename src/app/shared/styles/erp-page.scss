@@ -400,3 +400,11 @@ app-common-table-card {
   font-weight: 700;
 }
 
+
+// Recruitment: segment tabs full width below md, auto width above (Bootstrap has no w-md-auto).
+@media (min-width: 768px) {
+  .segment.w-md-auto { width: auto !important; }
+}
+@media (min-width: 1200px) {
+  .page-header > .header-actions { justify-content: flex-end; }
+}
