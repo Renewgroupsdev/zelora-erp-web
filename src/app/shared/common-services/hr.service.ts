@@ -89,6 +89,12 @@ export interface AttendanceMonthSummary {
   workingDays: number; present: number; late: number; halfDay: number; absent: number; onLeave: number; permission: number; workedHours: number;
 }
 
+/** One login / check-in / check-out / auto check-out event of an employee's month (employee_attendance history). */
+export interface AttendanceHistoryEvent {
+  id: number; date: string; type: 'login' | 'check_in' | 'logout' | 'auto_logout'; at: string | null; source: string | null; reason: string | null;
+  latitude: number | null; longitude: number | null; accuracy: number | null; mocked: boolean; address: string | null;
+}
+
 export type NewEmployeeInput = Omit<Employee, 'id' | 'empCode' | 'status'>;
 export interface EmployeeHistory { leaves: LeaveRequest[]; payslips: Payslip[]; appraisals: Appraisal[]; bonuses: BonusRecord[]; balance: { type: LeaveType; quota: number; used: number; balance: number }[] }
 
@@ -573,7 +579,7 @@ export class HrService {
   }
 
   /** One employee's month: every record (with breaks) plus the payroll summary. Also refreshes the store. */
-  fetchEmployeeAttendance(empId: string, month: string): Observable<{ summary: AttendanceMonthSummary; records: AttendanceRecord[] }> {
+  fetchEmployeeAttendance(empId: string, month: string): Observable<{ summary: AttendanceMonthSummary; records: AttendanceRecord[]; history: AttendanceHistoryEvent[] }> {
     return (this.api.GET(`${ApiRoutesConstants.HR_EMPLOYEES}/${empId}/attendance?month=${month}`) as Observable<any>).pipe(
       map(res => {
         const s = res.data?.summary ?? {};
@@ -581,7 +587,8 @@ export class HrService {
           workingDays: Number(s.working_days) || 0, present: Number(s.present) || 0, late: Number(s.late) || 0, halfDay: Number(s.half_day) || 0,
           absent: Number(s.absent) || 0, onLeave: Number(s.on_leave) || 0, permission: Number(s.permission) || 0, workedHours: Number(s.worked_hours) || 0,
         };
-        return { summary, records: ((res.data?.records ?? []) as any[]).map(r => this.attendanceFromApi({ ...r, employee_id: r.employee_id ?? empId })) };
+        const history = (res.data?.history ?? []) as AttendanceHistoryEvent[];
+        return { summary, history, records: ((res.data?.records ?? []) as any[]).map(r => this.attendanceFromApi({ ...r, employee_id: r.employee_id ?? empId })) };
       }),
       tap(({ records }) => this.mergeAttendance(records)),
     );

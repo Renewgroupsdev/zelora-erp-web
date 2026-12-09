@@ -759,6 +759,7 @@ export class WaInbox implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     clearTimeout(this.idsOnlyTimer);
+    clearTimeout(this.idsOnlyRetry);
     this.mobileQuery.removeEventListener('change', this.onMobileChange);
     this.unread.viewingConversationId.set(null);
     this.subs.unsubscribe();
@@ -986,7 +987,17 @@ export class WaInbox implements OnInit, OnDestroy {
     if (!message.type) {
       if (hidden) this.messages.update(list => list.filter(m => m.id !== message.id));
       clearTimeout(this.idsOnlyTimer);
-      this.idsOnlyTimer = setTimeout(() => this.zone.run(() => { if (this.activeId() === id) this.pollThread(); this.loadList(true); }), 150);
+      const read = () => { if (this.activeId() === id) this.pollThread(); this.loadList(true); };
+      this.idsOnlyTimer = setTimeout(() => this.zone.run(() => {
+        read();
+        // Safety net: the first read can skip (a chat still loading) or return before the row is visible. Read once more if the
+        // pushed message is still not on screen; no polling, one retry per event.
+        clearTimeout(this.idsOnlyRetry);
+        this.idsOnlyRetry = setTimeout(() => this.zone.run(() => {
+          if (this.activeId() === id && !this.messages().some(m => m.id === message.id)) read();
+          else if (this.activeId() !== id) this.loadList(true);
+        }), 2000);
+      }), 150);
       return;
     }
 
@@ -1016,6 +1027,7 @@ export class WaInbox implements OnInit, OnDestroy {
   /** When the last socket push arrived: a "whatsapp changed" signal that comes with a push needs no API read. */
   private lastPushAt = 0;
   private idsOnlyTimer: ReturnType<typeof setTimeout> | undefined;
+  private idsOnlyRetry: ReturnType<typeof setTimeout> | undefined;
 
   /**
    * Signal that something WhatsApp changed on the server (also sent for chat-level changes a push does not carry: assigned, resolved,

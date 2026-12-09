@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, ElementRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { finalize } from 'rxjs';
-import { AttendanceMonthSummary, HrService } from '../../../../shared/common-services/hr.service';
+import { AttendanceHistoryEvent, AttendanceMonthSummary, HrService } from '../../../../shared/common-services/hr.service';
 import { PageLoader } from '../../../../shared/components/page-loader/page-loader';
 import { AttendanceGeofence, AttendanceRecord, BREAK_TYPES, GeofenceViolation, breakMinutes, hoursLabel, minutesLabel, workedHours } from '../../../../shared/models/hr.model';
 import { displayDate, displayTime, isoDate, monthLabel } from '../../../../shared/utils/format.util';
@@ -45,6 +45,9 @@ export class AttendanceView implements OnInit {
   readonly date = signal(this.data.date);
   readonly summary = signal<AttendanceMonthSummary | null>(null);
   readonly records = signal<AttendanceRecord[]>([]);
+  readonly history = signal<AttendanceHistoryEvent[]>([]);
+  /** The selected day's trail, newest first (the month trail is loaded once). */
+  readonly dayHistory = computed(() => this.history().filter(h => h.date === this.date()));
 
   readonly employee = computed(() => this.hr.employee(this.data.empId));
   readonly record = computed(() => this.records().find(a => a.date === this.date()));
@@ -91,9 +94,10 @@ export class AttendanceView implements OnInit {
     this.hr.fetchEmployeeAttendance(this.data.empId, this.data.date.slice(0, 7))
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: ({ summary, records }) => {
+        next: ({ summary, records, history }) => {
           this.summary.set(summary);
           this.records.set(records);
+          this.history.set(history);
         },
         error: (err: any) => this.error.set(err?.error?.message || 'Could not load this employee\'s attendance.'),
       });
@@ -198,6 +202,14 @@ export class AttendanceView implements OnInit {
       to: pts[pts.length - 1].at,
     };
   });
+
+  historyLabel(type: AttendanceHistoryEvent['type']): string {
+    return ({ login: 'Login', check_in: 'Check-in', logout: 'Check-out', auto_logout: 'Auto check-out' } as Record<string, string>)[type] ?? type;
+  }
+
+  historyClass(type: AttendanceHistoryEvent['type']): string {
+    return ({ login: 'blue', check_in: 'green', logout: 'orange', auto_logout: 'red' } as Record<string, string>)[type] ?? 'blue';
+  }
 
   violationClass(v: GeofenceViolation): string {
     switch (v.status) {

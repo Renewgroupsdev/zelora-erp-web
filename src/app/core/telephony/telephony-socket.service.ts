@@ -238,7 +238,16 @@ export class TelephonySocketService {
       const db = dbMod.getDatabase(app);
       this.fb = { db, mod: dbMod, app, auth, offset: 0 };
       // Firebase's own clock (events are stamped with it): offset of this browser against it
-      dbMod.onValue(dbMod.ref(db, '.info/serverTimeOffset'), (s: any) => { if (this.fb) this.fb.offset = Number(s.val()) || 0; });
+      // The listeners below filter events by Firebase's clock (ts >= now + offset - 2 s). Attaching before the offset is known used the
+      // raw browser clock: a PC running a few seconds ahead then dropped every event stamped by Firebase just before it. Wait for it.
+      await new Promise<void>(resolve => {
+        const wait = setTimeout(resolve, 3000);
+        dbMod.onValue(dbMod.ref(db, '.info/serverTimeOffset'), (s: any) => {
+          if (this.fb) this.fb.offset = Number(s.val()) || 0;
+          clearTimeout(wait);
+          resolve();
+        });
+      });
       dbMod.onValue(dbMod.ref(db, '.info/connected'), (s: any) => {
         this.state.set(s.val() === true ? 'connected' : 'connecting');
         if (this.debug()) console.debug(`[live-events] firebase ${s.val() === true ? 'connected' : 'connecting'}`);

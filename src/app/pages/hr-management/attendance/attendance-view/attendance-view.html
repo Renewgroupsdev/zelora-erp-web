@@ -141,6 +141,27 @@
           }
         }
 
+        <div class="section-title"><i class="bi bi-clock-history"></i> History <span class="hint">· login, check-in and check-out events of this day</span></div>
+        @if (dayHistory().length) {
+          <div class="items-table-wrap">
+            <table class="items-table">
+              <thead><tr><th>Event</th><th>Time</th><th>Source</th><th>Location</th></tr></thead>
+              <tbody>
+                @for (h of dayHistory(); track h.id) {
+                  <tr [attr.title]="h.reason ?? ''">
+                    <td><span class="pill" [ngClass]="historyClass(h.type)">{{ historyLabel(h.type) }}</span>@if (h.mocked) { <span class="pill red">Mock GPS</span> }</td>
+                    <td>{{ displayTime(h.at) }}</td>
+                    <td>{{ h.source ?? '-' }}</td>
+                    <td>{{ h.address ?? (h.latitude != null ? h.latitude + ', ' + h.longitude : '-') }}@if (h.accuracy != null) { <small class="muted"> · ±{{ h.accuracy }} m</small> }</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty-note">No login or punch events were recorded for this day.</p>
+        }
+
         <div class="section-title"><i class="bi bi-cup-hot"></i> Breaks</div>
         <div class="items-table-wrap">
           <table class="items-table">
