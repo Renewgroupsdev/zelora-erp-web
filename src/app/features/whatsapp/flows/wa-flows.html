@@ -1,0 +1,169 @@
+<div class="wa-page">
+  <div class="wa-heading">
+    <div>
+      <h1><span class="wa-heading-icon"><i class="bi bi-ui-checks"></i></span> WhatsApp Flows</h1>
+      <p>Forms that open inside WhatsApp: sign-ups, bookings, surveys. Build them here, publish them on Meta, send them in chats.</p>
+    </div>
+    <div class="wa-actions">
+      @if (canManage()) {
+        <button type="button" class="wa-btn" (click)="syncFromMeta()" [disabled]="busy() === -1 || !connected().length" title="Import Flows made in WhatsApp Manager">
+          <i class="bi bi-arrow-repeat" [class.spin]="busy() === -1"></i> Sync from Meta
+        </button>
+        <button type="button" class="wa-btn primary" (click)="startCreate()" [disabled]="!connected().length || !options()"><i class="bi bi-plus-lg"></i> Create Flow</button>
+      }
+    </div>
+  </div>
+
+  <div class="kpis" aria-label="Flow figures">
+    <div class="wa-card kpi"><span>Total Flows</span><b>{{ total() }}</b></div>
+    <div class="wa-card kpi"><span>Published</span><b class="ok">{{ counts()['PUBLISHED'] ?? 0 }}</b></div>
+    <div class="wa-card kpi"><span>Drafts</span><b>{{ (counts()['DRAFT'] ?? 0) + (counts()['LOCAL'] ?? 0) }}</b></div>
+    <div class="wa-card kpi"><span>Deprecated</span><b>{{ counts()['DEPRECATED'] ?? 0 }}</b></div>
+    <div class="wa-card kpi"><span>Blocked / throttled</span><b [class.bad]="(counts()['BLOCKED'] ?? 0) + (counts()['THROTTLED'] ?? 0) > 0">{{ (counts()['BLOCKED'] ?? 0) + (counts()['THROTTLED'] ?? 0) }}</b></div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Flows views">
+    <button type="button" role="tab" [attr.aria-selected]="view() === 'flows'" [class.on]="view() === 'flows'" (click)="view.set('flows')"><i class="bi bi-list-task"></i> Flow management</button>
+    <button type="button" role="tab" [attr.aria-selected]="view() === 'library'" [class.on]="view() === 'library'" (click)="view.set('library')"><i class="bi bi-collection"></i> Flow library</button>
+  </div>
+
+  @if (view() === 'flows') {
+    <div class="wa-card toolbar">
+      <label class="search"><i class="bi bi-search"></i>
+        <input type="search" placeholder="Search by name or Flow ID" [ngModel]="search()" (ngModelChange)="onSearch($event)" aria-label="Search Flows" />
+      </label>
+      <select class="wa-input narrow" [ngModel]="category()" (ngModelChange)="category.set($event); page.set(1)" aria-label="Category">
+        <option value="">All categories</option>
+        @for (c of options()?.categories ?? []; track c) { <option [value]="c">{{ categoryLabel(c) }}</option> }
+      </select>
+      <div class="chips" role="group" aria-label="Status">
+        @for (s of statuses; track s) {
+          <button type="button" class="chip" [class.on]="status() === s" (click)="setStatus(s)">
+            {{ s === '' ? 'All' : s === 'ARCHIVED' ? 'Archived' : STATUS[s].label }}
+            @if (s && counts()[s]) { <span class="count">{{ counts()[s] }}</span> }
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="wa-card table-card">
+      @if (loading()) {
+        <div class="pad">@for (i of [1, 2, 3, 4]; track i) { <div class="wa-skeleton" style="height: 40px; margin-bottom: 8px"></div> }</div>
+      } @else if (!rows().length) {
+        <div class="wa-empty">
+          <div class="wa-empty-icon"><i class="bi bi-ui-checks"></i></div>
+          <h3>{{ search() || status() || category() ? 'Nothing matches' : 'No WhatsApp Flow yet' }}</h3>
+          <p>Start from the JOIN_NOW sign-up form in the Flow library: name, email, a required terms box and an optional promotions box.</p>
+          @if (canManage() && !search() && !status()) {
+            <button type="button" class="wa-btn primary" (click)="startCreate()" [disabled]="!connected().length"><i class="bi bi-plus-lg"></i> Create JOIN_NOW</button>
+            @if (!connected().length) { <small class="wa-muted">Connect a WhatsApp account under Meta Accounts first.</small> }
+          }
+        </div>
+      } @else {
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr><th>Flow</th><th>WhatsApp account</th><th>Status</th><th>Categories</th><th class="num">Submissions</th><th>Created</th><th>Updated</th><th>Published</th><th class="act">Actions</th></tr>
+            </thead>
+            <tbody>
+              @for (r of rows(); track r.id) {
+                <tr>
+                  <td>
+                    <button type="button" class="link-cell" (click)="open(r)"><strong>{{ r.flow_name }}</strong></button>
+                    <small class="wa-muted block wa-mono">{{ r.meta_flow_id ?? 'not on Meta' }}</small>
+                    @if (r.error_count) { <small class="bad block"><i class="bi bi-exclamation-triangle"></i> {{ r.error_count }} JSON error(s)</small> }
+                    @if (r.last_error) { <small class="bad block" [title]="r.last_error">{{ r.last_error.slice(0, 70) }}{{ r.last_error.length > 70 ? '…' : '' }}</small> }
+                  </td>
+                  <td>{{ r.account?.name }}<small class="wa-muted block wa-mono">{{ r.account?.waba_id }}</small></td>
+                  <td><span [class]="'wa-pill ' + STATUS[r.status].pill" [title]="STATUS[r.status].hint">{{ STATUS[r.status].label }}</span>@if (r.archived) { <small class="wa-muted block">Archived</small> }</td>
+                  <td><div class="cats">@for (c of r.categories; track c) { <span class="cat">{{ categoryLabel(c) }}</span> }</div></td>
+                  <td class="num">{{ r.submissions_count }}</td>
+                  <td>{{ r.created_at | date: 'd MMM y' }}<small class="wa-muted block">{{ r.created_by }}</small></td>
+                  <td>{{ r.updated_at | date: 'd MMM y, h:mm a' }}</td>
+                  <td>{{ r.published_at ? (r.published_at | date: 'd MMM y') : '—' }}</td>
+                  <td class="act">
+                    <div class="row-actions">
+                      <button type="button" class="wa-btn sm" (click)="open(r)" [attr.aria-label]="(r.editable ? 'Edit ' : 'View ') + r.flow_name">
+                        <i [class]="'bi ' + (r.editable && canManage() ? 'bi-pencil' : 'bi-eye')"></i> {{ r.editable && canManage() ? 'Edit' : 'View' }}
+                      </button>
+                      @if (canPublish() && (r.status === 'DRAFT' || r.status === 'LOCAL')) {
+                        <button type="button" class="wa-btn sm primary" (click)="publish(r)" [disabled]="busy() === r.id || r.error_count > 0" [title]="r.error_count ? 'Fix the JSON errors first' : 'Publish on Meta'"><i class="bi bi-cloud-upload"></i></button>
+                      }
+                      <button type="button" class="wa-btn sm ghost" (click)="refresh(r)" [disabled]="busy() === r.id || !r.meta_flow_id" title="Refresh status from Meta" aria-label="Refresh status"><i class="bi bi-arrow-clockwise"></i></button>
+                      @if (canManage()) {
+                        <button type="button" class="wa-btn sm ghost" (click)="duplicate(r)" [disabled]="busy() === r.id" title="Duplicate" aria-label="Duplicate"><i class="bi bi-copy"></i></button>
+                        <button type="button" class="wa-btn sm ghost" (click)="archive(r)" [disabled]="busy() === r.id" [title]="r.archived ? 'Restore' : 'Archive'" [attr.aria-label]="r.archived ? 'Restore' : 'Archive'"><i [class]="'bi ' + (r.archived ? 'bi-box-arrow-up' : 'bi-archive')"></i></button>
+                      }
+                      @if (canPublish() && r.status === 'PUBLISHED') {
+                        <button type="button" class="wa-btn sm ghost" (click)="deprecate(r)" [disabled]="busy() === r.id" title="Deprecate" aria-label="Deprecate"><i class="bi bi-slash-circle"></i></button>
+                      }
+                      @if (canDelete() && r.status !== 'PUBLISHED') {
+                        <button type="button" class="wa-btn sm ghost danger" (click)="remove(r)" [disabled]="busy() === r.id" title="Delete" aria-label="Delete"><i class="bi bi-trash3"></i></button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (pagination(); as p) {
+          <div class="pager">
+            <span class="wa-muted">{{ p.total }} Flow(s) · page {{ p.page }} of {{ p.last_page }}</span>
+            <button type="button" class="wa-btn sm" [disabled]="p.page <= 1" (click)="page.set(p.page - 1)" aria-label="Previous page"><i class="bi bi-chevron-left"></i></button>
+            <button type="button" class="wa-btn sm" [disabled]="p.page >= p.last_page" (click)="page.set(p.page + 1)" aria-label="Next page"><i class="bi bi-chevron-right"></i></button>
+          </div>
+        }
+      }
+    </div>
+  } @else {
+    <div class="library">
+      @for (t of options()?.templates ?? []; track t.key) {
+        <div class="wa-card lib-card">
+          <div class="lib-icon"><i [class]="'bi ' + (t.key === 'join_now' ? 'bi-person-plus' : 'bi-file-earmark')"></i></div>
+          <h3>{{ t.label }}</h3>
+          <p class="wa-muted">
+            @if (t.key === 'join_now') { Name and email (required), “I agree to the terms” (required, with Read more), and an optional promotions opt-in. Continue stays disabled until everything required is filled. }
+            @else { One screen with a heading and a Done button: build the rest in the visual builder. }
+          </p>
+          <div class="cats">@for (c of t.categories; track c) { <span class="cat">{{ categoryLabel(c) }}</span> }</div>
+          @if (canManage()) { <button type="button" class="wa-btn primary" (click)="startCreate(t.key)" [disabled]="!connected().length"><i class="bi bi-plus-lg"></i> Use this</button> }
+        </div>
+      }
+    </div>
+  }
+</div>
+
+@if (creating()) {
+  <div class="dialog-backdrop" (click)="creating.set(false)"></div>
+  <div class="wa-card dialog" role="dialog" aria-modal="true" aria-labelledby="wf-new-title">
+    <h2 id="wf-new-title">Create WhatsApp Flow</h2>
+    <label class="wa-field"><span>WhatsApp Business Account</span>
+      <select class="wa-input" [(ngModel)]="form.account_id" name="account">
+        @for (a of connected(); track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+      </select>
+    </label>
+    <label class="wa-field"><span>Flow name</span>
+      <input class="wa-input" [(ngModel)]="form.flow_name" name="name" maxlength="200" placeholder="e.g. JOIN_NOW" />
+    </label>
+    <label class="wa-field"><span>Start from</span>
+      <select class="wa-input" [(ngModel)]="form.template" name="template">
+        @for (t of options()?.templates ?? []; track t.key) { <option [value]="t.key">{{ t.label }}</option> }
+      </select>
+    </label>
+    <div class="wa-field"><span>Categories (at least one)</span>
+      <div class="chips">
+        @for (c of options()?.categories ?? []; track c) {
+          <button type="button" class="chip" [class.on]="form.categories.includes(c)" (click)="toggleCategory(c)">{{ categoryLabel(c) }}</button>
+        }
+      </div>
+    </div>
+    <label class="wa-check"><input type="checkbox" [(ngModel)]="form.create_lead" name="lead" /> Add people who complete the Flow to Lead Management (one lead per number, never duplicated)</label>
+    <div class="dialog-actions">
+      <button type="button" class="wa-btn" (click)="creating.set(false)">Cancel</button>
+      <button type="button" class="wa-btn primary" (click)="create()" [disabled]="saving() || !form.account_id || !form.flow_name.trim() || !form.categories.length">
+        @if (saving()) { <i class="bi bi-arrow-repeat spin"></i> Creating on Meta… } @else { <i class="bi bi-check2"></i> Create }
+      </button>
+    </div>
+  </div>
+}

@@ -47,3 +47,35 @@
   &.partial { background: color-mix(in srgb, #f59e0b 20%, var(--app-surface-solid)); color: #92580a; } }
 .rate-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0 14px; .chk { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; } }
 .big { height: 30px; width: 60%; } .row-skel { height: 40px; margin: 8px 0; }
+.pill.na { background: var(--border-soft); color: var(--text-muted); }
+.hub { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px;
+  .hub-text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; small { color: var(--text-muted); } }
+  .hub-btns { display: flex; gap: 8px; flex-wrap: wrap; } }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 18px;
+  > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  span:first-child { font-size: 11.5px; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); }
+  b { font-size: 14px; color: var(--text-dark); overflow-wrap: anywhere; } small { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; &.warn { color: #a93226; } } }
+.acct.sel { border-color: var(--wa-teal); }
+.caps { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+.cap-chip { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--text-muted); }
+.mini-stats { display: flex; gap: 18px; flex-wrap: wrap; margin: 4px 0 10px; font-size: 12.5px; color: var(--text-muted); b { color: var(--text-dark); } .warn { color: #92580a; } }
+.sort { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+.tbl.click tbody tr { cursor: pointer; &:hover, &:focus-visible { background: color-mix(in srgb, var(--wa-teal) 6%, transparent); outline: none; } }
+.dim { opacity: .55; transition: opacity .15s; }
+.pager { display: flex; justify-content: flex-end; gap: 8px; align-items: center; margin-top: 10px; }
+.drawer-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .25); z-index: 1000; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); background: var(--app-surface-solid); box-shadow: -8px 0 24px rgb(0 0 0 / .15); padding: 18px; overflow-y: auto; z-index: 1001;
+  h3 { margin: 0; font-size: 16px; color: var(--text-dark); } }
+.dl { display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; margin: 16px 0; font-size: 13px; dt { color: var(--text-muted); } dd { margin: 0; color: var(--text-dark); overflow-wrap: anywhere; } }
+.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+.cap { text-transform: capitalize; }
+@media (max-width: 640px) { .hub-btns .wa-btn { flex: 1 1 100%; justify-content: center; } .dl { grid-template-columns: 1fr; } }
+.api-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.api-card { display: flex; flex-direction: column; gap: 8px; .dl { margin: 4px 0; grid-template-columns: 110px 1fr; } .note { margin: 0; } }
+.endpoint { display: block; font-size: 11.5px; padding: 6px 8px; border-radius: 8px; background: var(--border-soft); color: var(--text-dark); overflow-wrap: anywhere; }
+.banner.small { font-size: 12px; padding: 8px 10px; }
+.warn { color: #a93226; }
+.json-modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(760px, 94vw); max-height: 86vh; display: flex; flex-direction: column; gap: 10px;
+  background: var(--app-surface-solid); border-radius: 14px; box-shadow: 0 12px 40px rgb(0 0 0 / .25); padding: 18px; z-index: 1001;
+  h3 { margin: 0; font-size: 15px; color: var(--text-dark); } }
+.json { margin: 0; overflow: auto; font-size: 12px; line-height: 1.5; padding: 12px; border-radius: 10px; background: #0f172a; color: #e2e8f0; white-space: pre-wrap; overflow-wrap: anywhere; }

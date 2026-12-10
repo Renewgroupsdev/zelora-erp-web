@@ -1,0 +1,479 @@
+@if (loading()) {
+  <div class="wa-card pad">@for (i of [1, 2, 3]; track i) { <div class="wa-skeleton" style="height: 44px; margin-bottom: 10px"></div> }</div>
+} @else if (flow(); as f) {
+<div class="wb" [class.no-preview]="!previewOpen()">
+
+  <!-- ============================== header (Meta-style) ============================== -->
+  <header class="wa-card head">
+    <a class="wa-btn sm ghost" routerLink="/app/whatsapp/flows" aria-label="Back to Flows"><i class="bi bi-arrow-left"></i></a>
+    <span class="head-icon"><i class="bi bi-puzzle-fill"></i></span>
+    <div class="head-title">
+      @if (editable()) {
+        <input class="name-input" [ngModel]="name()" (ngModelChange)="name.set($event)" maxlength="200" aria-label="Flow name" />
+      } @else { <h1>{{ f.flow_name }}</h1> }
+      <div class="head-meta">
+        <span [class]="'wa-pill ' + STATUS[f.status].pill" [title]="STATUS[f.status].hint">{{ STATUS[f.status].label }}</span>
+        <span>· Updated {{ f.updated_at | date: 'MMM d, y, h:mm a' }}</span>
+        @if (f.meta_flow_id) { <span class="wa-mono">· ID {{ f.meta_flow_id }}</span> }
+        <span>· {{ f.account?.name }}</span>
+        @if (dirty()) { <span class="dirty">· Unsaved changes</span> }
+      </div>
+    </div>
+    <div class="head-actions">
+      @if (editable()) {
+        <button type="button" class="wa-btn" (click)="save()" [disabled]="!dirty() || busy() === 'save'" title="Save draft (Ctrl+S)">
+          @if (busy() === 'save') { <i class="bi bi-arrow-repeat spin"></i> } Save
+        </button>
+      }
+      @if (canPublish() && (f.status === 'DRAFT' || f.status === 'LOCAL')) {
+        <button type="button" class="wa-btn primary" (click)="publish()" [disabled]="busy() === 'publish' || dirty() || errors().length > 0" [title]="errors().length ? 'Fix the errors first' : dirty() ? 'Save first' : 'Publish on Meta'">
+          @if (busy() === 'publish') { <i class="bi bi-arrow-repeat spin"></i> } Publish
+        </button>
+      }
+      @if (canSend() && f.meta_flow_id && (f.status === 'PUBLISHED' || f.status === 'DRAFT')) {
+        <button type="button" class="wa-btn sm" (click)="openSend()" title="Send this Flow on WhatsApp" aria-label="Send"><i class="bi bi-send"></i></button>
+      }
+      <div class="menu-wrap">
+        <button type="button" class="wa-btn sm" (click)="menuOpen.set(!menuOpen())" aria-label="More actions" [attr.aria-expanded]="menuOpen()"><i class="bi bi-three-dots"></i></button>
+        @if (menuOpen()) {
+          <div class="menu-backdrop" (click)="menuOpen.set(false)"></div>
+          <div class="wa-card menu" role="menu">
+            <button type="button" role="menuitem" (click)="refresh()" [disabled]="!f.meta_flow_id"><i class="bi bi-arrow-clockwise"></i> Refresh status from Meta</button>
+            <button type="button" role="menuitem" (click)="openMetaPreview()" [disabled]="!f.meta_flow_id"><i class="bi bi-box-arrow-up-right"></i> Open Meta's web preview</button>
+            @if (editable()) { <button type="button" role="menuitem" (click)="upload()"><i class="bi bi-cloud-arrow-up"></i> Upload JSON to Meta</button> }
+            @if (canManage()) { <button type="button" role="menuitem" (click)="duplicate()"><i class="bi bi-copy"></i> Duplicate as new draft</button> }
+            <button type="button" role="menuitem" (click)="export()"><i class="bi bi-download"></i> Export JSON</button>
+            @if (editable()) {
+              <label role="menuitem" class="as-btn"><i class="bi bi-upload"></i> Import JSON<input type="file" accept=".json,application/json" hidden (change)="import($event); menuOpen.set(false)" /></label>
+              <button type="button" role="menuitem" (click)="reset()" [disabled]="!dirty()"><i class="bi bi-arrow-counterclockwise"></i> Reset changes</button>
+            }
+            @if (canPublish() && f.status === 'PUBLISHED') { <button type="button" role="menuitem" class="danger" (click)="menuOpen.set(false); deprecate()"><i class="bi bi-slash-circle"></i> Deprecate</button> }
+          </div>
+        }
+      </div>
+    </div>
+  </header>
+
+  @if (!f.editable) {
+    <div class="wa-alert info"><i class="bi bi-lock"></i><span>This Flow is <b>{{ STATUS[f.status].label }}</b>. Meta does not allow changes to it. Use <b>Duplicate as new draft</b> to make an editable copy.</span></div>
+  }
+  @if (f.last_error) { <div class="wa-alert red"><i class="bi bi-exclamation-octagon"></i><span>{{ f.last_error }}</span></div> }
+  @for (a of f.health_status?.alerts ?? []; track $index) { @if ($index < 2) { <div class="wa-alert"><i class="bi bi-heart-pulse"></i><span><b>{{ a.event }}</b> {{ a.message }}</span></div> } }
+
+  <div class="tabs" role="tablist" aria-label="Flow views">
+    @for (t of [['builder', 'bi-braces', 'Builder'], ['submissions', 'bi-inbox', 'Submissions'], ['analytics', 'bi-graph-up', 'Analytics'], ['messages', 'bi-send-check', 'Sent messages'], ['versions', 'bi-clock-history', 'Versions']]; track t[0]) {
+      <button type="button" role="tab" [attr.aria-selected]="tab() === t[0]" [class.on]="tab() === t[0]" (click)="tab.set($any(t[0]))"><i [class]="'bi ' + t[1]"></i> {{ t[2] }}
+        @if (t[0] === 'submissions' && f.submissions_count) { <span class="count">{{ f.submissions_count }}</span> }</button>
+    }
+  </div>
+
+  <!-- ============================== builder: 3 panels ============================== -->
+  @if (tab() === 'builder') {
+    <div class="work" [style.--preview-w]="previewWidth() + 'px'">
+
+      <!-- left: screens + components -->
+      <aside class="wa-card side" aria-label="Screens and components">
+        <div class="side-head"><b>Screens</b>
+          @if (editable()) { <button type="button" class="wa-btn sm ghost" (click)="addScreen()" [disabled]="!doc()" title="Add screen" aria-label="Add screen"><i class="bi bi-plus-lg"></i></button> }
+        </div>
+        <ul class="screens">
+          @for (s of doc()?.screens ?? []; track s.id; let i = $index; let last = $last) {
+            <li [class.on]="screenId() === s.id">
+              <button type="button" class="screen-btn" (click)="selectScreen(s.id)">
+                <i [class]="'bi ' + (s.terminal ? 'bi-flag-fill' : 'bi-phone')"></i>
+                <span><b>{{ s.title || s.id }}</b><small class="wa-mono">{{ s.id }}</small></span>
+              </button>
+              @if (editable() && screenId() === s.id) {
+                <span class="mini">
+                  <button type="button" (click)="moveScreen(s.id, -1)" [disabled]="i === 0" aria-label="Move up"><i class="bi bi-chevron-up"></i></button>
+                  <button type="button" (click)="moveScreen(s.id, 1)" [disabled]="last" aria-label="Move down"><i class="bi bi-chevron-down"></i></button>
+                  <button type="button" (click)="removeScreen(s.id)" [disabled]="screenIds().length <= 1" aria-label="Delete screen"><i class="bi bi-trash3"></i></button>
+                </span>
+              }
+            </li>
+          }
+        </ul>
+        @if (editable()) {
+          <div class="side-head"><b>Add component</b><small class="wa-muted">to {{ screenId() }}</small></div>
+          @for (g of GROUPS; track g) {
+            <div class="palette-group">{{ g }}</div>
+            <div class="palette">
+              @for (c of catalog(g); track c.type) {
+                <button type="button" class="pal" (click)="addComponent(c.type)" [disabled]="!screen()" [title]="c.type"><i [class]="'bi ' + c.icon"></i>{{ c.label }}</button>
+              }
+            </div>
+          }
+        }
+        <div class="side-head"><b>Categories</b></div>
+        <div class="chips">
+          @for (c of options()?.categories ?? []; track c) {
+            <button type="button" class="chip" [class.on]="categories().includes(c)" (click)="toggleCategory(c)" [disabled]="!editable()">{{ categoryLabel(c) }}</button>
+          }
+        </div>
+      </aside>
+
+      <!-- center: editor -->
+      <section class="wa-card center" aria-label="Editor">
+        <div class="ed-head">
+          <b>Editor</b>
+          <div class="seg" role="group" aria-label="Editor mode">
+            <button type="button" [class.on]="mode() === 'json'" (click)="mode.set('json')"><i class="bi bi-braces"></i> JSON</button>
+            <button type="button" [class.on]="mode() === 'visual'" (click)="mode.set('visual')" [disabled]="!doc()"><i class="bi bi-ui-radios-grid"></i> Visual</button>
+          </div>
+          <span class="grow"></span>
+          @if (mode() === 'json') {
+            @if (editable()) { <button type="button" class="wa-btn sm ghost" (click)="format()" title="Format JSON"><i class="bi bi-text-indent-left"></i></button> }
+            <button type="button" class="wa-btn sm ghost" (click)="copy()" title="Copy JSON" aria-label="Copy JSON"><i class="bi bi-clipboard"></i></button>
+          }
+          <button type="button" class="wa-btn sm" (click)="runChecks()" title="Validate and restart the preview">Run</button>
+          <button type="button" class="wa-btn sm ghost" (click)="previewOpen.set(!previewOpen())" [title]="previewOpen() ? 'Hide preview' : 'Show preview'"><i [class]="'bi ' + (previewOpen() ? 'bi-layout-sidebar-inset-reverse' : 'bi-phone')"></i></button>
+        </div>
+
+        <div class="ed-body">
+          @if (mode() === 'json') {
+            <app-wa-json-editor [value]="text()" (valueChange)="setText($event)" [errors]="editorErrors()" [readonly]="!editable()" />
+          } @else {
+            <!-- visual screen builder -->
+            <div class="visual">
+              @if (screen(); as s) {
+                <div class="vis-screen">
+                  <label class="wa-field"><span>Screen ID</span>
+                    <input class="wa-input mono" [ngModel]="s.id" (change)="renameScreen($any($event.target).value)" [readonly]="!editable()" pattern="[A-Z_]+" title="Capital letters and underscores" />
+                  </label>
+                  <label class="wa-field"><span>Title</span>
+                    <input class="wa-input" [ngModel]="s.title ?? ''" (change)="setScreen('title', $any($event.target).value)" [readonly]="!editable()" />
+                  </label>
+                  <label class="wa-check"><input type="checkbox" [checked]="!!s.terminal" (change)="setScreen('terminal', $any($event.target).checked)" [disabled]="!editable()" /> Last screen (terminal)</label>
+                  @if (s.terminal) { <label class="wa-check"><input type="checkbox" [checked]="!!s.success" (change)="setScreen('success', $any($event.target).checked)" [disabled]="!editable()" /> Counts as success</label> }
+                </div>
+
+                <ol class="comps">
+                  @for (c of s.layout.children; track $index; let i = $index; let last = $last) {
+                    <li [class.on]="selected() === i" (click)="selected.set(i)">
+                      <i [class]="'bi ' + icon(c.type)"></i>
+                      <span class="c-main"><b>{{ c.type }}</b><small>{{ componentTitle(c) }}@if (c.required) { <em>· required</em> }@if (c.name) { <code>{{ c.name }}</code> }</small></span>
+                      @if (editable()) {
+                        <span class="mini" (click)="$event.stopPropagation()">
+                          <button type="button" (click)="moveComponent(i, -1)" [disabled]="i === 0" aria-label="Move up"><i class="bi bi-chevron-up"></i></button>
+                          <button type="button" (click)="moveComponent(i, 1)" [disabled]="last" aria-label="Move down"><i class="bi bi-chevron-down"></i></button>
+                          <button type="button" (click)="removeComponent(i)" aria-label="Remove"><i class="bi bi-x-lg"></i></button>
+                        </span>
+                      }
+                    </li>
+                  } @empty { <li class="none">No components yet. Add some from the left.</li> }
+                </ol>
+
+                @if (component(); as c) {
+                  <div class="props" aria-label="Component properties">
+                    <div class="props-head"><i [class]="'bi ' + icon(c.type)"></i> {{ c.type }}</div>
+                    <fieldset [disabled]="!editable()">
+                      @if (c.text !== undefined || ['TextHeading', 'TextSubheading', 'TextBody', 'TextCaption', 'EmbeddedLink'].includes(c.type)) {
+                        <label class="wa-field"><span>Text</span><textarea class="wa-input" rows="2" [ngModel]="c.text" (change)="setProp('text', $any($event.target).value)"></textarea></label>
+                      }
+                      @if (c.label !== undefined || isInput(c) || c.type === 'Footer') {
+                        <label class="wa-field"><span>{{ c.type === 'Footer' ? 'Button label' : 'Label' }}</span><input class="wa-input" [ngModel]="c.label" (change)="setProp('label', $any($event.target).value)" /></label>
+                      }
+                      @if (isInput(c)) {
+                        <label class="wa-field"><span>Field name <small>(letters, digits, _)</small></span>
+                          <input class="wa-input mono" [ngModel]="c.name" (change)="setFieldName($any($event.target).value)" /></label>
+                        <label class="wa-check"><input type="checkbox" [checked]="c.required === true" (change)="setProp('required', $any($event.target).checked)" /> Required</label>
+                      }
+                      @if (c.type === 'TextInput') {
+                        <label class="wa-field"><span>Input type</span>
+                          <select class="wa-input" [ngModel]="c['input-type'] ?? 'text'" (ngModelChange)="setProp('input-type', $event)">
+                            @for (t of options()?.input_types ?? ['text', 'number', 'email', 'password', 'passcode', 'phone']; track t) { <option [value]="t">{{ t }}</option> }
+                          </select></label>
+                      }
+                      @if (c.type === 'TextInput' || c.type === 'TextArea') {
+                        <div class="two">
+                          <label class="wa-field"><span>Min chars</span><input class="wa-input" type="number" min="0" [ngModel]="c['min-chars']" (change)="setNumberProp('min-chars', $any($event.target).value)" /></label>
+                          <label class="wa-field"><span>Max chars</span><input class="wa-input" type="number" min="1" [ngModel]="c['max-chars']" (change)="setNumberProp('max-chars', $any($event.target).value)" /></label>
+                        </div>
+                        <label class="wa-field"><span>Helper text</span><input class="wa-input" [ngModel]="c['helper-text']" (change)="setProp('helper-text', $any($event.target).value)" /></label>
+                      }
+                      @if (hasOptions(c)) {
+                        <div class="wa-field"><span>Options</span>
+                          @if (!optionsOf(c).length && c['data-source']) { <small class="wa-muted">Dynamic: {{ c['data-source'] }}</small> }
+                          @for (o of optionsOf(c); track $index; let oi = $index) {
+                            <div class="opt-row">
+                              <input class="wa-input mono" [ngModel]="o.id" (change)="setOption(oi, 'id', $any($event.target).value)" aria-label="Option id" />
+                              <input class="wa-input" [ngModel]="o.title" (change)="setOption(oi, 'title', $any($event.target).value)" aria-label="Option title" />
+                              <button type="button" class="wa-btn sm ghost" (click)="removeOption(oi)" aria-label="Remove option"><i class="bi bi-x"></i></button>
+                            </div>
+                          }
+                          <button type="button" class="wa-btn sm" (click)="addOption()"><i class="bi bi-plus"></i> Option</button>
+                        </div>
+                      }
+                      @if (c.type === 'Image') {
+                        <label class="wa-field"><span>Image (PNG / JPG, under 300 KB)</span><input type="file" accept="image/png,image/jpeg" (change)="imageFile($event)" /></label>
+                        <div class="two">
+                          <label class="wa-field"><span>Height</span><input class="wa-input" type="number" [ngModel]="c.height" (change)="setNumberProp('height', $any($event.target).value)" /></label>
+                          <label class="wa-field"><span>Scale</span><select class="wa-input" [ngModel]="c['scale-type'] ?? 'contain'" (ngModelChange)="setProp('scale-type', $event)"><option>contain</option><option>cover</option></select></label>
+                        </div>
+                      }
+                      @if (c.type === 'Footer' || c.type === 'EmbeddedLink' || c.type === 'OptIn') {
+                        <div class="wa-field"><span>On tap</span>
+                          <select class="wa-input" [ngModel]="c['on-click-action']?.name ?? ''" (ngModelChange)="$event ? setActionName($event) : setProp('on-click-action', null)">
+                            @if (c.type === 'OptIn') { <option value="">Nothing (plain checkbox)</option> }
+                            @for (a of ACTIONS; track a) { <option [value]="a">{{ a }}</option> }
+                          </select>
+                        </div>
+                        @if (c['on-click-action']; as a) {
+                          @if (a.name === 'navigate') {
+                            <label class="wa-field"><span>Go to screen</span>
+                              <select class="wa-input" [ngModel]="a.next?.name ?? ''" (ngModelChange)="setActionTarget($event)">
+                                @for (id of screenIds(); track id) { <option [value]="id">{{ id }}</option> }
+                              </select></label>
+                          }
+                          @if (a.name === 'open_url') {
+                            <label class="wa-field"><span>URL</span><input class="wa-input" [ngModel]="a.url" (change)="setActionUrl($any($event.target).value)" /></label>
+                          }
+                          @if (a.name === 'complete' || a.name === 'data_exchange') {
+                            <div class="wa-field"><span>Payload sent back</span>
+                              <pre class="payload">{{ a.payload | json }}</pre>
+                              <button type="button" class="wa-btn sm" (click)="fillPayload()"><i class="bi bi-magic"></i> Use every field of this screen</button>
+                            </div>
+                          }
+                        }
+                      }
+                    </fieldset>
+                  </div>
+                }
+              } @else {
+                <div class="wa-empty"><p>Select a screen on the left.</p></div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- bottom tabs: Flow JSON Errors / Actions / Endpoint -->
+        <div class="bottom" [class.closed]="!bottomOpen()">
+          <div class="bottom-tabs" role="tablist">
+            <button type="button" role="tab" [class.on]="bottom() === 'errors'" (click)="bottom.set('errors'); bottomOpen.set(true)">Flow JSON Errors <span class="badge" [class.red]="errors().length">{{ errors().length }}</span></button>
+            <button type="button" role="tab" [class.on]="bottom() === 'actions'" (click)="bottom.set('actions'); bottomOpen.set(true)">Actions</button>
+            <button type="button" role="tab" [class.on]="bottom() === 'endpoint'" (click)="bottom.set('endpoint'); bottomOpen.set(true)">Endpoint</button>
+            <span class="grow"></span>
+            <button type="button" class="wa-btn sm ghost" (click)="bottomOpen.set(!bottomOpen())" [attr.aria-label]="bottomOpen() ? 'Collapse' : 'Expand'"><i [class]="'bi ' + (bottomOpen() ? 'bi-chevron-down' : 'bi-chevron-up')"></i></button>
+          </div>
+          @if (bottomOpen()) {
+            <div class="bottom-body">
+              @switch (bottom()) {
+                @case ('errors') {
+                  @if (!errors().length) { <p class="ok-line"><i class="bi bi-check-circle-fill"></i> {{ checked() ? 'No errors found.' : 'No errors so far. Press Run to check.' }}</p> }
+                  @for (e of errors(); track $index) {
+                    <button type="button" class="err-row" (click)="goToError(e)">
+                      <span class="src" [class.meta]="e.source === 'meta'">{{ e.source === 'meta' ? 'Meta' : 'Check' }}</span>
+                      <span class="ln">{{ e.lineNo ? 'Line ' + e.lineNo : '—' }}</span>
+                      <span class="msg">{{ e.message }}</span>
+                    </button>
+                  }
+                }
+                @case ('actions') {
+                  @if (!actions().length) { <p class="wa-muted">No actions in this Flow.</p> }
+                  <table class="mini-tbl">
+                    @for (a of actions(); track $index) { <tr><td class="wa-mono">{{ a.screen }}</td><td>{{ a.component }}</td><td><span class="act-name">{{ a.action }}</span></td><td class="wa-mono">{{ a.target }}</td></tr> }
+                  </table>
+                }
+                @case ('endpoint') {
+                  <p class="wa-muted">An endpoint is only needed when screens load data from your server (data_exchange). JOIN_NOW works without one.</p>
+                  <dl class="facts">
+                    <dt>Endpoint</dt><dd class="wa-mono">{{ f.endpoint_uri ?? 'none' }}</dd>
+                    <dt>This server</dt><dd class="wa-mono">{{ options()?.endpoint_uri }}</dd>
+                    <dt>Private key</dt><dd>@if (options()?.encryption_key_configured) { <span class="wa-pill green">configured</span> } @else { <span class="wa-pill red">WHATSAPP_FLOW_PRIVATE_KEY not set</span> }</dd>
+                    <dt>Flow JSON</dt><dd>@if (doc()?.data_api_version) { data_api_version {{ doc()?.data_api_version }} · routing_model set } @else { no data_api_version }</dd>
+                  </dl>
+                  @if (editable()) {
+                    <div class="wa-actions">
+                      @if (!doc()?.data_api_version) { <button type="button" class="wa-btn sm" (click)="addEndpointFields()"><i class="bi bi-plus"></i> Add data_api_version + routing_model</button> }
+                      <button type="button" class="wa-btn sm" (click)="useEndpoint(null)" [disabled]="dirty() || !doc()?.data_api_version" [title]="dirty() ? 'Save first' : ''"><i class="bi bi-plug"></i> Use this server's endpoint</button>
+                    </div>
+                  }
+                  <div class="keys">
+                    @for (p of f.phone_numbers; track p.id) {
+                      <div class="key-row"><span>{{ p.label }}</span>
+                        <span class="wa-muted">{{ keyStatus()[p.id] ?? '' }}</span>
+                        <button type="button" class="wa-btn sm ghost" (click)="checkKey(p.id)">Check key</button>
+                        @if (canManage()) { <button type="button" class="wa-btn sm" (click)="uploadKey(p.id)" [disabled]="!options()?.encryption_key_configured">Upload public key</button> }
+                      </div>
+                    }
+                  </div>
+                }
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- right: phone preview -->
+      @if (previewOpen()) {
+        <div class="splitter" (pointerdown)="startResize($event)" role="separator" aria-orientation="vertical" aria-label="Resize preview"></div>
+        <section class="wa-card right" aria-label="Preview">
+          <div class="ed-head">
+            <b>Preview</b>
+            <select class="wa-input screen-pick" [ngModel]="screenId()" (ngModelChange)="selectScreen($event)" aria-label="Screen">
+              @for (id of screenIds(); track id) { <option [value]="id">{{ id }}</option> }
+            </select>
+            <button type="button" class="wa-btn sm ghost" (click)="previewKey.set(previewKey() + 1)" title="Start over" aria-label="Start the preview over"><i class="bi bi-arrow-counterclockwise"></i></button>
+          </div>
+          <div class="right-body">
+            <app-wa-flow-preview [doc]="previewDoc()" [startScreen]="screenId()" [restartToken]="previewKey()" />
+            <p class="wa-muted center-note"><i class="bi bi-info-circle"></i> Rendering and interaction vary slightly by device.</p>
+          </div>
+        </section>
+      }
+    </div>
+  }
+
+  <!-- ============================== submissions ============================== -->
+  @if (tab() === 'submissions') {
+    <div class="wa-card table-card">
+      @if (!submissions()?.data?.length) {
+        <div class="wa-empty"><div class="wa-empty-icon"><i class="bi bi-inbox"></i></div><h3>No submissions yet</h3><p>Completed Flows arrive through the WhatsApp webhook and are listed here.</p></div>
+      } @else {
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead><tr><th>Customer</th><th>Answers</th><th>Terms</th><th>Marketing</th><th>Lead</th><th>Submitted</th></tr></thead>
+            <tbody>
+              @for (s of submissions()!.data; track s.id) {
+                <tr class="clickable" tabindex="0" (click)="openSubmission.set(s)" (keydown.enter)="openSubmission.set(s)">
+                  <td><strong>{{ s.name ?? '—' }}</strong><small class="wa-muted block">+{{ s.wa_id }}</small></td>
+                  <td><small>@for (kv of s.submission_data | keyvalue; track kv.key) { <span class="kv"><b>{{ kv.key }}</b> {{ kv.value }}</span> }</small></td>
+                  <td>@if (s.terms_accepted === null) { — } @else { <span [class]="'wa-pill ' + (s.terms_accepted ? 'green' : 'red')">{{ s.terms_accepted ? 'Accepted' : 'No' }}</span> }</td>
+                  <td>@if (s.marketing_consent === null) { — } @else { <span [class]="'wa-pill ' + (s.marketing_consent ? 'green' : 'plain')">{{ s.marketing_consent ? 'Opted in' : 'No' }}</span> }</td>
+                  <td>@if (s.customer_lead_id) { #{{ s.customer_lead_id }} <small class="wa-muted block">{{ s.lead_outcome }}</small> } @else { {{ s.lead_outcome ?? '—' }} }</td>
+                  <td>{{ s.submitted_at | date: 'd MMM y, h:mm a' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (submissions()!.pagination; as p) {
+          <div class="pager"><span class="wa-muted">{{ p.total }} submission(s)</span>
+            <button type="button" class="wa-btn sm" [disabled]="p.page <= 1" (click)="subPage.set(p.page - 1); loadSubmissions()" aria-label="Previous page"><i class="bi bi-chevron-left"></i></button>
+            <button type="button" class="wa-btn sm" [disabled]="p.page >= p.last_page" (click)="subPage.set(p.page + 1); loadSubmissions()" aria-label="Next page"><i class="bi bi-chevron-right"></i></button>
+          </div>
+        }
+      }
+    </div>
+  }
+
+  <!-- ============================== analytics ============================== -->
+  @if (tab() === 'analytics') {
+    @if (analytics(); as a) {
+      <div class="kpis">
+        <div class="wa-card kpi"><span>Messages sent</span><b>{{ a.messages_sent }}</b></div>
+        <div class="wa-card kpi"><span>Delivered</span><b>{{ a.delivered }}</b><small>{{ pct(a.delivered, a.messages_sent) }}</small></div>
+        <div class="wa-card kpi"><span>Read</span><b>{{ a.read }}</b><small>{{ pct(a.read, a.messages_sent) }}</small></div>
+        <div class="wa-card kpi"><span>Flow starts</span><b>{{ a.flow_starts ?? '—' }}</b><small>{{ a.flow_starts === null ? 'Only measurable with an endpoint' : '' }}</small></div>
+        <div class="wa-card kpi"><span>Completed</span><b class="ok">{{ a.completed }}</b></div>
+        <div class="wa-card kpi"><span>Abandoned</span><b>{{ a.abandoned ?? '—' }}</b><small>{{ a.abandoned === null ? 'Only measurable with an endpoint' : 'Started, not finished in 24 h' }}</small></div>
+        <div class="wa-card kpi"><span>Conversion</span><b>{{ a.conversion_rate === null ? '—' : a.conversion_rate + '%' }}</b><small>completed / sent</small></div>
+        <div class="wa-card kpi"><span>Marketing consent</span><b>{{ a.marketing_consent }}</b><small>{{ pct(a.marketing_consent, a.completed) }} of completions</small></div>
+        <div class="wa-card kpi"><span>New leads</span><b>{{ a.leads_created }}</b></div>
+        <div class="wa-card kpi"><span>Failed sends</span><b [class.bad]="a.failed > 0">{{ a.failed }}</b></div>
+      </div>
+      <p class="wa-muted">Counted from this server's own records (sent messages, delivery receipts, endpoint requests and submissions). Meta does not offer per-Flow analytics through the API.</p>
+    } @else { <div class="wa-card pad"><div class="wa-skeleton" style="height: 80px"></div></div> }
+  }
+
+  <!-- ============================== sent messages ============================== -->
+  @if (tab() === 'messages') {
+    <div class="wa-card table-card">
+      @if (!sent().length) { <div class="wa-empty"><div class="wa-empty-icon"><i class="bi bi-send"></i></div><h3>Not sent yet</h3><p>Use the send button in the header to send this Flow to a customer.</p></div> }
+      @else {
+        <div class="table-wrap"><table class="tbl">
+          <thead><tr><th>To</th><th>Status</th><th>Sent</th><th>Delivered</th><th>Read</th><th>Completed</th></tr></thead>
+          <tbody>
+            @for (m of sent(); track m.id) {
+              <tr>
+                <td><strong>{{ m.name ?? '—' }}</strong><small class="wa-muted block">{{ m.to }}</small></td>
+                <td><span [class]="'wa-pill ' + (m.status === 'failed' ? 'red' : m.status === 'read' ? 'green' : 'blue')">{{ m.status }}</span>@if (m.error) { <small class="bad block">{{ m.error }}</small> }</td>
+                <td>{{ m.sent_at ? (m.sent_at | date: 'd MMM, h:mm a') : '—' }}</td>
+                <td>{{ m.delivered_at ? (m.delivered_at | date: 'd MMM, h:mm a') : '—' }}</td>
+                <td>{{ m.read_at ? (m.read_at | date: 'd MMM, h:mm a') : '—' }}</td>
+                <td>@if (m.completed) { <i class="bi bi-check-circle-fill ok"></i> } @else { — }</td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+      }
+    </div>
+  }
+
+  <!-- ============================== versions ============================== -->
+  @if (tab() === 'versions') {
+    <div class="wa-card table-card">
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th>Version</th><th>Change</th><th>By</th><th>When</th><th class="act"></th></tr></thead>
+        <tbody>
+          @for (v of versions(); track v.id) {
+            <tr>
+              <td>v{{ v.version_number }}</td><td>{{ v.change_summary ?? 'Saved' }}</td><td>{{ v.created_by ?? '—' }}</td><td>{{ v.created_at | date: 'd MMM y, h:mm a' }}</td>
+              <td class="act"><div class="row-actions">
+                <button type="button" class="wa-btn sm ghost" (click)="viewVersion.set(v)">View</button>
+                @if (editable()) { <button type="button" class="wa-btn sm" (click)="restore(v)" [disabled]="busy() === 'restore'">Restore</button> }
+              </div></td>
+            </tr>
+          } @empty { <tr><td colspan="5" class="wa-muted">No versions.</td></tr> }
+        </tbody>
+      </table></div>
+    </div>
+  }
+</div>
+
+<!-- send dialog -->
+@if (sendOpen()) {
+  <div class="dialog-backdrop" (click)="sendOpen.set(false)"></div>
+  <div class="wa-card dialog" role="dialog" aria-modal="true" aria-labelledby="wf-send-title">
+    <h2 id="wf-send-title">Send “{{ f.flow_name }}”</h2>
+    @if (f.status === 'DRAFT') { <div class="wa-alert"><i class="bi bi-flask"></i><span>Draft Flows are sent in test mode (mode: draft). Publish it before sending to customers.</span></div> }
+    <div class="wa-alert info"><i class="bi bi-clock"></i><span>A Flow message is a free-form message: WhatsApp delivers it only within 24 hours of the customer's last message.</span></div>
+    <label class="wa-field"><span>From number</span>
+      <select class="wa-input" [(ngModel)]="sendForm.phone_number_id" name="from">@for (p of f.phone_numbers; track p.id) { <option [ngValue]="p.id">{{ p.label }}</option> }</select></label>
+    <label class="wa-field"><span>Customer WhatsApp number</span><input class="wa-input" [(ngModel)]="sendForm.to" name="to" placeholder="+91 98400 11111" /></label>
+    <label class="wa-field"><span>Header (optional)</span><input class="wa-input" [(ngModel)]="sendForm.header" name="header" maxlength="60" /></label>
+    <label class="wa-field"><span>Message</span><textarea class="wa-input" [(ngModel)]="sendForm.body" name="body" maxlength="1024" rows="3"></textarea></label>
+    <div class="two">
+      <label class="wa-field"><span>Button text</span><input class="wa-input" [(ngModel)]="sendForm.cta" name="cta" maxlength="30" /></label>
+      <label class="wa-field"><span>Opens at screen</span>
+        <select class="wa-input" [(ngModel)]="sendForm.screen" name="screen">@for (id of screenIds(); track id) { <option [value]="id">{{ id }}</option> }</select></label>
+    </div>
+    <label class="wa-field"><span>Footer (optional)</span><input class="wa-input" [(ngModel)]="sendForm.footer" name="footer" maxlength="60" /></label>
+    @if (sendResult(); as r) { <div [class]="'wa-alert ' + (r.ok ? 'info' : 'red')"><i [class]="'bi ' + (r.ok ? 'bi-check2-circle' : 'bi-x-octagon')"></i><span>{{ r.text }}</span></div> }
+    <div class="dialog-actions">
+      <button type="button" class="wa-btn" (click)="sendOpen.set(false)">Close</button>
+      <button type="button" class="wa-btn primary" (click)="send()" [disabled]="sending() || !sendForm.phone_number_id || !sendForm.to.trim() || !sendForm.body.trim() || !sendForm.cta.trim()">
+        @if (sending()) { <i class="bi bi-arrow-repeat spin"></i> } <i class="bi bi-send"></i> Send
+      </button>
+    </div>
+  </div>
+}
+
+<!-- submission detail -->
+@if (openSubmission(); as s) {
+  <div class="dialog-backdrop" (click)="openSubmission.set(null)"></div>
+  <div class="wa-card dialog" role="dialog" aria-modal="true" aria-label="Submission">
+    <h2>Submission from {{ s.name ?? '+' + s.wa_id }}</h2>
+    <dl class="facts">
+      <dt>WhatsApp</dt><dd>+{{ s.wa_id }}</dd>
+      <dt>Screen</dt><dd class="wa-mono">{{ s.screen_id ?? '—' }}</dd>
+      <dt>Submitted</dt><dd>{{ s.submitted_at | date: 'd MMM y, h:mm:ss a' }}</dd>
+      <dt>Terms accepted</dt><dd>{{ s.terms_accepted === null ? '—' : s.terms_accepted ? 'Yes' : 'No' }}</dd>
+      <dt>Marketing consent</dt><dd>{{ s.marketing_consent === null ? '—' : s.marketing_consent ? 'Yes (opted in)' : 'No' }}</dd>
+      <dt>Lead</dt><dd>{{ s.customer_lead_id ? '#' + s.customer_lead_id + ' (' + s.lead_outcome + ')' : (s.lead_outcome ?? '—') }}</dd>
+    </dl>
+    <pre class="payload">{{ s.submission_data | json }}</pre>
+    <div class="dialog-actions"><button type="button" class="wa-btn" (click)="openSubmission.set(null)">Close</button></div>
+  </div>
+}
+
+<!-- version viewer -->
+@if (viewVersion(); as v) {
+  <div class="dialog-backdrop" (click)="viewVersion.set(null)"></div>
+  <div class="wa-card dialog wide" role="dialog" aria-modal="true" aria-label="Version">
+    <h2>Version {{ v.version_number }} <small class="wa-muted">{{ v.change_summary }}</small></h2>
+    <div class="version-view"><app-wa-json-editor [value]="v.flow_json" [readonly]="true" label="Version JSON" /></div>
+    <div class="dialog-actions"><button type="button" class="wa-btn" (click)="viewVersion.set(null)">Close</button></div>
+  </div>
+}
+}

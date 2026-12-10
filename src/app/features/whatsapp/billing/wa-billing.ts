@@ -6,12 +6,18 @@ import { BfColumns } from '../../../shared/components/bf-charts/bf-columns/bf-co
 import { BfColumnDatum } from '../../../shared/components/bf-charts/bf-charts.model';
 import { WhatsAppApiService } from '../whatsapp-api.service';
 import { WhatsAppContextService } from '../whatsapp-context.service';
-import { WaBillingRate, WaBillingSummary, WaBillingSyncLog, WaTemplateSpend } from '../whatsapp.models';
+import {
+  WaBillingAccount, WaBillingApi, WaBillingCharge, WaBillingCharges, WaBillingRate, WaBillingSummary, WaBillingSyncLog, WaPaymentConfiguration,
+  WaPaymentConfigurations, WaTemplateSpend, WaWabaDetails,
+} from '../whatsapp.models';
+
+type BillingTab = 'overview' | 'activity' | 'methods' | 'accounts' | 'integrations' | 'templates' | 'allowance' | 'sync' | 'rates';
+type SyncApi = 'waba' | 'payment_configurations';
 
 type Preset = 'today' | 'yesterday' | '7d' | '30d' | 'month' | 'prev' | 'custom';
 
 /**
- * Meta Connections -> Billing & Usage. Three kinds of figure are never mixed:
+ * Meta Connections -> Billing & Payments. Three kinds of figure are never mixed:
  *   Meta confirmed  read from Meta's analytics (pricing_analytics / template_analytics) by the server;
  *   Estimated       our delivery receipts x the rate card entered here;
  *   Unavailable     what Meta documents no API for (balance, funding, payment methods): Billing Hub only.
@@ -47,7 +53,42 @@ export class WaBilling {
   readonly error = signal<string | null>(null);
   readonly syncing = signal(false);
   readonly notice = signal<string | null>(null);
-  readonly tab = signal<'overview' | 'templates' | 'allowance' | 'sync' | 'rates'>('overview');
+  readonly tab = signal<BillingTab>('overview');
+  readonly tabs: [BillingTab, string][] = [
+    ['overview', 'Overview'], ['activity', 'Payment activity'], ['methods', 'Payment methods'], ['accounts', 'Billing accounts'], ['integrations', 'API integrations'],
+    ['templates', 'Template spend'], ['allowance', 'Free service messages'], ['sync', 'Sync history'], ['rates', 'Rate card'],
+  ];
+
+  // ---- billing accounts (WABA billing fields read from Meta + staff-entered Billing Hub payment account) ----
+  readonly accounts = signal<WaBillingAccount[]>([]);
+  readonly accountsLoading = signal(true);
+  readonly accountsError = signal<string | null>(null);
+  readonly refreshingAccount = signal<number | null>(null);
+  readonly editing = signal<number | null>(null);
+  readonly edit = { payment_account_id: '', business_id: '', placement: 'whatsapp_ads' };
+  /** The account the Billing Hub buttons and the Payment methods tab use: the header's choice, else the first one. */
+  readonly current = computed(() => this.accounts().find(a => a.account_id === this.ctx.accountId()) ?? this.accounts()[0] ?? null);
+
+  // ---- payment activity = Meta-reported charges (pricing_analytics); payment transactions have no Meta API ----
+  readonly charges = signal<WaBillingCharges | null>(null);
+  readonly chargesLoading = signal(false);
+  readonly chargesError = signal<string | null>(null);
+  readonly chargeFilter = signal({ search: '', category: '', priced: '', sort: 'date', dir: 'desc', page: 1 });
+  readonly selectedCharge = signal<WaBillingCharge | null>(null);
+  readonly chargeCategories = ['MARKETING', 'UTILITY', 'AUTHENTICATION', 'AUTHENTICATION_INTERNATIONAL', 'SERVICE', 'MARKETING_LITE'];
+  private chargeTimer?: ReturnType<typeof setTimeout>;
+
+  // ---- API integrations ----
+  readonly apis = signal<WaBillingApi[]>([]);
+  readonly waba = signal<WaWabaDetails | null>(null);
+  readonly configs = signal<WaPaymentConfigurations | null>(null);
+  readonly intLoading = signal(false);
+  readonly intError = signal<string | null>(null);
+  readonly syncingApi = signal<SyncApi | 'all' | null>(null);
+  readonly viewer = signal<{ title: string; json: string | null; loading: boolean } | null>(null);
+  readonly lookupBusy = signal(false);
+  readonly lookupError = signal<string | null>(null);
+  lookupName = '';
   readonly search = signal('');
   readonly rate = { category: 'marketing', rate: null as number | null, effective_from: this.iso(new Date()), company: false };
 
@@ -78,6 +119,14 @@ export class WaBilling {
     effect(() => {
       this.ctx.accountId(); this.ctx.phoneNumberId(); this.from(); this.to();
       untracked(() => this.load());
+    });
+    effect(() => {
+      this.tab(); this.chargeFilter(); this.ctx.accountId(); this.ctx.phoneNumberId(); this.from(); this.to();
+      untracked(() => { if (this.tab() === 'activity') this.loadCharges(); });
+    });
+    effect(() => {
+      this.tab(); this.current()?.account_id;
+      untracked(() => { if (this.tab() === 'integrations') this.loadIntegrations(); });
     });
   }
 
@@ -118,6 +167,203 @@ export class WaBilling {
     this.api.billingTemplates(this.params()).subscribe({ next: t => this.templates.set(t), error: () => this.templates.set(null) });
     this.api.billingSyncLogs(this.ctx.accountId()).subscribe({ next: l => this.logs.set(l), error: () => this.logs.set([]) });
     this.api.billingRates().subscribe({ next: r => this.rates.set(r), error: () => this.rates.set([]) });
+    this.loadAccounts();
+  }
+
+  loadAccounts(): void {
+    this.accountsLoading.set(true);
+    this.api.billingAccounts().subscribe({
+      next: a => { this.accounts.set(a); this.accountsError.set(null); this.accountsLoading.set(false); },
+      error: e => { this.accountsError.set(e?.error?.message ?? 'Could not load the billing accounts.'); this.accountsLoading.set(false); },
+    });
+  }
+
+  /** Reads the account's billing fields from Meta now; a failure keeps the previous values (the server says why). */
+  refreshAccount(a: WaBillingAccount): void {
+    this.refreshingAccount.set(a.account_id);
+    this.api.refreshBillingAccount(a.account_id).subscribe({
+      next: r => { this.replaceAccount(r.data); this.notice.set(r.message); this.refreshingAccount.set(null); },
+      error: e => { this.error.set(e?.error?.message ?? 'Could not read the account from Meta.'); this.refreshingAccount.set(null); },
+    });
+  }
+
+  startEdit(a: WaBillingAccount): void {
+    this.edit.payment_account_id = a.payment_account_id ?? '';
+    this.edit.business_id = a.business_id ?? '';
+    this.edit.placement = a.placement || 'whatsapp_ads';
+    this.editing.set(a.account_id);
+  }
+
+  saveAccount(a: WaBillingAccount): void {
+    const clean = (v: string) => v.trim() || null;
+    this.api.updateBillingAccount(a.account_id, {
+      payment_account_id: clean(this.edit.payment_account_id), business_id: clean(this.edit.business_id), placement: clean(this.edit.placement),
+    }).subscribe({
+      next: r => { this.replaceAccount(r.data); this.editing.set(null); this.notice.set(r.message); },
+      error: e => this.error.set(Object.values(e?.error?.errors ?? {}).flat().join(' ') || e?.error?.message || 'Could not save the billing account.'),
+    });
+  }
+
+  private replaceAccount(a: WaBillingAccount): void {
+    this.accounts.update(list => list.map(x => x.account_id === a.account_id ? a : x));
+  }
+
+  /** A short, human label for a capability status the server returns. */
+  capabilityLabel(c: string | null | undefined): string {
+    return ({
+      AVAILABLE: 'Available', PERMISSION_REQUIRED: 'Permission required', TOKEN_EXPIRED: 'Token expired', UNSUPPORTED: 'Not supported',
+      INVALID_ACCOUNT: 'Invalid account', API_ERROR: 'API error', NOT_CHECKED: 'Not checked yet',
+      ACTIVE: 'Active', NOT_ACTIVE: 'Not active', NONE: 'None set up',
+    } as Record<string, string>)[c ?? ''] ?? (c || 'Unknown');
+  }
+
+  capabilityClass(c: string | null | undefined): string {
+    if (c === 'AVAILABLE' || c === 'ACTIVE') return 'success';
+    if (c === 'API_ERROR' || c === 'NOT_CHECKED' || c === 'NOT_ACTIVE' || c === 'NONE') return 'partial';
+    return 'unavailable';
+  }
+
+  // ---- API integrations (capability matrix, WABA details, WhatsApp Payments configurations) ----
+
+  loadIntegrations(): void {
+    const a = this.current();
+    if (!a) return;
+    this.intLoading.set(true);
+    this.api.billingCapabilities(a.account_id).subscribe({
+      next: c => { this.apis.set(c.apis); this.intError.set(null); this.intLoading.set(false); },
+      error: e => { this.intError.set(e?.error?.message ?? 'Could not load the API status.'); this.intLoading.set(false); },
+    });
+    this.api.wabaDetails(a.account_id).subscribe({ next: w => this.waba.set(w), error: () => this.waba.set(null) });
+    this.api.paymentConfigurations(a.account_id).subscribe({ next: p => this.configs.set(p), error: () => this.configs.set(null) });
+  }
+
+  /** Calls Meta now for one API (or all) of the current account; a failure keeps the previous values. */
+  syncApi(api: SyncApi | 'all'): void {
+    const a = this.current();
+    if (!a) return;
+    this.syncingApi.set(api);
+    this.api.billingSynchronize(a.account_id, api).subscribe({
+      next: r => {
+        this.apis.set(r.data.apis);
+        this.replaceAccount(r.data.account);
+        this.notice.set(r.message);
+        this.syncingApi.set(null);
+        this.loadIntegrations();
+      },
+      error: e => { this.error.set(e?.error?.message ?? 'Could not reach Meta.'); this.syncingApi.set(null); },
+    });
+  }
+
+  viewResponse(api: SyncApi): void {
+    const a = this.current();
+    if (!a) return;
+    this.viewer.set({ title: api === 'waba' ? 'WhatsApp Business Account API' : 'WhatsApp Payment Configurations API', json: null, loading: true });
+    this.api.billingApiResponse(a.account_id, api).subscribe({
+      next: r => this.viewer.set({ title: this.viewer()?.title ?? '', json: r ? JSON.stringify(r, null, 2) : 'No successful response stored yet. Use “Refresh API”.', loading: false }),
+      error: e => this.viewer.set({ title: this.viewer()?.title ?? '', json: e?.error?.message ?? 'Could not load the response.', loading: false }),
+    });
+  }
+
+  viewConfiguration(c: WaPaymentConfiguration): void {
+    this.viewer.set({ title: `Payment configuration: ${c.configuration_name ?? 'unnamed'}`, json: JSON.stringify(c, null, 2), loading: false });
+  }
+
+  /** Reads one configuration by name from Meta now (GET /{waba}/payment_configuration). */
+  lookupConfiguration(): void {
+    const a = this.current();
+    const name = this.lookupName.trim();
+    if (!a || !name) return;
+    this.lookupBusy.set(true);
+    this.lookupError.set(null);
+    this.api.paymentConfiguration(a.account_id, name).subscribe({
+      next: r => { this.lookupBusy.set(false); this.viewer.set({ title: `Meta: payment_configuration “${name}”`, json: JSON.stringify(r.items, null, 2), loading: false }); },
+      error: e => { this.lookupBusy.set(false); this.lookupError.set(e?.error?.message || Object.values(e?.error?.errors ?? {}).flat().join(' ') || 'Meta did not return the configuration.'); },
+    });
+  }
+
+  apiOf(key: string): WaBillingApi | undefined {
+    return this.apis().find(x => x.key === key);
+  }
+
+  // ---- payment activity ----
+
+  private chargeParams(): Record<string, string | number | null | undefined> {
+    const f = this.chargeFilter();
+    return { ...this.params(), search: f.search || null, category: f.category || null, priced: f.priced || null, sort: f.sort, dir: f.dir, page: f.page, per_page: 25 };
+  }
+
+  loadCharges(): void {
+    if (this.from() > this.to()) return;
+    clearTimeout(this.chargeTimer);
+    this.chargeTimer = setTimeout(() => {
+      this.chargesLoading.set(true);
+      this.api.billingCharges(this.chargeParams()).subscribe({
+        next: c => { this.charges.set(c); this.chargesError.set(null); this.chargesLoading.set(false); },
+        error: e => { this.chargesError.set(e?.error?.message ?? 'Could not load the charges.'); this.chargesLoading.set(false); },
+      });
+    }, 250);
+  }
+
+  setChargeFilter(patch: Partial<{ search: string; category: string; priced: string; sort: string; dir: string; page: number }>): void {
+    this.chargeFilter.update(f => ({ ...f, page: 1, ...patch }));
+  }
+
+  page(step: number): void {
+    this.chargeFilter.update(f => ({ ...f, page: Math.max(1, f.page + step) }));
+  }
+
+  sortBy(col: 'date' | 'cost' | 'volume'): void {
+    const f = this.chargeFilter();
+    this.setChargeFilter({ sort: col, dir: f.sort === col && f.dir === 'desc' ? 'asc' : 'desc' });
+  }
+
+  chargeStatus(c: WaBillingCharge): { label: string; cls: string } {
+    if (c.cost === null) return { label: 'Cost not returned', cls: 'partial' };
+    return Number(c.cost) > 0 ? { label: 'Charged', cls: 'success' } : { label: 'Free', cls: 'na' };
+  }
+
+  exportCharges(): void {
+    this.api.billingChargesCsv(this.chargeParams()).subscribe({
+      next: blob => this.download(blob, `whatsapp-meta-charges-${this.from()}-${this.to()}.csv`),
+      error: () => this.error.set('Could not export the charges.'),
+    });
+  }
+
+  /** Prints the charges on screen in a plain window; values are set as text, never as HTML. */
+  printCharges(): void {
+    const rows = this.charges()?.rows ?? [];
+    const win = window.open('', '_blank', 'width=900,height=700');
+    if (!win) { this.error.set('Allow pop-ups to print the report.'); return; }
+    const d = win.document;
+    d.title = 'WhatsApp charges reported by Meta';
+    const style = d.createElement('style');
+    style.textContent = 'body{font:12px system-ui,sans-serif;margin:24px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left}td.n{text-align:right}';
+    d.head.appendChild(style);
+    const h = d.createElement('h2');
+    h.textContent = `WhatsApp charges reported by Meta, ${this.from()} to ${this.to()}`;
+    d.body.appendChild(h);
+    const t = d.createElement('table');
+    const head = t.insertRow();
+    ['Date', 'Account', 'Business number', 'Country', 'Category', 'Type', 'Messages', 'Cost'].forEach(x => { const th = d.createElement('th'); th.textContent = x; head.appendChild(th); });
+    rows.forEach(r => {
+      const tr = t.insertRow();
+      [r.usage_date.slice(0, 10), this.accountName(r.whatsapp_business_account_id), r.phone_number || '—', r.country || '—', r.pricing_category, r.pricing_type,
+        String(r.volume), r.cost === null ? 'Not returned by Meta' : this.money(Number(r.cost), r.currency)]
+        .forEach((x, i) => { const td = tr.insertCell(); td.textContent = x; if (i >= 6) td.className = 'n'; });
+    });
+    d.body.appendChild(t);
+    const foot = d.createElement('p');
+    foot.textContent = 'Source: Meta WhatsApp Business pricing analytics. Payment transactions and invoices are only in Meta Billing Hub.';
+    d.body.appendChild(foot);
+    win.focus();
+    win.print();
+  }
+
+  private download(blob: Blob, name: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.click();
+    URL.revokeObjectURL(url);
   }
 
   /** Refresh asks Meta again (queued on the server) for the chosen account, or every account when "All" is selected. */

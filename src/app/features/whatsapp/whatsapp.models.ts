@@ -436,4 +436,52 @@ export interface WaTemplateSpendRow {
 }
 export interface WaTemplateSpend { rows: WaTemplateSpendRow[]; totals: WaBillingSummary['estimated']['totals']; missing_rates: string[]; }
 export interface WaBillingRate { id: number; whatsapp_business_account_id: number | null; category: string; currency: string; rate: string; effective_from: string; }
+/** AVAILABLE | PERMISSION_REQUIRED | UNSUPPORTED | INVALID_ACCOUNT | TOKEN_EXPIRED | API_ERROR | NOT_CHECKED */
+export type WaBillingCapability = string;
+/** GET /{waba} fields as last read from Meta (null = Meta did not return it). */
+export interface WaWabaDetails {
+  account_id: number; waba_id: string; name: string | null; status: string | null; business_verification_status: string | null;
+  currency: string | null; country: string | null; timezone_id: string | null; ownership_type: string | null;
+  primary_funding_id: string | null; purchase_order_number: string | null; health_status: string | null; health_details: unknown;
+  is_enabled_for_insights: boolean | null; marketing_messages_lite_api_status: string | null; marketing_messages_onboarding_status: string | null;
+  api_status: WaBillingCapability; last_success_at: string | null; last_error: string | null; note: string | null;
+}
+export interface WaPaymentConfiguration {
+  configuration_name: string | null; id: string | null; provider_name: string | null; provider_mid: string | null; merchant_vpa: string | null;
+  status: string | null; merchant_category_code: string | null; purpose_code: string | null; created_at: string | null; updated_at: string | null;
+  details: Record<string, unknown>;
+}
+export interface WaPaymentConfigurations {
+  account_id: number; waba_id: string; api_status: WaBillingCapability; last_success_at: string | null; last_error: string | null;
+  items: WaPaymentConfiguration[] | null;
+}
+export interface WaBillingApi {
+  key: 'waba' | 'payment_configurations' | 'payment'; api: string; endpoint: string; docs_url: string; status: WaBillingCapability;
+  required_permissions: string[]; documented_permissions: string[]; granted_permissions: string[] | null; missing_permissions: string[] | null;
+  operations: string[]; unsupported_operations: string[]; applies_to: string;
+  last_success_at: string | null; last_checked_at: string | null; last_error: string | null; error_code: number | null; note: string | null;
+}
+export interface WaBillingCapabilities { overall: { status: WaBillingCapability; apis: Record<string, string>; last_success_at: string | null }; apis: WaBillingApi[]; }
+export interface WaBillingAccount {
+  account_id: number; account_name: string; waba_id: string; connection_status: string;
+  business_id: string | null; business_name: string | null; payment_account_id: string | null; placement: string;
+  waba: WaWabaDetails;
+  currency: string | null; primary_funding_id: string | null; purchase_order_number: string | null;
+  phone_numbers: { id: number; display_phone_number: string | null; verified_name: string | null }[];
+  payment_configurations: WaPaymentConfiguration[] | null;
+  payment_configuration_status: string;
+  capabilities: Record<'waba' | 'payment_configurations' | 'payment' | 'payment_activity' | 'payment_methods' | 'payment_accounts', WaBillingCapability>;
+  unsupported: Record<string, string>;
+  last_attempt_at: string | null; last_success_at: string | null; last_error: string | null;
+  hub_links: { payment_activity: string; payment_methods: string; accounts: string };
+}
+export interface WaBillingCharge {
+  id: number; whatsapp_business_account_id: number; usage_date: string; phone_number: string; country: string;
+  pricing_category: string; pricing_type: string; volume: number; cost: string | null; currency: string | null; synced_at: string | null;
+}
+export interface WaBillingCharges {
+  rows: WaBillingCharge[];
+  meta: { current_page: number; last_page: number; per_page: number; total: number };
+  totals: { rows: number; volume: number; cost: number | null; currency: string | null; rows_without_cost: number; last_synced_at: string | null };
+}
 export interface WaBillingSyncLog { id: number; whatsapp_business_account_id: number; source: string; status: string; rows_saved: number; message: string | null; started_at: string; finished_at: string | null; range_from: string | null; range_to: string | null; }

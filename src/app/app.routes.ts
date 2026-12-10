@@ -58,6 +58,9 @@ export const routes: Routes = [
           { path: 'chatbot', loadComponent: () => import('./features/whatsapp/chatbot/wa-chatbot').then(m => m.WaChatbot) },
           { path: 'chatbot/:id', loadComponent: () => import('./features/whatsapp/chatbot/wa-chatbot-builder').then(m => m.WaChatbotBuilder) },
           { path: 'automation', redirectTo: 'chatbot', pathMatch: 'full' },
+          // WhatsApp Flows (Meta's native forms): dashboard + builder (JSON editor, visual builder, phone preview)
+          { path: 'flows', loadComponent: () => import('./features/whatsapp/flows/wa-flows').then(m => m.WaFlows) },
+          { path: 'flows/:id', loadComponent: () => import('./features/whatsapp/flows/wa-flow-builder').then(m => m.WaFlowBuilder) },
           { path: 'meta-lead-ads', loadComponent: () => import('./pages/settings-page/meta-lead-ads/meta-lead-ads').then(m => m.MetaLeadAds) },
           { path: 'meta-lead-ads/activity', loadComponent: () => import('./pages/settings-page/meta-activity/meta-activity').then(m => m.MetaActivity) },
           { path: 'google-meet', loadComponent: () => import('./pages/settings-page/google-meet/google-meet').then(m => m.GoogleMeet) },

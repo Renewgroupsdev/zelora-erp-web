@@ -1,8 +1,8 @@
 <div class="wa-page">
   <div class="wa-heading">
     <div>
-      <h1><span class="wa-heading-icon"><i class="bi bi-cash-coin"></i></span> Billing &amp; Usage</h1>
-      <p>What WhatsApp messages cost, by template and category. Meta-confirmed, estimated and unavailable figures are kept apart.</p>
+      <h1><span class="wa-heading-icon"><i class="bi bi-cash-coin"></i></span> Billing &amp; Payments</h1>
+      <p>What WhatsApp messages cost, and the billing details Meta shares. Meta-confirmed, estimated and unavailable figures are kept apart.</p>
     </div>
     <div class="wa-actions">
       @if (lastSyncedAt()) { <span class="muted">Meta data read {{ lastSyncedAt() | date: 'dd MMM, HH:mm' }}</span> } @else { <span class="muted">Not read from Meta yet</span> }
@@ -10,7 +10,28 @@
         <button type="button" class="wa-btn" (click)="refreshFromMeta()" [disabled]="syncing() || !ctx.accounts().length"><i class="bi bi-arrow-repeat"></i> Sync from Meta</button>
       }
       <button type="button" class="wa-btn" (click)="load()" [disabled]="loading()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
-      <a class="wa-btn primary" [href]="summary()?.status?.billing_hub_url ?? 'https://business.facebook.com/latest/billing_hub/'" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right"></i> Open Meta Billing Hub</a>
+    </div>
+  </div>
+
+  <!-- Billing Hub: payments, invoices and payment methods are managed only in Meta's own pages (opened, never embedded). -->
+  <div class="wa-card hub">
+    <div class="hub-text">
+      <strong>Meta Billing Hub</strong>
+      @if (current(); as c) {
+        <small>{{ c.account_name }} · WABA {{ c.waba_id }}@if (c.payment_account_id) { · payment account {{ c.payment_account_id }} } @else { · no payment account ID entered }</small>
+      } @else { <small>Connect a WhatsApp Business Account to open its billing pages.</small> }
+      <small class="muted">Opens in a new tab. You need access to this business in Meta Business Suite; Meta asks you to log in.</small>
+    </div>
+    <div class="hub-btns">
+      @if (current(); as c) {
+        <a class="wa-btn" [href]="c.hub_links.payment_activity" target="_blank" rel="noopener noreferrer"><i class="bi bi-receipt"></i> Open Payment Activity</a>
+        <a class="wa-btn" [href]="c.hub_links.payment_methods" target="_blank" rel="noopener noreferrer"><i class="bi bi-credit-card"></i> Manage Payment Methods</a>
+        <a class="wa-btn primary" [href]="c.hub_links.accounts" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right"></i> Open Billing Accounts</a>
+      } @else {
+        <button type="button" class="wa-btn" disabled><i class="bi bi-receipt"></i> Open Payment Activity</button>
+        <button type="button" class="wa-btn" disabled><i class="bi bi-credit-card"></i> Manage Payment Methods</button>
+        <button type="button" class="wa-btn" disabled><i class="bi bi-box-arrow-up-right"></i> Open Billing Accounts</button>
+      }
     </div>
   </div>
 
@@ -69,8 +90,8 @@
   </div>
 
   <div class="subtabs" role="tablist">
-    @for (t of [['overview','Overview'],['templates','Template spend'],['allowance','Free service messages'],['sync','Sync history'],['rates','Rate card']]; track t[0]) {
-      <button type="button" role="tab" class="subtab" [class.on]="tab() === $any(t[0])" [attr.aria-selected]="tab() === $any(t[0])" (click)="tab.set($any(t[0]))">{{ t[1] }}</button>
+    @for (t of tabs; track t[0]) {
+      <button type="button" role="tab" class="subtab" [class.on]="tab() === t[0]" [attr.aria-selected]="tab() === t[0]" (click)="tab.set(t[0])">{{ t[1] }}</button>
     }
   </div>
 
@@ -96,6 +117,306 @@
           } @else { <div class="wa-empty"><p>No category data from Meta for this period.</p></div> }
         </div>
       </div>
+      @if (current(); as c) {
+        <div class="wa-card pad">
+          <h3>Billing account</h3>
+          <div class="facts">
+            <div><span>Business portfolio</span><b>{{ c.business_name ?? '—' }}</b><small>{{ c.business_id ?? 'ID not known' }}</small></div>
+            <div><span>Payment account</span><b>{{ c.payment_account_id ?? 'Not entered' }}</b><small>Entered in Billing accounts</small></div>
+            <div><span>Currency</span><b>{{ c.currency ?? '—' }}</b><small>As Meta reports it</small></div>
+            <div><span>Primary funding ID</span><b>{{ c.primary_funding_id ?? '—' }}</b><small><span class="pill" [class]="capabilityClass(c.capabilities.waba)">{{ capabilityLabel(c.capabilities.waba) }}</span></small></div>
+            <div><span>WhatsApp Payments configuration</span><b>{{ capabilityLabel(c.payment_configuration_status) }}</b><small>For collecting payments from customers (India)</small></div>
+            <div><span>Last read from Meta</span><b>{{ c.last_success_at ? (c.last_success_at | date: 'dd MMM yyyy, HH:mm') : 'Never' }}</b>@if (c.last_error) { <small class="warn">{{ c.last_error }}</small> }</div>
+          </div>
+        </div>
+      }
+    }
+
+    @case ('activity') {
+      <div class="wa-card unavailable">
+        <div class="u-head"><i class="bi bi-info-circle"></i> <strong>Payment transactions are not available through Meta's API</strong></div>
+        <small class="muted">Meta documents no API for payments, invoices, receipts or their status. Below are the charges Meta reports per day, number and category
+          (pricing analytics). For payments and invoices,
+          @if (current(); as c) { <a [href]="c.hub_links.payment_activity" target="_blank" rel="noopener noreferrer">open Payment Activity in Billing Hub</a>. } @else { open Billing Hub. }</small>
+      </div>
+      <div class="wa-card pad">
+        <div class="row-between">
+          <h3>Charges reported by Meta <span class="tag">Meta confirmed</span></h3>
+          <div class="filters">
+            <label class="search"><i class="bi bi-search"></i><input type="search" [ngModel]="chargeFilter().search" (ngModelChange)="setChargeFilter({ search: $event })" placeholder="Number, category or country" aria-label="Search charges" /></label>
+            <select class="wa-input" [ngModel]="chargeFilter().category" (ngModelChange)="setChargeFilter({ category: $event })" aria-label="Category">
+              <option value="">All categories</option>@for (c of chargeCategories; track c) { <option [value]="c">{{ c.toLowerCase().replace('_', ' ') }}</option> }
+            </select>
+            <select class="wa-input" [ngModel]="chargeFilter().priced" (ngModelChange)="setChargeFilter({ priced: $event })" aria-label="Status">
+              <option value="">All statuses</option><option value="charged">Charged</option><option value="free">Free</option><option value="no_cost">Cost not returned</option>
+            </select>
+            <button type="button" class="wa-btn" (click)="exportCharges()" [disabled]="!charges()?.meta?.total"><i class="bi bi-filetype-csv"></i> Export CSV</button>
+            <button type="button" class="wa-btn" (click)="printCharges()" [disabled]="!charges()?.rows?.length"><i class="bi bi-printer"></i> Print</button>
+          </div>
+        </div>
+        @if (charges(); as ch) {
+          <div class="mini-stats">
+            <span>Rows <b>{{ ch.totals.rows | number }}</b></span>
+            <span>Messages <b>{{ ch.totals.volume | number }}</b></span>
+            <span>Cost <b>{{ ch.totals.cost === null ? (ch.totals.rows ? 'Incomplete' : '—') : money(ch.totals.cost, ch.totals.currency) }}</b></span>
+            @if (ch.totals.rows_without_cost) { <span class="warn">{{ ch.totals.rows_without_cost }} rows without a cost from Meta</span> }
+          </div>
+        }
+        @if (chargesError()) { <div class="banner err" role="alert">{{ chargesError() }}</div> }
+        @if (chargesLoading() && !charges()) {
+          <div class="wa-skeleton row-skel"></div><div class="wa-skeleton row-skel"></div><div class="wa-skeleton row-skel"></div>
+        } @else if (!charges()?.rows?.length) {
+          <div class="wa-empty"><div class="wa-empty-icon"><i class="bi bi-receipt"></i></div><h3>No charges from Meta for this period</h3>
+            <p>Use “Sync from Meta”. Meta returns charges only for accounts with pricing analytics, and no cost for accounts on a partner credit line.</p></div>
+        } @else {
+          <div class="scroll" [class.dim]="chargesLoading()">
+            <table class="tbl click">
+              <thead><tr>
+                <th><button type="button" class="sort" (click)="sortBy('date')">Date @if (chargeFilter().sort === 'date') { <i class="bi" [class.bi-arrow-down]="chargeFilter().dir === 'desc'" [class.bi-arrow-up]="chargeFilter().dir === 'asc'"></i> }</button></th>
+                @if (!ctx.accountId()) { <th>Account</th> }
+                <th>Business number</th><th>Category</th><th>Type</th>
+                <th class="num"><button type="button" class="sort" (click)="sortBy('volume')">Messages @if (chargeFilter().sort === 'volume') { <i class="bi" [class.bi-arrow-down]="chargeFilter().dir === 'desc'" [class.bi-arrow-up]="chargeFilter().dir === 'asc'"></i> }</button></th>
+                <th class="num"><button type="button" class="sort" (click)="sortBy('cost')">Cost @if (chargeFilter().sort === 'cost') { <i class="bi" [class.bi-arrow-down]="chargeFilter().dir === 'desc'" [class.bi-arrow-up]="chargeFilter().dir === 'asc'"></i> }</button></th>
+                <th>Status</th>
+              </tr></thead>
+              <tbody>
+                @for (r of charges()!.rows; track r.id) {
+                  <tr tabindex="0" (click)="selectedCharge.set(r)" (keydown.enter)="selectedCharge.set(r)">
+                    <td>{{ r.usage_date | date: 'dd MMM yyyy' }}</td>
+                    @if (!ctx.accountId()) { <td>{{ accountName(r.whatsapp_business_account_id) }}</td> }
+                    <td>{{ r.phone_number || '—' }}</td><td class="cap">{{ r.pricing_category.toLowerCase().replace('_', ' ') }}</td><td class="cap">{{ r.pricing_type.toLowerCase().replaceAll('_', ' ') }}</td>
+                    <td class="num">{{ r.volume | number }}</td>
+                    <td class="num">{{ r.cost === null ? '—' : money(+r.cost, r.currency) }}</td>
+                    <td><span class="pill" [class]="chargeStatus(r).cls">{{ chargeStatus(r).label }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span class="muted">Page {{ charges()!.meta.current_page }} of {{ charges()!.meta.last_page }} · {{ charges()!.meta.total | number }} rows</span>
+            <button type="button" class="wa-btn sm" [disabled]="charges()!.meta.current_page <= 1" (click)="page(-1)" aria-label="Previous page"><i class="bi bi-chevron-left"></i></button>
+            <button type="button" class="wa-btn sm" [disabled]="charges()!.meta.current_page >= charges()!.meta.last_page" (click)="page(1)" aria-label="Next page"><i class="bi bi-chevron-right"></i></button>
+          </div>
+        }
+      </div>
+
+      @if (selectedCharge(); as s) {
+        <div class="drawer-backdrop" (click)="selectedCharge.set(null)"></div>
+        <aside class="drawer" role="dialog" aria-label="Charge details">
+          <div class="row-between"><h3>Charge details</h3><button type="button" class="wa-btn sm" (click)="selectedCharge.set(null)" aria-label="Close"><i class="bi bi-x-lg"></i></button></div>
+          <dl class="dl">
+            <dt>Date</dt><dd>{{ s.usage_date | date: 'dd MMM yyyy' }}</dd>
+            <dt>Account</dt><dd>{{ accountName(s.whatsapp_business_account_id) }}</dd>
+            <dt>Business number</dt><dd>{{ s.phone_number || 'Not split by number' }}</dd>
+            <dt>Country</dt><dd>{{ s.country || '—' }}</dd>
+            <dt>Category</dt><dd class="cap">{{ s.pricing_category.toLowerCase() }}</dd>
+            <dt>Pricing type</dt><dd class="cap">{{ s.pricing_type.toLowerCase().replaceAll('_', ' ') }}</dd>
+            <dt>Messages</dt><dd>{{ s.volume | number }}</dd>
+            <dt>Cost</dt><dd>{{ s.cost === null ? 'Not returned by Meta' : money(+s.cost, s.currency) }}</dd>
+            <dt>Currency</dt><dd>{{ s.currency ?? '—' }}</dd>
+            <dt>Read from Meta</dt><dd>{{ s.synced_at ? (s.synced_at | date: 'dd MMM yyyy, HH:mm') : '—' }}</dd>
+            <dt>Source</dt><dd>Meta pricing analytics</dd>
+          </dl>
+          <p class="muted">Meta reports charges per day, not per payment, so there is no transaction ID, receipt or payment method for this row.</p>
+        </aside>
+      }
+    }
+
+    @case ('methods') {
+      @if (accountsLoading() && !accounts().length) { <div class="wa-skeleton row-skel"></div> }
+      @else if (current(); as c) {
+        <div class="wa-card unavailable">
+          <div class="u-head"><i class="bi bi-shield-lock"></i> <strong>Payment methods are managed only in Meta Billing Hub</strong></div>
+          <small class="muted">{{ c.unsupported['payment_methods'] }} Card numbers, CVV and bank details are never read or stored here.</small>
+        </div>
+        <div class="wa-card pad">
+          <div class="row-between">
+            <h3>What Meta shares for {{ c.account_name }}</h3>
+            <div class="filters">
+              @if (canManage()) { <button type="button" class="wa-btn" (click)="refreshAccount(c)" [disabled]="refreshingAccount() === c.account_id"><i class="bi bi-arrow-repeat"></i> Refresh from Meta</button> }
+              <a class="wa-btn primary" [href]="c.hub_links.payment_methods" target="_blank" rel="noopener noreferrer"><i class="bi bi-credit-card"></i> Manage Payment Methods</a>
+            </div>
+          </div>
+          <div class="facts">
+            <div><span>Primary funding ID</span><b>{{ c.primary_funding_id ?? '—' }}</b><small>The funding source Meta charges for this WABA (a payment method or a partner credit line). Details only in Billing Hub.</small></div>
+            <div><span>Purchase order number</span><b>{{ c.purchase_order_number ?? '—' }}</b><small>Set by the business for invoices</small></div>
+            <div><span>Associated business</span><b>{{ c.business_name ?? '—' }}</b><small>{{ c.business_id ?? '' }}</small></div>
+            <div><span>Status</span><b><span class="pill" [class]="capabilityClass(c.capabilities.waba)">{{ capabilityLabel(c.capabilities.waba) }}</span></b>@if (c.last_error) { <small class="warn">{{ c.last_error }}</small> }</div>
+          </div>
+        </div>
+      } @else {
+        <div class="wa-empty"><div class="wa-empty-icon"><i class="bi bi-credit-card"></i></div><h3>No WhatsApp Business Account</h3><p>Connect one in Meta Accounts.</p></div>
+      }
+    }
+
+    @case ('accounts') {
+      @if (accountsError()) { <div class="banner err" role="alert">{{ accountsError() }}</div> }
+      <div class="wa-card unavailable">
+        <div class="u-head"><i class="bi bi-info-circle"></i> <strong>How these details are filled</strong></div>
+        <small class="muted">Currency, funding ID, review status and owner business are read from Meta. Meta has no API that lists Billing Hub payment accounts,
+          so enter the payment account ID by hand (the number after <code>payment_account_id=</code> in the Billing Hub address). It is used only to build the Billing Hub links.</small>
+      </div>
+      @if (accountsLoading() && !accounts().length) {
+        <div class="wa-skeleton row-skel"></div><div class="wa-skeleton row-skel"></div>
+      } @else if (!accounts().length) {
+        <div class="wa-empty"><div class="wa-empty-icon"><i class="bi bi-bank"></i></div><h3>No WhatsApp Business Accounts</h3><p>Connect one in Meta Accounts.</p></div>
+      }
+      @for (a of accounts(); track a.account_id) {
+        <div class="wa-card pad acct" [class.sel]="a.account_id === current()!.account_id">
+          <div class="row-between">
+            <h3>{{ a.account_name }} <span class="pill" [class]="a.connection_status === 'connected' ? 'success' : 'unavailable'">{{ a.connection_status.replace('_', ' ') }}</span></h3>
+            <div class="filters">
+              @if (canManage()) {
+                <button type="button" class="wa-btn" (click)="refreshAccount(a)" [disabled]="refreshingAccount() === a.account_id"><i class="bi bi-arrow-repeat" [class.spin]="refreshingAccount() === a.account_id"></i> Refresh from Meta</button>
+                <button type="button" class="wa-btn" (click)="startEdit(a)"><i class="bi bi-pencil"></i> Edit IDs</button>
+              }
+              <a class="wa-btn" [href]="a.hub_links.accounts" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right"></i> Billing Hub</a>
+            </div>
+          </div>
+          @if (editing() === a.account_id) {
+            <form class="rate-form" (ngSubmit)="saveAccount(a)">
+              <input class="wa-input" name="pa" [(ngModel)]="edit.payment_account_id" placeholder="Payment account ID" aria-label="Payment account ID" inputmode="numeric" />
+              <input class="wa-input" name="bi" [(ngModel)]="edit.business_id" placeholder="Business portfolio ID" aria-label="Business portfolio ID" inputmode="numeric" />
+              <input class="wa-input" name="pl" [(ngModel)]="edit.placement" placeholder="Placement" aria-label="Placement" />
+              <button class="wa-btn primary" type="submit">Save</button>
+              <button class="wa-btn" type="button" (click)="editing.set(null)">Cancel</button>
+            </form>
+          }
+          <div class="facts">
+            <div><span>Business portfolio</span><b>{{ a.business_name ?? '—' }}</b><small>{{ a.business_id ?? 'ID not known' }}</small></div>
+            <div><span>Payment account ID</span><b>{{ a.payment_account_id ?? 'Not entered' }}</b><small>Placement: {{ a.placement }}</small></div>
+            <div><span>WhatsApp Business Account</span><b>{{ a.waba_id }}</b><small>@for (p of a.phone_numbers; track p.id) { {{ p.display_phone_number }}@if (!$last) {, } } @empty { No numbers }</small></div>
+            <div><span>Currency · country</span><b>{{ a.waba.currency ?? '—' }}</b><small>Country {{ a.waba.country ?? '—' }} · timezone ID {{ a.waba.timezone_id ?? '—' }}</small></div>
+            <div><span>Account status</span><b>{{ a.waba.status ?? '—' }}</b><small>Business verification: {{ a.waba.business_verification_status ?? '—' }}</small></div>
+            <div><span>Primary funding ID</span><b>{{ a.primary_funding_id ?? '—' }}</b><small>PO number: {{ a.purchase_order_number ?? '—' }}</small></div>
+            <div><span>WhatsApp Payments</span><b><span class="pill" [class]="capabilityClass(a.payment_configuration_status)">{{ capabilityLabel(a.payment_configuration_status) }}</span></b>
+              <small>@for (p of a.payment_configurations ?? []; track $index) { {{ p['configuration_name'] }} ({{ p['provider_name'] ?? 'UPI' }}, {{ p['status'] }})@if (!$last) {; } } @empty { Collecting payments from customers, India only }</small></div>
+            <div><span>Last read from Meta</span><b>{{ a.last_success_at ? (a.last_success_at | date: 'dd MMM yyyy, HH:mm') : 'Never' }}</b>@if (a.last_error) { <small class="warn">{{ a.last_error }}</small> }</div>
+          </div>
+          <div class="caps">
+            @for (k of ['waba', 'payment_configurations', 'payment', 'payment_activity', 'payment_methods', 'payment_accounts']; track k) {
+              <span class="cap-chip"><span class="cap">{{ k.replace('_', ' ') }}</span> <span class="pill" [class]="capabilityClass($any(a.capabilities)[k])">{{ capabilityLabel($any(a.capabilities)[k]) }}</span></span>
+            }
+          </div>
+        </div>
+      }
+    }
+
+    @case ('integrations') {
+      @if (!current()) {
+        <div class="wa-empty"><div class="wa-empty-icon"><i class="bi bi-plug"></i></div><h3>No WhatsApp Business Account</h3><p>Connect one in Meta Accounts.</p></div>
+      } @else {
+        @if (intError()) { <div class="banner err" role="alert">{{ intError() }}</div> }
+        <div class="row-between">
+          <p class="muted">Each API is checked against {{ current()!.account_name }} (WABA {{ current()!.waba_id }}). A status changes only after Meta has been called.</p>
+          @if (canManage()) { <button type="button" class="wa-btn primary" (click)="syncApi('all')" [disabled]="syncingApi() !== null"><i class="bi bi-arrow-repeat" [class.spin]="syncingApi() === 'all'"></i> Synchronize all</button> }
+        </div>
+
+        <div class="api-grid">
+          @if (intLoading() && !apis().length) {
+            <div class="wa-card pad"><div class="wa-skeleton row-skel"></div><div class="wa-skeleton row-skel"></div></div>
+            <div class="wa-card pad"><div class="wa-skeleton row-skel"></div><div class="wa-skeleton row-skel"></div></div>
+            <div class="wa-card pad"><div class="wa-skeleton row-skel"></div><div class="wa-skeleton row-skel"></div></div>
+          }
+          @for (x of apis(); track x.key) {
+            <div class="wa-card pad api-card">
+              <div class="row-between">
+                <h3>{{ x.api }}</h3>
+                <span class="pill" [class]="capabilityClass(x.status)">{{ capabilityLabel(x.status) }}</span>
+              </div>
+              <code class="endpoint">{{ x.endpoint }}</code>
+              <p class="muted">{{ x.applies_to }}</p>
+              <dl class="dl">
+                <dt>Operations</dt><dd>{{ x.operations.length ? x.operations.join(', ') : 'None used' }}@if (x.unsupported_operations.length) { <small class="muted"> · not offered: {{ x.unsupported_operations.join(', ') }}</small> }</dd>
+                <dt>Permissions</dt><dd>{{ x.required_permissions.join(', ') }}@if (x.documented_permissions.length > x.required_permissions.length) { <small class="muted"> · reference also lists {{ x.documented_permissions.join(', ') }}</small> }</dd>
+                @if (x.missing_permissions?.length) { <dt>Missing</dt><dd class="warn">{{ x.missing_permissions!.join(', ') }}</dd> }
+                <dt>Last success</dt><dd>{{ x.last_success_at ? (x.last_success_at | date: 'dd MMM yyyy, HH:mm') : 'Never' }}</dd>
+                @if (x.last_checked_at) { <dt>Last checked</dt><dd>{{ x.last_checked_at | date: 'dd MMM yyyy, HH:mm' }}</dd> }
+              </dl>
+              @if (x.last_error) { <div class="banner err small" role="alert"><i class="bi bi-exclamation-triangle"></i> {{ x.last_error }}@if (x.error_code) { (Meta code {{ x.error_code }}) }</div> }
+              @if (x.note) { <p class="muted note">{{ x.note }}</p> }
+              <div class="filters">
+                <a class="wa-btn sm" [href]="x.docs_url" target="_blank" rel="noopener noreferrer"><i class="bi bi-book"></i> Documentation</a>
+                @if (x.key !== 'payment' && canManage()) {
+                  <button type="button" class="wa-btn sm" (click)="syncApi($any(x.key))" [disabled]="syncingApi() !== null"><i class="bi bi-arrow-repeat" [class.spin]="syncingApi() === x.key"></i> Refresh API</button>
+                  <button type="button" class="wa-btn sm" (click)="viewResponse($any(x.key))"><i class="bi bi-braces"></i> View API response</button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="wa-card pad">
+          <div class="row-between">
+            <h3>WABA account information <span class="pill" [class]="capabilityClass(waba()?.api_status)">{{ capabilityLabel(waba()?.api_status) }}</span></h3>
+            <div class="filters">
+              <span class="muted">Last read {{ waba()?.last_success_at ? (waba()!.last_success_at | date: 'dd MMM yyyy, HH:mm') : 'never' }}</span>
+              @if (canManage()) { <button type="button" class="wa-btn" (click)="syncApi('waba')" [disabled]="syncingApi() !== null"><i class="bi bi-arrow-repeat"></i> Refresh</button> }
+            </div>
+          </div>
+          @if (waba(); as w) {
+            @if (w.note) { <p class="muted warn">{{ w.note }}</p> }
+            <div class="facts">
+              <div><span>Business account name</span><b>{{ w.name ?? '—' }}</b></div>
+              <div><span>WABA ID</span><b>{{ w.waba_id }}</b></div>
+              <div><span>Account status</span><b>{{ w.status ?? '—' }}</b></div>
+              <div><span>Business verification</span><b>{{ w.business_verification_status ?? '—' }}</b></div>
+              <div><span>Currency</span><b>{{ w.currency ?? '—' }}</b></div>
+              <div><span>Country</span><b>{{ w.country ?? '—' }}</b></div>
+              <div><span>Timezone ID</span><b>{{ w.timezone_id ?? '—' }}</b></div>
+              <div><span>Ownership type</span><b>{{ w.ownership_type ?? '—' }}</b></div>
+              <div><span>Primary funding ID</span><b>{{ w.primary_funding_id ?? '—' }}</b></div>
+              <div><span>Purchase order number</span><b>{{ w.purchase_order_number ?? '—' }}</b></div>
+              <div><span>Message sending health</span><b>{{ w.health_status ?? '—' }}</b></div>
+              <div><span>Insights enabled</span><b>{{ w.is_enabled_for_insights === null ? '—' : (w.is_enabled_for_insights ? 'Yes' : 'No') }}</b></div>
+              <div><span>Marketing Messages Lite API</span><b>{{ w.marketing_messages_lite_api_status ?? '—' }}</b></div>
+              <div><span>Marketing Messages onboarding</span><b>{{ w.marketing_messages_onboarding_status ?? '—' }}</b></div>
+            </div>
+            <p class="muted">“—” means Meta did not return the field. Values are shown exactly as Meta sent them.</p>
+          } @else { <div class="wa-skeleton row-skel"></div> }
+        </div>
+
+        <div class="wa-card pad">
+          <div class="row-between">
+            <h3>Payment configurations <span class="pill" [class]="capabilityClass(configs()?.api_status)">{{ capabilityLabel(configs()?.api_status) }}</span></h3>
+            <div class="filters">
+              <span class="muted">Last read {{ configs()?.last_success_at ? (configs()!.last_success_at | date: 'dd MMM yyyy, HH:mm') : 'never' }}</span>
+              @if (canManage()) { <button type="button" class="wa-btn" (click)="syncApi('payment_configurations')" [disabled]="syncingApi() !== null"><i class="bi bi-arrow-repeat"></i> Refresh configurations</button> }
+            </div>
+          </div>
+          <p class="muted">WhatsApp Payments (India): how customers pay you through a gateway or UPI. These are read-only here; they are set up in WhatsApp Manager. They are not Meta's billing.</p>
+          @if (!configs()) {
+            <div class="wa-skeleton row-skel"></div>
+          } @else if (configs()!.api_status === 'PERMISSION_REQUIRED' || configs()!.api_status === 'TOKEN_EXPIRED') {
+            <div class="wa-empty"><div class="wa-empty-icon"><i class="bi bi-shield-exclamation"></i></div><h3>{{ capabilityLabel(configs()!.api_status) }}</h3><p>{{ configs()!.last_error }}</p></div>
+          } @else if (configs()!.items === null) {
+            <div class="wa-empty"><p>Not read from Meta yet. Use “Refresh configurations”.</p></div>
+          } @else if (!configs()!.items!.length) {
+            <div class="wa-empty"><div class="wa-empty-icon"><i class="bi bi-wallet2"></i></div><h3>No payment configurations</h3>
+              <p>{{ configs()!.api_status === 'UNSUPPORTED' ? configs()!.last_error : 'Meta returned none for this account.' }}</p></div>
+          } @else {
+            <div class="scroll"><table class="tbl click">
+              <thead><tr><th>Name</th><th>Provider</th><th>Status</th><th>WABA</th><th>Last updated</th><th></th></tr></thead>
+              <tbody>@for (c of configs()!.items!; track $index) {
+                <tr tabindex="0" (click)="viewConfiguration(c)" (keydown.enter)="viewConfiguration(c)">
+                  <td><strong>{{ c.configuration_name ?? '—' }}</strong>@if (c.id) { <div class="muted">{{ c.id }}</div> }</td>
+                  <td>{{ c.provider_name ?? (c.merchant_vpa ? 'UPI ' + c.merchant_vpa : '—') }}</td>
+                  <td>{{ c.status ?? '—' }}</td>
+                  <td>{{ configs()!.waba_id }}</td>
+                  <td>{{ c.updated_at ? (c.updated_at | date: 'dd MMM yyyy, HH:mm') : '—' }}</td>
+                  <td><button type="button" class="wa-btn sm" (click)="$event.stopPropagation(); viewConfiguration(c)" aria-label="View configuration"><i class="bi bi-eye"></i></button></td>
+                </tr>
+              }</tbody>
+            </table></div>
+          }
+          <form class="rate-form" (ngSubmit)="lookupConfiguration()">
+            <input class="wa-input" name="cfg" [(ngModel)]="lookupName" placeholder="Configuration name" aria-label="Configuration name" maxlength="100" />
+            <button class="wa-btn" type="submit" [disabled]="lookupBusy() || !lookupName.trim()"><i class="bi bi-search"></i> Read one from Meta</button>
+            @if (lookupError()) { <small class="warn">{{ lookupError() }}</small> }
+          </form>
+        </div>
+      }
     }
 
     @case ('templates') {
@@ -198,5 +519,14 @@
         }
       </div>
     }
+  }
+
+  <!-- Meta response viewer (account administrators): stored responses have tokens and paging URLs removed on the server. -->
+  @if (viewer(); as v) {
+    <div class="drawer-backdrop" (click)="viewer.set(null)"></div>
+    <div class="json-modal" role="dialog" aria-modal="true" [attr.aria-label]="v.title">
+      <div class="row-between"><h3>{{ v.title }}</h3><button type="button" class="wa-btn sm" (click)="viewer.set(null)" aria-label="Close"><i class="bi bi-x-lg"></i></button></div>
+      @if (v.loading) { <div class="wa-skeleton row-skel"></div> } @else { <pre class="json">{{ v.json }}</pre> }
+    </div>
   }
 </div>

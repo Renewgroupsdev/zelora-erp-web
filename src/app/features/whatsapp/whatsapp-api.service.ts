@@ -6,6 +6,13 @@ import {
   WaAccount,
   WaWebhookCheck,
   WaAdLeadsReport,
+  WaBillingAccount,
+  WaBillingApi,
+  WaBillingCapabilities,
+  WaBillingCharges,
+  WaPaymentConfiguration,
+  WaPaymentConfigurations,
+  WaWabaDetails,
   WaBillingRate,
   WaBillingSummary,
   WaBillingSyncLog,
@@ -390,5 +397,51 @@ export class WhatsAppApiService {
 
   deleteBillingRate(id: number): Observable<{ message: string }> {
     return this.api.Delete(this.R.WA_BILLING + "/rates/" + id, {}) as Observable<any>;
+  }
+
+  billingAccounts(accountId?: number | null): Observable<WaBillingAccount[]> {
+    return (this.api.GET(this.R.WA_BILLING + "/accounts" + this.qs({ account_id: accountId })) as Observable<any>).pipe(map(r => r.data ?? []));
+  }
+
+  updateBillingAccount(id: number, body: { payment_account_id: string | null; business_id?: string | null; placement?: string | null }): Observable<{ message: string; data: WaBillingAccount }> {
+    return this.api.PUT(this.R.WA_BILLING + "/accounts/" + id, body) as Observable<any>;
+  }
+
+  refreshBillingAccount(id: number): Observable<{ message: string; data: WaBillingAccount }> {
+    return this.api.POST(this.R.WA_BILLING + "/accounts/" + id + "/refresh", {}) as Observable<any>;
+  }
+
+  billingCapabilities(accountId: number): Observable<WaBillingCapabilities> {
+    return (this.api.GET(this.R.WA_BILLING + "/capabilities" + this.qs({ account_id: accountId })) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  wabaDetails(accountId: number): Observable<WaWabaDetails> {
+    return (this.api.GET(this.R.WA_BILLING + "/waba-details" + this.qs({ account_id: accountId })) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  paymentConfigurations(accountId: number): Observable<WaPaymentConfigurations> {
+    return (this.api.GET(this.R.WA_BILLING + "/payment-configurations" + this.qs({ account_id: accountId })) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  /** Reads one configuration from Meta now. */
+  paymentConfiguration(accountId: number, name: string): Observable<{ status: string; items: WaPaymentConfiguration[] }> {
+    return (this.api.GET(this.R.WA_BILLING + "/payment-configuration" + this.qs({ account_id: accountId, configuration_name: name })) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  billingSynchronize(accountId: number, api: 'waba' | 'payment_configurations' | 'all' = 'all'): Observable<{ message: string; data: { result: Record<string, string>; apis: WaBillingApi[]; account: WaBillingAccount } }> {
+    return this.api.POST(this.R.WA_BILLING + "/synchronize", { account_id: accountId, api }) as Observable<any>;
+  }
+
+  /** Last successful Meta response of one API, tokens removed (account administrators only). */
+  billingApiResponse(accountId: number, api: 'waba' | 'payment_configurations'): Observable<{ received_at: string; body: unknown } | null> {
+    return (this.api.GET(this.R.WA_BILLING + "/api-response" + this.qs({ account_id: accountId, api })) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  billingCharges(params: Record<string, string | number | null | undefined>): Observable<WaBillingCharges> {
+    return (this.api.GET(this.R.WA_BILLING + "/charges" + this.qs(params)) as Observable<any>).pipe(map(r => r.data));
+  }
+
+  billingChargesCsv(params: Record<string, string | number | null | undefined>): Observable<Blob> {
+    return this.api.GET_BLOB(this.R.WA_BILLING + "/charges" + this.qs({ ...params, format: "csv" })) as Observable<Blob>;
   }
 }
