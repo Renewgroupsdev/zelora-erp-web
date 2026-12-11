@@ -1,6 +1,6 @@
 import { splitCallNote } from '../../utils/call-note.util';
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, HostListener, Inject, computed, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, Inject, ViewChild, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, catchError, combineLatest, debounceTime, distinctUntilChanged, map, merge, of, startWith, switchMap } from 'rxjs';
 import { BranchOptionsService } from '../../common-services/branch-options.service';
@@ -17,6 +17,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ApiRoutesConstants } from '../../common-services/api-route-constants';
 import { ToastService } from '../../common-services/toast.service';
 import { to12Hour } from '../../utils/format.util';
+import { EnquiryChatDay, groupByDay, parseEnquiryChat } from '../../utils/enquiry-chat.util';
 import { offerWhatsAppLink } from '../../utils/whatsapp-link.util';
 import {
   BaldnessType,
@@ -423,6 +424,25 @@ export class LeadProfileDialog {
   }
 
   get viewOnly(): boolean { return !!this.data.viewOnly; }
+
+  private chatReason: string | undefined;
+  private chatCache: EnquiryChatDay[] = [];
+
+  /** Read-only enquiry conversation built from the lead's stored enquiry history (parsed once per reason text). */
+  get enquiryChat(): EnquiryChatDay[] {
+    const reason = this.data.lead.reason;
+    if (reason !== this.chatReason) {
+      this.chatReason = reason;
+      this.chatCache = groupByDay(parseEnquiryChat(reason, this.data.lead.source));
+    }
+    return this.chatCache;
+  }
+
+  /** Opens at the latest message. */
+  @ViewChild('chatScroll') set chatScroll(ref: ElementRef<HTMLElement> | undefined) {
+    const el = ref?.nativeElement;
+    if (el) { setTimeout(() => { el.scrollTop = el.scrollHeight; }); }
+  }
 
   isInvalid(controlName: string): boolean {
     const control = this.form.get(controlName);

@@ -49,8 +49,32 @@
           <div class="detail-row tone-amber is-wide"><i class="bi bi-house-door-fill"></i> <span><small>Address</small><b class="wrap">{{ data.lead.address || 'Not given' }}</b></span></div>
         }
       </div>
-      @if (viewOnly || data.lead.reason) {
-        <div class="lp-note is-reason"><i class="bi bi-chat-quote-fill"></i><p><small>Reason for enquiry</small>{{ data.lead.reason || 'No reason given.' }}</p></div>
+      @if (data.lead.reason) {
+        <div class="eq-chat" role="region" aria-label="Enquiry history, read only">
+          <div class="eq-head">
+            <span class="eq-avatar">{{ initials(data.lead.name) }}</span>
+            <div class="eq-who"><b>{{ data.lead.name }}</b><small>{{ data.lead.phone }}@if (leadCode) { · {{ leadCode }} }@if (data.lead.source) { · {{ data.lead.source }} }</small></div>
+            <span class="eq-ro"><i class="bi bi-eye-fill"></i> Enquiry History – Read Only</span>
+          </div>
+          <div class="eq-body" #chatScroll>
+            @for (day of enquiryChat; track day.key) {
+              <div class="eq-day"><span>{{ day.label }}</span></div>
+              @for (m of day.messages; track $index) {
+                <div class="eq-msg">
+                  <div class="eq-bubble">
+                    <p>{{ m.text }}</p>
+                    <span class="eq-meta">
+                      @if (m.source) { <span class="eq-src" [attr.data-channel]="m.channel"><i class="bi" [class.bi-whatsapp]="m.channel === 'whatsapp'" [class.bi-facebook]="m.channel === 'facebook'" [class.bi-instagram]="m.channel === 'instagram'" [class.bi-globe2]="m.channel === 'website'" [class.bi-chat-dots]="m.channel === 'other'"></i> {{ m.source }}</span> }
+                      @if (m.at) { <time>{{ m.at | date: 'h:mm a' }}</time> }
+                    </span>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        </div>
+      } @else if (viewOnly) {
+        <div class="eq-empty"><i class="bi bi-chat-square-dots"></i> No enquiry conversation recorded for this lead.</div>
       }
     </div>
 
