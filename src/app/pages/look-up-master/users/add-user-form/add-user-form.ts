@@ -1,6 +1,6 @@
 import { PhoneInput } from '../../../../shared/directives/phone-input.directive';
 import { CommonModule } from '@angular/common';
-import { Component, Inject } from '@angular/core';
+import { Component, ElementRef, HostListener, Inject } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { ApiDataService } from '../../../../core/http/api.service';
@@ -48,9 +48,14 @@ export class AddUserForm {
     { value: 'branch', label: 'Branch', icon: 'bi-diagram-3' },
     { value: 'franchise', label: 'Franchise', icon: 'bi-shop' },
   ];
+  /** Branch / franchise multi-select panel. */
+  unitPanelOpen = false;
+  /** Open the list upward when there is no room below (the dialog body would clip it). */
+  unitPanelUp = false;
 
   constructor(
     private fb: FormBuilder,
+    private host: ElementRef<HTMLElement>,
     private dialogRef: MatDialogRef<AddUserForm>,
     private apiDataService: ApiDataService,
     private toast: ToastService,
@@ -58,8 +63,9 @@ export class AddUserForm {
   ) {
     const user = data.user;
     this.roles = data.roles ?? [];
-    this.units = AddUserForm.withCurrentUnit(data.branches ?? [], user);
-    const unitId = user?.branch_or_franchise_id ?? '';
+    this.units = AddUserForm.withCurrentUnits(data.branches ?? [], user);
+    // A login can work in several branches (or franchises): branch_or_franchise_ids, else just the main one.
+    const unitIds: number[] = AddUserForm.savedIds(user);
     // An id alone is ambiguous (branch 7 vs franchise 7): the saved type decides.
     const unitType = AddUserForm.typeOf(user?.branch_or_franchise_type) ?? 'branch';
 
@@ -75,9 +81,10 @@ export class AddUserForm {
       role_id: [user?.role_id ?? '', Validators.required],
       // User Management creates and edits management logins only (staff logins come from HR -> Employees): fixed, not editable.
       user_type: [{ value: 'management', disabled: true }, Validators.required],
-      // Branch or franchise first; the second dropdown then lists only units of that type.
+      // Branch or franchise first; the multi-select then lists only units of that type.
       branch_or_franchise_type: [unitType, Validators.required],
-      branch_or_franchise_id: [unitId, Validators.required],
+      // Every branch / franchise (of that type) this login may sign in to and switch between; the first is the main one.
+      branch_or_franchise_ids: [unitIds, Validators.required],
       phone_no: [user?.phone_no ?? '', Validators.pattern(/^$|^[0-9]{10}$/)],
       // Telephony extension - only used (and required) for the telecaller role.
       extension: [user?.telephony_extension?.extension ?? '', [Validators.maxLength(30), Validators.pattern(/^[A-Za-z0-9*#_-]+$/)]],
@@ -94,13 +101,8 @@ export class AddUserForm {
     this.syncExtensionValidator();
     this.syncUnitValidators();
 
-    // Switching Branch <-> Franchise clears a unit of the other type.
-    this.userForm.get('branch_or_franchise_type')?.valueChanges.subscribe(type => {
-      const id = Number(this.userForm.get('branch_or_franchise_id')?.value);
-      if (id && !this.unitsOfType(type).some(u => u.id === id)) {
-        this.userForm.get('branch_or_franchise_id')?.setValue('');
-      }
-    });
+    // Switching Branch <-> Franchise clears the picked units (ids of the other type mean something else).
+    this.userForm.get('branch_or_franchise_type')?.valueChanges.subscribe(() => this.setUnits([]));
   }
 
   get isEdit(): boolean {
@@ -111,13 +113,9 @@ export class AddUserForm {
     return AddUserForm.typeOf(this.userForm.get('branch_or_franchise_type')?.value) ?? 'branch';
   }
 
-  /** Options of the second dropdown. */
+  /** Options of the multi-select: units of the chosen type. */
   get typedUnits(): UserUnitOption[] {
-    return this.unitsOfType(this.selectedUnitType);
-  }
-
-  unitsOfType(type: string): UserUnitOption[] {
-    return this.units.filter(u => (AddUserForm.typeOf(u.type) ?? 'branch') === type);
+    return this.units.filter(u => (AddUserForm.typeOf(u.type) ?? 'branch') === this.selectedUnitType);
   }
 
   setUnitType(type: UnitType): void {
@@ -126,16 +124,104 @@ export class AddUserForm {
     control?.markAsTouched();
   }
 
+  unitLabel(unit: UserUnitOption): string {
+    return unit.shortName || unit.name;
+  }
+
+  get selectedIds(): number[] {
+    return this.userForm.get('branch_or_franchise_ids')?.value ?? [];
+  }
+
+  get selectedUnits(): UserUnitOption[] {
+    return this.selectedIds
+      .map(id => this.typedUnits.find(u => u.id === id))
+      .filter((u): u is UserUnitOption => !!u);
+  }
+
+  /** Chips shown in the field; the rest collapse into a "+N" chip so the field keeps its height. */
+  readonly maxUnitChips = 2;
+
+  get visibleUnits(): UserUnitOption[] {
+    return this.selectedUnits.slice(0, this.maxUnitChips);
+  }
+
+  get hiddenUnitCount(): number {
+    return Math.max(0, this.selectedUnits.length - this.maxUnitChips);
+  }
+
+  get hiddenUnitNames(): string {
+    return this.selectedUnits.slice(this.maxUnitChips).map(u => this.unitLabel(u)).join(', ');
+  }
+
+  isUnitSelected(unit: UserUnitOption): boolean {
+    return this.selectedIds.includes(unit.id);
+  }
+
+  toggleUnit(unit: UserUnitOption): void {
+    this.setUnits(this.isUnitSelected(unit) ? this.selectedIds.filter(id => id !== unit.id) : [...this.selectedIds, unit.id]);
+  }
+
+  removeUnit(unit: UserUnitOption): void {
+    this.setUnits(this.selectedIds.filter(id => id !== unit.id));
+  }
+
+  private setUnits(ids: number[]): void {
+    const control = this.userForm.get('branch_or_franchise_ids');
+    control?.setValue(ids);
+    control?.markAsDirty();
+  }
+
+  toggleUnitPanel(): void {
+    this.unitPanelOpen = !this.unitPanelOpen;
+    if (this.unitPanelOpen) this.placeUnitPanel();
+    if (!this.unitPanelOpen) this.userForm.get('branch_or_franchise_ids')?.markAsTouched();
+  }
+
+  private placeUnitPanel(): void {
+    const el = this.host.nativeElement;
+    const trigger = el.querySelector('.unit-multi-trigger')?.getBoundingClientRect();
+    if (!trigger) return;
+    const body = el.querySelector('.modal-body-custom')?.getBoundingClientRect();
+    const bottomLimit = Math.min(body?.bottom ?? window.innerHeight, window.innerHeight);
+    const topLimit = Math.max(body?.top ?? 0, 0);
+    const below = bottomLimit - trigger.bottom;
+    const above = trigger.top - topLimit;
+    this.unitPanelUp = below < 220 && above > below;
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: Event): void {
+    if (this.unitPanelOpen && !this.host.nativeElement.querySelector('.unit-multi')?.contains(event.target as Node)) {
+      this.unitPanelOpen = false;
+      this.userForm.get('branch_or_franchise_ids')?.markAsTouched();
+    }
+  }
+
   private static typeOf(value: unknown): UnitType | null {
     return value === 'branch' || value === 'franchise' ? value : null;
   }
 
-  /** On edit, keep the user's current unit selectable even when it is not in the active list. */
-  private static withCurrentUnit(units: UserUnitOption[], user: any): UserUnitOption[] {
-    const id = Number(user?.branch_or_franchise_id);
+  /** Ids saved on the user: branch_or_franchise_ids, else the single main unit of an older row (main one first). */
+  private static savedIds(user: any): number[] {
+    const ids: number[] = (user?.branch_or_franchise_ids ?? []).map(Number).filter(Boolean);
+    const main = Number(user?.branch_or_franchise_id);
+    return main ? [main, ...ids.filter(id => id !== main)] : ids;
+  }
+
+  /** On edit, keep the user's current units selectable even when they are not in the active list. */
+  private static withCurrentUnits(units: UserUnitOption[], user: any): UserUnitOption[] {
     const type = AddUserForm.typeOf(user?.branch_or_franchise_type);
-    if (!id || !type || units.some(u => u.id === id && u.type === type) || !user?.branch?.name) return units;
-    return [...units, { id, name: user.branch.name, shortName: user.branch.name, type }];
+    if (!type) return units;
+    const names: string[] = user?.unit_names ?? [];
+    const ids = AddUserForm.savedIds(user);
+    const extra: UserUnitOption[] = [];
+    ids.forEach((id, i) => {
+      const name = names[i]?.replace(/ \(Franchise\)$/, '') || user?.branch?.name;
+      if (name && !units.some(u => u.id === id && (AddUserForm.typeOf(u.type) ?? 'branch') === type)) {
+        extra.push({ id, name, shortName: name, type });
+      }
+    });
+    return [...units, ...extra];
   }
 
   /** Super Admin and Admin see every branch and franchise, so they are not tied to one. */
@@ -144,20 +230,20 @@ export class AddUserForm {
     return role?.slug === 'super_admin' || role?.slug === 'admin';
   }
 
-  /** Branch / franchise is mandatory for every role except Super Admin / Admin (who get all of them). */
+  /** At least one branch / franchise is mandatory for every role except Super Admin / Admin (who get all of them). */
   private syncUnitValidators(): void {
     const type = this.userForm.get('branch_or_franchise_type');
-    const id = this.userForm.get('branch_or_franchise_id');
+    const ids = this.userForm.get('branch_or_franchise_ids');
     if (this.isAllAccessRole) {
       type?.clearValidators();
-      id?.clearValidators();
-      id?.setValue('', { emitEvent: false });
+      ids?.clearValidators();
+      ids?.setValue([], { emitEvent: false });
     } else {
       type?.setValidators(Validators.required);
-      id?.setValidators(Validators.required);
+      ids?.setValidators(Validators.required);
     }
     type?.updateValueAndValidity({ emitEvent: false });
-    id?.updateValueAndValidity({ emitEvent: false });
+    ids?.updateValueAndValidity({ emitEvent: false });
   }
 
   /** Telecaller calls are routed to their extension, so it is mandatory for that role (and unused for others). */
@@ -237,9 +323,15 @@ export class AddUserForm {
     payload.append('email', value.email);
     payload.append('role_id', String(value.role_id));
     payload.append('user_type', value.user_type);
-    // Blank for Super Admin / Admin: the API stores no unit and the user sees every branch and franchise.
-    payload.append('branch_or_franchise_type', this.isAllAccessRole ? '' : String(value.branch_or_franchise_type));
-    payload.append('branch_or_franchise_id', this.isAllAccessRole ? '' : String(value.branch_or_franchise_id));
+    // None for Super Admin / Admin: the API stores no unit and the user sees every branch and franchise.
+    // Otherwise the type plus every picked id; the first id is the login's main unit.
+    if (this.isAllAccessRole) {
+      payload.append('branch_or_franchise_type', '');
+      payload.append('branch_or_franchise_id', '');
+    } else {
+      payload.append('branch_or_franchise_type', String(value.branch_or_franchise_type));
+      (value.branch_or_franchise_ids as number[]).forEach(id => payload.append('branch_or_franchise_ids[]', String(id)));
+    }
     payload.append('phone_no', value.phone_no ?? '');
     payload.append('status', String(value.status));
     if (value.password) {

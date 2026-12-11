@@ -141,13 +141,20 @@ export class Users implements OnInit {
       user_type: user.user_type === 'management' ? 'Management' : 'Staff',
       role: user.role?.name ?? '',
       // Same display name as the dropdown options (a franchise reads "Name (Franchise)"), so the filter matches.
-      branch: user.branch?.name ? (user.branch_or_franchise_type === 'franchise' ? `${user.branch.name} (Franchise)` : user.branch.name) : '-',
+      branch: this.unitNames(user).join(', ') || '-',
       device: [user.device_name, user.device_type].filter(Boolean).join(' · ') || '-',
       status: this.formatStatus(user.status),
       // Staff logins belong to an HR employee: view-only here, edited from HR > Employees.
       readOnly: user.user_type === 'staff' ? 1 : 0,
       id: user.id,
     };
+  }
+
+  /** Names of every branch / franchise of the login (API unit_names), else its main one. */
+  private unitNames(user: any): string[] {
+    const names: string[] = user.unit_names ?? [];
+    if (names.length) return names;
+    return user.branch?.name ? [user.branch_or_franchise_type === 'franchise' ? `${user.branch.name} (Franchise)` : user.branch.name] : [];
   }
 
   /** users.status is a free-form string ("active", "1", ...) - normalize to the badge labels. */
@@ -278,7 +285,7 @@ export class Users implements OnInit {
       if (this.searchTerm && !haystack.includes(this.searchTerm)) return false;
       if (this.filterState.type && row['user_type'] !== this.filterState.type) return false;
       if (this.filterState.source && row['role'] !== this.filterState.source) return false;
-      if (this.filterState.branch.length > 0 && !this.filterState.branch.includes(String(row['branch']))) return false;
+      if (this.filterState.branch.length > 0 && !String(row['branch']).split(', ').some(name => this.filterState.branch.includes(name))) return false;
       if (this.filterState.status && row['status'] !== this.filterState.status) return false;
 
       return true;
