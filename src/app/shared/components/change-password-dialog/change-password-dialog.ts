@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { finalize } from 'rxjs';
@@ -7,7 +7,7 @@ import { ApiDataService } from '../../../core/http/api.service';
 import { ApiRoutesConstants } from '../../common-services/api-route-constants';
 import { ToastService } from '../../common-services/toast.service';
 
-interface LoginRow { id: number; name: string; email: string; role: string; type: string; code: string; phone: string }
+interface LoginRow { id: number; name: string; email: string; role: string; type: string; code: string; phone: string; photo: string }
 
 /**
  * Super Admin / Admin: pick any login (a management user or an HR employee's login) and set a new password for it.
@@ -20,7 +20,8 @@ interface LoginRow { id: number; name: string; email: string; role: string; type
   templateUrl: './change-password-dialog.html',
   styleUrls: ['../../styles/erp-dialog.scss', './change-password-dialog.scss'],
 })
-export class ChangePasswordDialog implements OnInit {
+export class ChangePasswordDialog implements OnInit, OnDestroy {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly api = inject(ApiDataService);
   private readonly toast = inject(ToastService);
   private readonly dialogRef = inject(MatDialogRef<ChangePasswordDialog, boolean>);
@@ -35,6 +36,10 @@ export class ChangePasswordDialog implements OnInit {
     const rows = this.logins();
     return (term ? rows.filter(r => `${r.code} ${r.name} ${r.email} ${r.phone} ${r.role}`.toLowerCase().includes(term)) : rows).slice(0, 100);
   });
+
+  readonly open = signal(false);
+  /** Fixed position of the list (viewport coordinates), so the dialog body cannot clip it. */
+  readonly panelStyle = signal<Record<string, string>>({});
 
   password = '';
   confirm = '';
@@ -52,6 +57,8 @@ export class ChangePasswordDialog implements OnInit {
           type: u.user_type === 'staff' || u.employee_code ? 'Employee' : 'Corporate',
           code: u.employee_code ?? '',
           phone: u.phone_no ?? '',
+          // the API always returns a URL (the default avatar when none is set): only show a real upload
+          photo: u.profile_photo ? (u.profile_photo_url ?? '') : '',
         })).sort((a, b) => a.name.localeCompare(b.name)));
         this.loading.set(false);
       },
@@ -70,6 +77,56 @@ export class ChangePasswordDialog implements OnInit {
   pick(row: LoginRow): void {
     this.selected.set(row);
     this.error = '';
+    this.closeList();
+  }
+
+  toggleList(): void {
+    if (this.open()) { this.closeList(); return; }
+    this.search.set('');
+    this.open.set(true);
+    this.place();
+    window.addEventListener('scroll', this.reposition, true);
+    window.addEventListener('resize', this.reposition);
+    // focus the search box once the list is drawn
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLInputElement>('.cp-search input')?.focus());
+  }
+
+  private closeList(): void {
+    this.open.set(false);
+    window.removeEventListener('scroll', this.reposition, true);
+    window.removeEventListener('resize', this.reposition);
+  }
+
+  private readonly reposition = (event?: Event): void => {
+    if (event?.target instanceof Element && event.target.closest('.cp-panel')) return;
+    this.place();
+  };
+
+  /** Opens below the field, or above it when there is more room there. */
+  private place(): void {
+    const trigger = this.host.nativeElement.querySelector('.cp-trigger')?.getBoundingClientRect();
+    if (!trigger) return;
+    const margin = 8;
+    const below = window.innerHeight - trigger.bottom - margin;
+    const above = trigger.top - margin;
+    const up = below < 280 && above > below;
+    const room = Math.max(180, Math.min(340, (up ? above : below) - 4));
+    this.panelStyle.set({
+      position: 'fixed',
+      left: `${trigger.left}px`,
+      width: `${trigger.width}px`,
+      maxHeight: `${room}px`,
+      ...(up ? { bottom: `${window.innerHeight - trigger.top + 4}px`, top: 'auto' } : { top: `${trigger.bottom + 4}px`, bottom: 'auto' }),
+    });
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: Event): void {
+    if (this.open() && !this.host.nativeElement.querySelector('.cp-select')?.contains(event.target as Node)) this.closeList();
+  }
+
+  ngOnDestroy(): void {
+    this.closeList();
   }
 
   get mismatch(): boolean {
