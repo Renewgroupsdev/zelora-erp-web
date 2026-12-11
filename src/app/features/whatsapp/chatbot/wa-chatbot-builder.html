@@ -140,18 +140,20 @@
                 <span class="ico"><i class="bi" [class.bi-flag-fill]="startKey() === n.key" [class.bi-chat-square-text-fill]="startKey() !== n.key"></i></span>
                 <strong [title]="n.template_name">{{ n.template_name }}</strong>
                 @if (startKey() === n.key) { <span class="start-badge">START</span> }
+                @if (n.answer_variable) { <span class="var-badge" [title]="'The answer is saved as {' + n.answer_variable + '}'">{{ '{' + n.answer_variable + '}' }}</span> }
                 @if (errorsByNode().get(n.key); as errs) { <span class="badge" [title]="errs.join('\n')">{{ errs.length }}</span> }
                 @if (t && t.status !== 'APPROVED') { <span [class]="'wa-pill plain mini ' + statusPill(t.status)">{{ t.status | lowercase }}</span> }
               </div>
               <div class="ninfo" [style.height.px]="INFO_H">{{ t?.body || 'Template not found - sync or remove it' }}</div>
               <div class="nports">
                 @for (p of ports().get(n.key) ?? []; track p.index) {
-                  <div class="port" [class.static]="!p.connectable" [style.height.px]="PORT_H">
+                  <div class="port" [class.static]="!p.connectable" [class.typed]="p.index === TEXT_PORT" [style.height.px]="PORT_H">
                     <i class="bi" [class]="buttonIcon(p.type)" aria-hidden="true"></i>
                     <span class="plabel" [title]="p.text">{{ p.text }}</span>
                     @if (p.connectable) {
-                      <span class="ptarget">{{ p.target ? '→ ' + nodeLabel(p.target) : 'ends' }}</span>
-                      <span class="out" [class.linked]="!!p.target" (pointerdown)="onPortDown($event, n, p.index)" [title]="'Drag to the template that “' + p.text + '” sends'"></span>
+                      <span class="ptarget">{{ p.target ? '→ ' + nodeLabel(p.target) : p.idle }}</span>
+                      <span class="out" [class.linked]="!!p.target" (pointerdown)="onPortDown($event, n, p.index)"
+                        [title]="p.index === TEXT_PORT ? 'Drag to the template sent after the customer types a reply' : 'Drag to the template that “' + p.text + '” sends'"></span>
                     } @else {
                       <span class="ptarget muted">{{ buttonKind(p.type) }}</span>
                     }
@@ -201,6 +203,33 @@
           @if (preview(); as pm) {
             <h3>WhatsApp preview</h3>
             <div class="preview"><app-wa-template-preview [model]="pm" /></div>
+            @if (variables().length) { <small class="note">Variables show the sample answers below (or [name] when none is set).</small> }
+          }
+
+          <h3>Customer's answer</h3>
+          <label class="wa-field"><span>Save the answer as</span>
+            <input class="wa-input sm" [ngModel]="n.answer_variable ?? ''" (ngModelChange)="setAnswerVariable($event)" [disabled]="!canEdit()"
+              placeholder="e.g. city, timeline, business_type" maxlength="40" spellcheck="false" />
+            <small>
+              @if (hasQuickReplies(n)) { The button the customer chooses is saved. }
+              @else { What the customer types is saved. }
+              Later templates use it as {{ n.answer_variable ? '{' + n.answer_variable + '}' : '{variable}' }} in their values.
+            </small>
+          </label>
+          @if (unknownVariables().get(n.key); as unknown) {
+            <div class="wa-alert red"><i class="bi bi-exclamation-octagon-fill"></i>
+              <span>No template saves {{ asPlaceholders(unknown) }}. Set "Save the answer as" on the template that asks for it.</span>
+            </div>
+          }
+          @if (variables().length) {
+            <details class="samples">
+              <summary>Sample answers for the preview</summary>
+              @for (v of variables(); track v.name) {
+                <label class="wa-field"><span>{{ '{' + v.name + '}' }}</span>
+                  <input class="wa-input sm" [ngModel]="sampleAnswers()[v.name]" (ngModelChange)="setSampleAnswer(v.name, $event)" [placeholder]="'[' + v.name + ']'" />
+                </label>
+              }
+            </details>
           }
 
           @if (headerInfo(t); as h) {
@@ -234,25 +263,25 @@
                 <label class="wa-field"><span>Body {{ varLabel(i) }}</span>
                   <input class="wa-input sm" [ngModel]="n.parameters?.body?.[i] ?? ''" (ngModelChange)="setParam('body', i, $event)" [placeholder]="t.parameters.body_examples?.[i] ?? ''" />
                 </label>
-                <div class="chips">@for (p of PLACEHOLDERS; track p) { <button type="button" class="chip" (click)="addPlaceholder(i, p)">{{ p }}</button> }</div>
+                <div class="chips">@for (p of placeholders(); track p) { <button type="button" class="chip" [class.var]="p !== '{name}' && p !== '{phone}'" (click)="addPlaceholder(i, p)">{{ p }}</button> }</div>
               }
               @for (b of t.parameters.buttons; track b.index) {
                 <label class="wa-field"><span>Button {{ b.index + 1 }} {{ b.type === 'copy_code' ? 'coupon code' : 'link value' }}</span>
                   <input class="wa-input sm" [ngModel]="n.parameters?.buttons?.[b.index] ?? ''" (ngModelChange)="setParam('buttons', b.index, $event)" [placeholder]="b.example ?? ''" />
                 </label>
               }
-              <small class="note">{{ '{name}' }} and {{ '{phone}' }} become each customer's own.</small>
+              <small class="note">{{ '{name}' }} and {{ '{phone}' }} become each customer's own; {{ '{city}' }} and the other variables become the customer's saved answers.</small>
             </fieldset>
           }
 
-          <!-- buttons and their destinations -->
-          <h3>Buttons</h3>
+          <!-- buttons, the typed reply and their destinations -->
+          <h3>Buttons and typed reply</h3>
           @for (p of ports().get(n.key) ?? []; track p.index) {
             <div class="dest">
               <span class="dest-label"><i class="bi" [class]="buttonIcon(p.type)"></i> {{ p.text }}</span>
               @if (p.connectable) {
                 <select class="wa-input sm" [ngModel]="p.target ?? ''" (ngModelChange)="pickDestination(n, p.index, $event)" [disabled]="!canEdit()" [attr.aria-label]="'Next template for ' + p.text">
-                  <option value="">— Ends the conversation —</option>
+                  <option value="">{{ p.index === TEXT_PORT && hasQuickReplies(n) ? '— Left for staff in the inbox —' : '— Ends the conversation —' }}</option>
                   <optgroup label="On the canvas">
                     @for (o of nodes(); track o.key) { <option [value]="o.key">{{ o.template_name }}{{ o.key === n.key ? ' (same template)' : '' }}</option> }
                   </optgroup>
@@ -266,9 +295,8 @@
                 <span class="dest-static">{{ buttonKind(p.type) }}{{ p.url ? ': ' + p.url : p.phone_number ? ': ' + p.phone_number : '' }}</span>
               }
             </div>
-          } @empty {
-            <p class="note">This template has no buttons: the conversation ends after it.</p>
           }
+          <p class="note">Typed reply: what the customer writes instead of clicking. Connect it to send the next template automatically.</p>
           @if (hasStaticButtons(n.key)) {
             <p class="note">Website, call and copy-code buttons are handled by WhatsApp itself; only quick replies can lead to another template.</p>
           }
@@ -281,11 +309,12 @@
         } @else if (selectedEdge(); as e) {
           <div class="props-head">
             <span class="ico edge-ico"><i class="bi bi-bezier2"></i></span>
-            <div><strong>Connection</strong><small>When the customer clicks the button, the next template is sent.</small></div>
+            <div><strong>Connection</strong><small>{{ e.button_index === TEXT_PORT ? 'When the customer types a reply' : 'When the customer clicks the button' }}, the next template is sent.</small></div>
           </div>
           <dl class="facts">
             <dt>From</dt><dd>{{ nodeLabel(e.source) }}</dd>
-            <dt>Button</dt><dd>{{ (ports().get(e.source) ?? [])[e.button_index]?.text ?? '#' + (e.button_index + 1) }}</dd>
+            <dt>{{ e.button_index === TEXT_PORT ? 'Reply' : 'Button' }}</dt><dd>{{ portLabel(e.source, e.button_index) }}</dd>
+            @if (nodeByKey().get(e.source)?.answer_variable; as v) { <dt>Saved as</dt><dd>{{ '{' + v + '}' }}</dd> }
             <dt>Sends</dt><dd>{{ nodeLabel(e.target) }}</dd>
           </dl>
           @if (canEdit()) {
@@ -329,6 +358,20 @@
             }
           </fieldset>
 
+          <h3>Variables</h3>
+          @if (!variables().length) {
+            <p class="note">None yet. Select a template that asks a question and set "Save the answer as" (e.g. city). Later templates then use {{ '{city}' }}.</p>
+          } @else {
+            <ul class="vars">
+              @for (v of variables(); track v.name) {
+                <li>
+                  <code>{{ '{' + v.name + '}' }}</code> <small>saved by {{ v.savedBy.join(', ') }}</small>
+                  <input class="wa-input sm" [ngModel]="sampleAnswers()[v.name]" (ngModelChange)="setSampleAnswer(v.name, $event)" placeholder="Sample answer for the preview" [attr.aria-label]="'Sample answer for ' + v.name" />
+                </li>
+              }
+            </ul>
+          }
+
           <h3>Validation</h3>
           @if (!issues()) {
             <p class="note">Save to check the flow.</p>
@@ -352,7 +395,7 @@
 
           <h3>Shortcuts</h3>
           <ul class="keys">
-            <li>Drag a button's dot onto a template to connect it</li>
+            <li>Drag a button's dot onto a template to connect it; drag "Typed reply" to continue after a written answer</li>
             <li><kbd>Delete</kbd> removes the selected template / connection</li>
             <li><kbd>Ctrl</kbd> + <kbd>S</kbd> saves · wheel zooms · drag the background to pan</li>
           </ul>

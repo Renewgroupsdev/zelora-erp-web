@@ -9,7 +9,8 @@ import { WaPreviewModel, WaTemplatePreview } from '../templates/wa-template-prev
 import { WhatsAppContextService } from '../whatsapp-context.service';
 import { WaTemplate } from '../whatsapp.models';
 import {
-  CB_STATUS, CB_TRIGGER, CbButton, CbFlowDetail, CbIssue, CbNode, CbNodeParams, CbPreview, CbSavePayload, CbTrigger, templateButtons,
+  CB_STATUS, CB_TRIGGER, CbButton, CbFlowDetail, CbIssue, CbNode, CbNodeParams, CbPreview, CbSavePayload, CbTrigger, RESERVED_VARIABLES,
+  TEXT_PORT, VARIABLE_PATTERN, templateButtons,
 } from './chatbot.models';
 import { WaChatbotSimulator } from './wa-chatbot-simulator';
 import { firstError } from './wa-chatbot';
@@ -27,19 +28,22 @@ type LineStyle = 'wire' | 'curve' | 'straight';
 interface Advanced { lineStyle: LineStyle; showLabels: boolean; animate: boolean; snap: boolean; grid: boolean; }
 const ADV_KEY = 'wa-chatbot-advanced';
 const GRID = 20;
+/** button_index TEXT_PORT (-1) = the template's typed reply. */
 interface Edge { source: string; button_index: number; target: string; }
 type Selection = { kind: 'node'; key: string } | { kind: 'edge'; index: number } | null;
 type Drag =
   | { mode: 'pan'; sx: number; sy: number; vx: number; vy: number }
   | { mode: 'node'; key: string; dx: number; dy: number; moved: boolean }
   | { mode: 'connect'; from: string; index: number };
-interface PortView extends CbButton { y: number; connectable: boolean; target: string | null; edgeIndex: number; }
+interface PortView extends CbButton { y: number; connectable: boolean; target: string | null; edgeIndex: number; idle: string; }
 
 /**
  * Chat Bot flow builder.
  *   left    available templates (search, language / approval filters), dragged onto the canvas
- *   middle  canvas: template nodes, a port per quick-reply button dragged onto the next template; pan, zoom, auto arrange
- *   right   flow settings, or the selected template: details, media preview, send values and a destination per button
+ *   middle  canvas: template nodes, a port per quick-reply button and one for a typed reply, each dragged onto the next
+ *           template; pan, zoom, auto arrange
+ *   right   flow settings (answer variables + sample answers), or the selected template: details, preview with the sample
+ *           answers filled in, send values ({name}, {city} ...), the variable its answer is saved as, a destination per port
  * Saving sends the whole graph to Laravel (one transaction). Nothing is sent to customers until the flow is activated.
  */
 @Component({
@@ -66,7 +70,7 @@ export class WaChatbotBuilder implements OnInit {
   readonly PORT_H = PORT_H;
   readonly STATUS = CB_STATUS;
   readonly TRIGGERS = Object.entries(CB_TRIGGER) as [CbTrigger, string][];
-  readonly PLACEHOLDERS = ['{name}', '{phone}'];
+  readonly TEXT_PORT = TEXT_PORT;
   readonly Math = Math;
 
   readonly flow = signal<CbFlowDetail | null>(null);
@@ -83,6 +87,8 @@ export class WaChatbotBuilder implements OnInit {
   readonly connecting = signal<{ from: string; index: number; x: number; y: number } | null>(null);
   readonly issues = signal<{ errors: CbIssue[]; warnings: CbIssue[] } | null>(null);
   readonly simulation = signal<CbPreview | null>(null);
+  /** Sample answers for the previews ({city} -> "Madurai"); view only, not saved. */
+  readonly sampleAnswers = signal<Record<string, string>>({});
 
   /** Advanced canvas options (view only, remembered in this browser; not part of the saved flow). */
   readonly advanced = signal<Advanced>(this.loadAdvanced());
@@ -118,6 +124,27 @@ export class WaChatbotBuilder implements OnInit {
   readonly accountNumbers = computed(() => this.ctx.accounts().find(a => a.id === this.flow()?.account_id)?.phone_numbers ?? []);
   readonly startKey = computed(() => this.nodes().find(n => n.template_id === this.startTemplateId())?.key ?? null);
 
+  /** Answer variables of the flow, each with the template that saves it. */
+  readonly variables = computed(() => {
+    const out = new Map<string, string[]>();
+    for (const n of this.nodes()) if (n.answer_variable) out.set(n.answer_variable, [...(out.get(n.answer_variable) ?? []), n.template_name]);
+    return [...out.entries()].map(([name, savedBy]) => ({ name, savedBy }));
+  });
+  /** Chips under a send value: the customer's own values, then the flow's answers. */
+  readonly placeholders = computed(() => ['{name}', '{phone}', ...this.variables().map(v => `{${v.name}}`)]);
+  /** {variables} used in send values that no template saves (activation refuses them too). */
+  readonly unknownVariables = computed(() => {
+    const known = new Set([...RESERVED_VARIABLES, ...this.variables().map(v => v.name)]);
+    const out = new Map<string, string[]>();
+    for (const n of this.nodes()) {
+      for (const v of JSON.stringify(n.parameters ?? {}).match(/\{([a-z][a-z0-9_]{0,39})\}/g) ?? []) {
+        const name = v.slice(1, -1);
+        if (!known.has(name)) out.set(n.key, [...new Set([...(out.get(n.key) ?? []), name])]);
+      }
+    }
+    return out;
+  });
+
   readonly sidebar = computed(() => {
     const q = this.query().trim().toLowerCase();
     return this.templates()
@@ -143,9 +170,16 @@ export class WaChatbotBuilder implements OnInit {
     const edges = this.edges();
     for (const n of this.nodes()) {
       const buttons = templateButtons(this.templateOf(n));
-      out.set(n.key, buttons.map((b, i) => {
+      const quick = buttons.some(b => b.type === 'QUICK_REPLY');
+      // a typed reply ends the flow on a question without buttons; on a button question it is left for staff
+      const typed: CbButton = { index: TEXT_PORT, type: 'TEXT', text: 'Typed reply', url: null, phone_number: null };
+      out.set(n.key, [...buttons, typed].map((b, i) => {
         const edgeIndex = edges.findIndex(e => e.source === n.key && e.button_index === b.index);
-        return { ...b, y: HEADER_H + INFO_H + i * PORT_H + PORT_H / 2, connectable: b.type === 'QUICK_REPLY', target: edgeIndex >= 0 ? edges[edgeIndex].target : null, edgeIndex };
+        return {
+          ...b, y: HEADER_H + INFO_H + i * PORT_H + PORT_H / 2, connectable: b.type === 'QUICK_REPLY' || b.type === 'TEXT',
+          target: edgeIndex >= 0 ? edges[edgeIndex].target : null, edgeIndex,
+          idle: b.type === 'TEXT' ? (quick ? 'to staff' : n.answer_variable ? 'save · ends' : 'ends') : 'ends',
+        };
       }));
     }
     return out;
@@ -211,9 +245,9 @@ export class WaChatbotBuilder implements OnInit {
     if (!t || !n) return null;
     const model = templatePreview(t, this.flow()?.account?.name);
     const body = n.parameters?.body ?? [];
-    model.body = (model.body ?? '').replace(/\{\{(\d+)\}\}/g, (all, i) => body[Number(i) - 1]?.trim() || all);
+    model.body = (model.body ?? '').replace(/\{\{(\d+)\}\}/g, (all, i) => this.withAnswers(body[Number(i) - 1]?.trim() ?? '') || all);
     if (model.header && n.parameters?.header?.link) model.header.mediaUrl = n.parameters.header.link;
-    if (model.header?.format === 'TEXT' && n.parameters?.header?.text) model.header.text = (model.header.text ?? '').replace('{{1}}', n.parameters.header.text);
+    if (model.header?.format === 'TEXT' && n.parameters?.header?.text) model.header.text = (model.header.text ?? '').replace('{{1}}', this.withAnswers(n.parameters.header.text));
     return model;
   });
 
@@ -258,8 +292,8 @@ export class WaChatbotBuilder implements OnInit {
 
   private apply(f: CbFlowDetail): void {
     this.flow.set(f);
-    this.nodes.set(f.nodes.map(n => ({ ...n, parameters: n.parameters ?? null })));
-    this.edges.set(f.connections.map(c => ({ source: c.source, button_index: c.button_index, target: c.target })));
+    this.nodes.set(f.nodes.map(n => ({ ...n, parameters: n.parameters ?? null, answer_variable: n.answer_variable ?? null })));
+    this.edges.set(f.connections.map(c => ({ source: c.source, button_index: c.trigger === 'text' ? TEXT_PORT : c.button_index, target: c.target })));
     this.flowName.set(f.flow_name);
     this.description.set(f.description ?? '');
     this.phoneNumberId.set(f.phone_number_id);
@@ -277,8 +311,12 @@ export class WaChatbotBuilder implements OnInit {
       start_template_id: this.startTemplateId() && this.onCanvas().has(this.startTemplateId()!) ? this.startTemplateId() : null,
       start_trigger: this.trigger(),
       trigger_keywords: this.keywords().split(',').map(k => k.trim()).filter(Boolean),
-      nodes: this.nodes().map(n => ({ key: n.key, template_id: n.template_id, x: Math.round(n.x), y: Math.round(n.y), parameters: n.parameters })),
-      connections: this.edges().map(e => ({ source: e.source, button_index: e.button_index, target: e.target })),
+      nodes: this.nodes().map(n => ({
+        key: n.key, template_id: n.template_id, x: Math.round(n.x), y: Math.round(n.y), parameters: n.parameters, answer_variable: n.answer_variable || null,
+      })),
+      connections: this.edges().map(e => (e.button_index === TEXT_PORT
+        ? { source: e.source, trigger: 'text' as const, button_index: null, target: e.target }
+        : { source: e.source, trigger: 'button' as const, button_index: e.button_index, target: e.target })),
     };
   }
 
@@ -290,6 +328,8 @@ export class WaChatbotBuilder implements OnInit {
   save(then?: () => void): void {
     if (!this.canEdit()) { then?.(); return; }
     if (!this.flowName().trim()) { this.toast.warning('Name the flow first'); return; }
+    const bad = this.nodes().find(n => n.answer_variable && (!VARIABLE_PATTERN.test(n.answer_variable) || RESERVED_VARIABLES.includes(n.answer_variable)));
+    if (bad) { this.selectNode(bad.key); this.toast.warning('Check the variable name', `"${bad.answer_variable}" on ${bad.template_name}: small letters, digits and _, not name / phone.`); return; }
     this.saving.set(true);
     this.bot.saveFlow(this.flowId, this.payload()).subscribe({
       next: r => {
@@ -456,6 +496,37 @@ export class WaChatbotBuilder implements OnInit {
     else p.buttons = { ...(p.buttons ?? {}), [String(index)]: value };
     this.nodes.update(list => list.map(x => (x.key === n.key ? { ...x, parameters: p } : x)));
     this.changed();
+  }
+
+  /** "Save the answer as": typed as a variable name (City Name -> city_name). */
+  setAnswerVariable(value: string): void {
+    const n = this.selectedNode();
+    if (!n || !this.canEdit()) return;
+    const name = value.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^[^a-z]+/, '').slice(0, 40);
+    this.nodes.update(list => list.map(x => (x.key === n.key ? { ...x, answer_variable: name || null } : x)));
+    this.changed();
+  }
+
+  setSampleAnswer(name: string, value: string): void {
+    this.sampleAnswers.update(a => ({ ...a, [name]: value }));
+  }
+
+  /** A send value as the customer would see it: {city} becomes the sample answer, else [city]. */
+  withAnswers(value: string): string {
+    const samples = this.sampleAnswers();
+    return value.replace(/\{([a-z][a-z0-9_]{0,39})\}/g, (all, name) => (RESERVED_VARIABLES.includes(name) ? all : samples[name]?.trim() || `[${name}]`));
+  }
+
+  asPlaceholders(names: string[]): string {
+    return names.map(n => `{${n}}`).join(', ');
+  }
+
+  hasQuickReplies(n: CbNode): boolean {
+    return templateButtons(this.templateOf(n)).some(b => b.type === 'QUICK_REPLY');
+  }
+
+  portLabel(source: string, index: number): string {
+    return index === TEXT_PORT ? 'Typed reply' : (this.ports().get(source) ?? []).find(p => p.index === index)?.text ?? `#${index + 1}`;
   }
 
   addPlaceholder(i: number, token: string): void {
@@ -686,11 +757,11 @@ export class WaChatbotBuilder implements OnInit {
   }
 
   buttonIcon(type: string): string {
-    return type === 'URL' ? 'bi-box-arrow-up-right' : type === 'PHONE_NUMBER' ? 'bi-telephone-fill' : type === 'COPY_CODE' ? 'bi-copy' : type === 'QUICK_REPLY' ? 'bi-reply-fill' : 'bi-ui-checks';
+    return type === 'TEXT' ? 'bi-keyboard' : type === 'URL' ? 'bi-box-arrow-up-right' : type === 'PHONE_NUMBER' ? 'bi-telephone-fill' : type === 'COPY_CODE' ? 'bi-copy' : type === 'QUICK_REPLY' ? 'bi-reply-fill' : 'bi-ui-checks';
   }
 
   buttonKind(type: string): string {
-    return ({ QUICK_REPLY: 'Quick reply', URL: 'Website', PHONE_NUMBER: 'Call', COPY_CODE: 'Copy code', FLOW: 'WhatsApp Flow', OTP: 'OTP' } as Record<string, string>)[type] ?? type;
+    return ({ TEXT: 'Typed reply', QUICK_REPLY: 'Quick reply', URL: 'Website', PHONE_NUMBER: 'Call', COPY_CODE: 'Copy code', FLOW: 'WhatsApp Flow', OTP: 'OTP' } as Record<string, string>)[type] ?? type;
   }
 
   varLabel(i: number): string {
