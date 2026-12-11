@@ -52,6 +52,7 @@ export class AddUserForm {
   unitPanelOpen = false;
   /** Open the list upward when there is no room below (the dialog body would clip it). */
   unitPanelUp = false;
+  unitSearch = '';
 
   constructor(
     private fb: FormBuilder,
@@ -118,6 +119,31 @@ export class AddUserForm {
     return this.units.filter(u => (AddUserForm.typeOf(u.type) ?? 'branch') === this.selectedUnitType);
   }
 
+  /** Options matching the search box. */
+  get filteredUnits(): UserUnitOption[] {
+    const term = this.unitSearch.trim().toLowerCase();
+    return term ? this.typedUnits.filter(u => this.unitLabel(u).toLowerCase().includes(term)) : this.typedUnits;
+  }
+
+  /** True when every listed (filtered) option is ticked. */
+  get allFilteredSelected(): boolean {
+    return this.filteredUnits.length > 0 && this.filteredUnits.every(u => this.isUnitSelected(u));
+  }
+
+  /** Select all / clear all of the listed options (only those matching the search); keeps the picked order. */
+  toggleAllUnits(): void {
+    const listed = this.filteredUnits.map(u => u.id);
+    this.setUnits(
+      this.allFilteredSelected
+        ? this.selectedIds.filter(id => !listed.includes(id))
+        : [...this.selectedIds, ...listed.filter(id => !this.selectedIds.includes(id))],
+    );
+  }
+
+  onUnitSearch(event: Event): void {
+    this.unitSearch = (event.target as HTMLInputElement).value;
+  }
+
   setUnitType(type: UnitType): void {
     const control = this.userForm.get('branch_or_franchise_type');
     control?.setValue(type);
@@ -173,6 +199,7 @@ export class AddUserForm {
 
   toggleUnitPanel(): void {
     this.unitPanelOpen = !this.unitPanelOpen;
+    this.unitSearch = '';
     if (this.unitPanelOpen) this.placeUnitPanel();
     if (!this.unitPanelOpen) this.userForm.get('branch_or_franchise_ids')?.markAsTouched();
   }

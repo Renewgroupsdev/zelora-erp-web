@@ -9,6 +9,7 @@ export class ApiRoutesConstants {
   public static CUSTOMERS = "customers";
   public static CUSTOMER_STATS = "customers/stats";
   public static AUTH_LOGOUT = "logout";
+  public static AUTH_CHANGE_PASSWORD = "change-password";
   public static AUTH_FORGOT_PASSWORD = "forgot-password";
   public static AUTH_RESET_PASSWORD = "reset-password";
   public static AUTH_ME = "me";

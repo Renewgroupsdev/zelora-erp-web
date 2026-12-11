@@ -48,6 +48,8 @@ export interface Employee {
   branch: string;
   /** branches.id / franchises.id of `branch` as saved (with branchType; keeps an inactive one savable on edit). */
   branchId?: number | null;
+  /** Every branch (or franchise, per branchType) the employee and their login may work in; the first is the main one. */
+  branchIds?: number[];
   /** Whether `branch` is a branch or a franchise. */
   branchType?: 'branch' | 'franchise';
   reportingTo: string;

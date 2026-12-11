@@ -3,7 +3,7 @@
   <div class="page-header d-flex flex-column flex-xl-row flex-wrap align-items-xl-center justify-content-between gap-2">
     <div class="page-header-text col-12 col-xl">
       <h6 class="page-title"><i class="bi bi-person-plus-fill"></i> Recruitment</h6>
-      <p class="page-subtitle d-none d-sm-block">Manpower request with budget → HR approval → job on Indeed, LinkedIn &amp; Naukri → applied candidates → hire.</p>
+      <!-- <p class="page-subtitle d-none d-sm-block">Manpower request with budget → HR approval → job on Indeed, LinkedIn &amp; Naukri → applied candidates → hire.</p> -->
     </div>
     <div class="header-actions col-12 col-xl-auto">
       <div class="segment w-100 w-md-auto overflow-auto flex-nowrap" role="tablist" aria-label="Recruitment view">
@@ -13,14 +13,14 @@
       </div>
       @if (hr.canApprove()) {
         @if (indeed().connected) {
-          <button type="button" class="ghost-btn li-connected" [disabled]="indeedBusy()" (click)="disconnectIndeed()" title="Click to disconnect"><i class="bi bi-briefcase-fill"></i> Indeed connected{{ indeed().account ? ' · ' + indeed().account : '' }}</button>
+          <button type="button" class="ghost-btn li-connected" [disabled]="indeedBusy()" (click)="disconnectIndeed()" [title]="'Click to disconnect' + (indeed().account ? ' (' + indeed().account + ')' : '')"><i class="bi bi-briefcase-fill"></i> <span class="btn-label">Indeed connected{{ indeed().account ? ' · ' + indeed().account : '' }}</span></button>
         } @else {
-          <button type="button" class="ghost-btn" [disabled]="indeedBusy()" (click)="connectIndeed()"><i class="bi bi-briefcase"></i> {{ indeedBusy() ? 'Opening Indeed…' : 'Connect Indeed' }}</button>
+          <button type="button" class="ghost-btn" [disabled]="indeedBusy()" (click)="connectIndeed()"><i class="bi bi-briefcase"></i> <span class="btn-label">{{ indeedBusy() ? 'Connecting…' : 'Connect Indeed' }}</span></button>
         }
         @if (linkedin().connected) {
-          <button type="button" class="ghost-btn li-connected" [disabled]="linkBusy()" (click)="disconnectLinkedIn()" title="Click to disconnect"><i class="bi bi-linkedin"></i> LinkedIn connected{{ linkedin().account ? ' · ' + linkedin().account : '' }}</button>
+          <button type="button" class="ghost-btn li-connected" [disabled]="linkBusy()" (click)="disconnectLinkedIn()" title="Click to disconnect"><i class="bi bi-linkedin"></i> <span class="btn-label">LinkedIn connected{{ linkedin().account ? ' · ' + linkedin().account : '' }}</span></button>
         } @else {
-          <button type="button" class="ghost-btn" [disabled]="linkBusy()" (click)="connectLinkedIn()"><i class="bi bi-linkedin"></i> {{ linkBusy() ? 'Opening LinkedIn…' : 'Connect LinkedIn' }}</button>
+          <button type="button" class="ghost-btn" [disabled]="linkBusy()" (click)="connectLinkedIn()"><i class="bi bi-linkedin"></i> <span class="btn-label">{{ linkBusy() ? 'Opening LinkedIn…' : 'Connect LinkedIn' }}</span></button>
         }
       }
       @if (view() === 'requests') {

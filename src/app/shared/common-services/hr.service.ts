@@ -386,6 +386,13 @@ export class HrService {
     );
   }
 
+  /** HR only: an employee who is onboarding becomes Active (POST hr/employees/{id}/activate). */
+  activateEmployee(id: string): Observable<unknown> {
+    return (this.api.POST(`${ApiRoutesConstants.HR_EMPLOYEES}/${id}/activate`, {}) as Observable<unknown>).pipe(
+      switchMap(() => forkJoin([this.loadEmployees(), this.loadOnboardings()])),
+    );
+  }
+
   deleteEmployee(id: string): Observable<unknown> {
     return (this.api.Delete(`${ApiRoutesConstants.HR_EMPLOYEES}/${id}`, {}) as Observable<unknown>).pipe(
       tap(() => this.patch({ employees: this.employees().filter(e => e.id !== id) })),
@@ -427,6 +434,7 @@ export class HrService {
       sipUsername: r.telephony_extension?.sip_username ?? '', sipDomain: r.telephony_extension?.sip_domain ?? '',
       designation: r.designation ?? '', department: r.department ?? '', branch: r.branch?.name ?? '',
       branchId: r.branch_or_franchise_id ?? null,
+      branchIds: (r.branch_or_franchise_ids ?? []).map(Number).filter(Boolean),
       branchType: r.branch_or_franchise_type === 'franchise' || r.branch?.type === 'franchise' ? 'franchise' : 'branch',
       reportingTo: r.reporting_to ?? '',
       joinDate: r.join_date, employmentType: r.employment_type, isWfh: Number(r.is_wfh) === 0 ? 0 : 1,
@@ -460,6 +468,8 @@ export class HrService {
     put('address', e.address); put('blood_group', e.bloodGroup);
     put('user_type', (e.userType ?? 'Staff').toLowerCase());
     put('designation', e.designation); put('department', e.department); put('branch_or_franchise_type', unitType); put('branch_or_franchise_id', unitId);
+    // Several units: the API takes the whole list (the first is the main one).
+    (e.branchIds?.length ? e.branchIds : unitId ? [unitId] : []).forEach(id => f.append('branch_or_franchise_ids[]', String(id)));
     put('reporting_to', e.reportingTo); put('join_date', e.joinDate); put('employment_type', e.employmentType);
     put('is_wfh', e.isWfh === 0 ? '0' : '1'); // 0 = WFH, 1 = WFO
     put('pan', e.pan); put('aadhaar_last4', e.aadhaarLast4); put('uan', e.uan);
