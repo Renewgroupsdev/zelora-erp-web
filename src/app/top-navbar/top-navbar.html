@@ -286,6 +286,12 @@
           @if (canSeeMyActivity()) {
             <button type="button" class="dropdown-item" (click)="goToMyActivity()"><i class="bi bi-person-check"></i> My Activity</button>
           }
+          @if (canChangeOwnPassword()) {
+            <button type="button" class="dropdown-item" (click)="openMyPassword()"><i class="bi bi-key"></i> Change Password</button>
+          }
+          @if (canChangePassword()) {
+            <button type="button" class="dropdown-item" (click)="openChangePassword()"><i class="bi bi-person-lock"></i> Reset User Password</button>
+          }
           <button type="button" class="dropdown-item" (click)="goToSettings()"><i class="bi bi-gear"></i> Settings</button>
           <button type="button" class="dropdown-item danger" [disabled]="signingOut()" (click)="logout()">
             <i class="bi bi-box-arrow-right"></i> {{ signingOut() ? 'Logging out…' : 'Logout' }}

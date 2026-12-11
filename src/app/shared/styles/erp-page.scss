@@ -96,6 +96,22 @@ app-common-table-card {
   }
 }
 
+// Long labels (e.g. "Indeed connected · Company name") shrink with an ellipsis instead of spilling out of the button.
+.add-lead-btn,
+.ghost-btn {
+  min-width: 0;
+  max-width: 100%;
+
+  i { flex: none; }
+}
+
+.btn-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .add-lead-btn {
   background: linear-gradient(135deg, var(--primary-dark), var(--primary));
   color: #fff;
@@ -220,6 +236,27 @@ app-common-table-card {
   min-width: min(280px, 100%);
 }
 
+// When the header stacks (phones / tablets) the 280px basis would become a 280px HEIGHT and leave a blank gap
+// under the title: size the title block by its content there, and only use the basis once the header is a row.
+.page-header.flex-column > div:first-child {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .page-header.flex-md-row > div:first-child {
+    flex: 1 1 280px;
+    min-width: min(280px, 100%);
+  }
+}
+
+@media (min-width: 1200px) {
+  .page-header.flex-xl-row > div:first-child {
+    flex: 1 1 280px;
+    min-width: min(280px, 100%);
+  }
+}
+
 .page-header > .header-actions {
   flex: 0 1 auto;
   justify-content: flex-end;
@@ -246,6 +283,38 @@ app-common-table-card {
   .header-actions {
     width: 100%;
     justify-content: flex-start;
+  }
+}
+
+// Headers that stack until xl (Recruitment): from tablet up to just below xl the actions form a tidy grid
+// (view switch on its own full row, the buttons in equal columns) instead of ragged right-aligned wrapping.
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .page-header.flex-xl-row > .header-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    justify-content: stretch;
+    gap: 6px;
+
+    .segment.w-md-auto {
+      grid-column: 1 / -1;
+      display: flex;
+      width: 100% !important;
+
+      button {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 6px 10px;
+        white-space: nowrap;
+      }
+    }
+
+    .add-lead-btn,
+    .ghost-btn {
+      width: 100%;
+      min-height: 32px;
+      white-space: nowrap;
+    }
   }
 }
 

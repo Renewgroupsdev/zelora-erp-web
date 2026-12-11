@@ -22,6 +22,8 @@ import { ManpowerApprovalAlertsService } from '../shared/common-services/manpowe
 import { LeaveApprovalAlertsService } from '../shared/common-services/leave-approval-alerts.service';
 import { TabAttentionService } from '../shared/common-services/tab-attention.service';
 import { FollowUpReminderService } from '../shared/common-services/follow-up-reminder.service';
+import { openMyPassword } from '../shared/components/my-password-dialog/my-password-dialog';
+import { openChangePassword } from '../shared/components/change-password-dialog/change-password-dialog';
 import { openAssignCaller } from '../shared/components/lead-dialogs/assign-caller-dialog';
 import { CustomerCart, ProductCartService } from '../shared/common-services/product-cart.service';
 import { ToastService } from '../shared/common-services/toast.service';
@@ -388,6 +390,28 @@ export class TopNavbar {
 
   /** Every staff role holds view-my-activity by default; an admin can still switch it off per role. */
   readonly canSeeMyActivity = computed(() => this.authService.hasActionAccess('view-my-activity'));
+
+  /** Every staff login (user or employee, Super Admin and Admin included) can change its own password; customers have no password here. */
+  readonly canChangeOwnPassword = computed(() => {
+    const user = this.currentUser();
+    return !!user && user.login_type !== 'customer';
+  });
+
+  openMyPassword(): void {
+    this.navLayout.closeSettingsMenu();
+    openMyPassword(this.dialog);
+  }
+
+  /** Only Super Admin and Admin may set another login's password (user or employee). */
+  readonly canChangePassword = computed(() => {
+    const user = this.currentUser();
+    return !!user && user.login_type !== 'customer' && (user.role_id === 1 || ['super_admin', 'admin'].includes(user.role?.slug ?? ''));
+  });
+
+  openChangePassword(): void {
+    this.navLayout.closeSettingsMenu();
+    openChangePassword(this.dialog);
+  }
 
   goToMyActivity(): void {
     this.navLayout.closeSettingsMenu();

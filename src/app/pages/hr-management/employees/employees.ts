@@ -77,6 +77,10 @@ export class Employees extends HrListBase implements OnInit {
         ctc: inr(b.annualCtc), __ctc: b.annualCtc,
         status: e.status,
         actions: [
+          // Onboarding rows only; the table shows it to roles ticked on "Mark Employee Active" (Roles & Permissions, HR by default).
+          ...(e.status === 'Onboarding'
+            ? [{ key: 'activate', icon: 'bi-person-check-fill', label: 'Mark Active', variant: 'primary' as const, permission: 'activate-employee' }]
+            : []),
           { key: 'view', icon: 'bi-person-vcard-fill', label: 'Full details', variant: 'primary' },
           { key: 'edit', icon: 'bi-pencil-fill', label: 'Edit' },
           { key: 'delete', icon: 'bi-trash-fill', label: 'Delete', variant: 'danger' },
@@ -108,8 +112,33 @@ export class Employees extends HrListBase implements OnInit {
 
   onQuickAction(event: { row: TableRow; action: string }): void {
     if (event.action === 'view') this.openProfile(event.row);
+    if (event.action === 'activate') void this.activateEmployee(event.row);
     if (event.action === 'edit') this.editEmployee(event.row);
     if (event.action === 'delete') void this.deleteEmployee(event.row);
+  }
+
+  private async activateEmployee(row: TableRow): Promise<void> {
+    const name = (row['__name'] as string) || 'This employee';
+    const esc = (v: unknown) => this.toast.escapeHtml(v);
+    const details = `
+      <div style="text-align:left;margin:4px auto 0;max-width:340px;font-size:14px;line-height:1.5">
+        <div style="padding:10px 12px;border:1px solid #e2e8e5;border-radius:10px;background:#f8fafb;margin-bottom:12px">
+          <div style="font-weight:600;color:#163b35">${esc(name)}</div>
+          <div style="color:#64748b;font-size:12.5px">${esc(row['empCode'])} · ${esc(row['department'])} · ${esc(row['branch'])}</div>
+        </div>
+        <div style="color:#475569;margin-bottom:4px">Marking Active will:</div>
+        <ul style="margin:0;padding-left:18px;color:#475569">
+          <li>complete the onboarding checklist</li>
+          <li>change the status from <b>Onboarding</b> to <b>Active</b></li>
+          <li>include them in attendance, leave and payroll</li>
+        </ul>
+      </div>`;
+    if (!(await this.toast.confirmAction('Activate this employee?', details, 'Yes, mark Active'))) return;
+
+    this.hr.activateEmployee(String(row['id'])).subscribe({
+      next: () => this.toast.success(`${name} is now Active`),
+      error: (err: any) => this.toast.error(err?.error?.message || 'Failed to change status. Please try again.'),
+    });
   }
 
   private editEmployee(row: TableRow): void {

@@ -67,5 +67,27 @@ export class ToastService {
       reverseButtons: true,
     }).then(result => result.isConfirmed);
   }
-}
 
+  /**
+   * Yes/No prompt for a normal (non-destructive) change - a question icon and a green confirm button instead of the red
+   * "delete" look. `html` is trusted markup built by the caller (escape any user text with escapeHtml).
+   */
+  confirmAction(title: string, html: string, confirmButtonText = 'Confirm', cancelButtonText = 'Cancel'): Promise<boolean> {
+    return Swal.fire({
+      icon: 'question',
+      title,
+      html,
+      showCancelButton: true,
+      confirmButtonText,
+      cancelButtonText,
+      confirmButtonColor: '#0f766e',
+      cancelButtonColor: '#6C63FF',
+      reverseButtons: true,
+      focusCancel: true,
+    }).then(result => result.isConfirmed);
+  }
+
+  escapeHtml(value: unknown): string {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+  }
+}

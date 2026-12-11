@@ -1,0 +1,49 @@
+<div class="unit-multi" [class.open]="open()">
+  <button type="button" class="unit-multi-trigger" [id]="inputId()" aria-haspopup="listbox" [attr.aria-expanded]="open()"
+    [class.is-invalid]="invalid()" (click)="toggleOpen()">
+    <i class="bi" [ngClass]="noun() === 'franchise' ? 'bi-shop' : 'bi-building'"></i>
+    <span class="unit-multi-value">
+      @if (selected().length) {
+        @for (o of visible(); track o.id) {
+          <span class="unit-chip">
+            {{ o.label }}
+            <span class="unit-chip-remove" role="button" tabindex="0" [attr.aria-label]="'Remove ' + o.label"
+              (click)="remove(o.id); $event.stopPropagation()" (keydown.enter)="remove(o.id); $event.stopPropagation()"><i class="bi bi-x"></i></span>
+          </span>
+        }
+        @if (hiddenCount()) {
+          <span class="unit-chip unit-chip-more" [attr.title]="hiddenNames()">+{{ hiddenCount() }} more</span>
+        }
+      } @else {
+        <span class="unit-multi-placeholder">Select {{ noun() }}(s)</span>
+      }
+    </span>
+    <i class="bi bi-chevron-down select-arrow"></i>
+  </button>
+
+  @if (open()) {
+    <div class="unit-multi-panel" [class.up]="openUp()" [ngStyle]="panelStyle()" role="listbox" aria-multiselectable="true">
+      <div class="unit-multi-tools">
+        <div class="unit-multi-search">
+          <i class="bi bi-search"></i>
+          <input type="text" [value]="search()" (input)="onSearch($event)" (keydown.enter)="$event.preventDefault()"
+            [placeholder]="'Search ' + noun() + 's'" aria-label="Search" autocomplete="off" />
+        </div>
+        @if (filtered().length) {
+          <button type="button" class="unit-multi-option unit-multi-all" [class.selected]="allSelected()" (click)="toggleAll()">
+            <i class="bi"></i> {{ allSelected() ? 'Clear all' : 'Select all' }}{{ search().trim() ? ' (' + filtered().length + ')' : '' }}
+          </button>
+        }
+      </div>
+      <div class="unit-multi-list">
+      @for (o of filtered(); track o.id) {
+        <button type="button" role="option" class="unit-multi-option" [class.selected]="isSelected(o.id)" [attr.aria-selected]="isSelected(o.id)" (click)="toggle(o.id)">
+          <i class="bi"></i> {{ o.label }}
+        </button>
+      } @empty {
+        <div class="unit-multi-empty">{{ search().trim() ? 'No match for "' + search().trim() + '".' : 'No active ' + noun() + 's yet.' }}</div>
+      }
+      </div>
+    </div>
+  }
+</div>

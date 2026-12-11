@@ -1,3 +1,4 @@
+import { UnitMultiSelect, UnitMultiOption } from '../../../../shared/components/unit-multi-select/unit-multi-select';
 import { PhoneInput } from '../../../../shared/directives/phone-input.directive';
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
@@ -24,7 +25,7 @@ let designationCache: { name: string; slug?: string }[] | null = null;
 @Component({
   selector: 'app-employee-form',
   standalone: true,
-  imports: [PhoneInput, CommonModule, FormsModule, MatDialogModule],
+  imports: [PhoneInput, CommonModule, FormsModule, MatDialogModule, UnitMultiSelect],
   templateUrl: './employee-form.html',
   styleUrl: '../../../../shared/styles/erp-dialog.scss',
   styles: [`
@@ -189,13 +190,35 @@ export class EmployeeForm implements OnInit {
     }));
   });
 
+  /** Picked branches / franchises (ids of the chosen type); the first is the employee's main unit. */
+  readonly unitIds = signal<number[]>(this.model.branchIds?.length ? [...this.model.branchIds] : this.model.branchId ? [this.model.branchId] : []);
+
+  /** Options of the multi-select: every active unit of the chosen type (+ a saved one that is no longer active). */
+  readonly unitOptions = computed<UnitMultiOption[]>(() => {
+    const type = this.unitType();
+    const options = this.hr.branchOptions().filter(b => b.type === type).map(b => ({ id: b.id, label: b.shortName || b.name }));
+    const keep = this.model.branchId && (this.model.branchType ?? 'branch') === type && !options.some(o => o.id === this.model.branchId)
+      ? [{ id: this.model.branchId, label: (this.model.branch ?? '').replace(/ \(Franchise\)$/, '') }] : [];
+    return [...keep, ...options];
+  });
+
+  onUnitIds(ids: number[]): void {
+    const keptName = this.model.branch;
+    const keptId = this.model.branchId;
+    this.unitIds.set(ids);
+    this.model.branchIds = ids;
+    this.model.branchId = ids[0] ?? null;
+    // `branch` keeps the main unit's name (used by the rest of the form and the list).
+    const main = this.hr.branchOptions().find(b => b.id === ids[0] && b.type === this.unitType());
+    this.model.branch = main?.name ?? (ids[0] && ids[0] === keptId ? keptName : '');
+  }
+
   setUnitType(type: 'branch' | 'franchise'): void {
     if (type === this.unitType()) return;
     this.unitType.set(type);
     this.model.branchType = type;
-    // A unit of the other type no longer fits: pick the first of the new type (or none).
-    const list = this.branches();
-    if (!list.some(b => b.name === this.model.branch)) this.model.branch = list[0]?.name ?? '';
+    // Units of the other type no longer fit: start again for the new type.
+    this.onUnitIds([]);
   }
   private photoFile: File | null = null;
   private photoRemoved = false;
@@ -233,6 +256,11 @@ export class EmployeeForm implements OnInit {
           this.model.branchType = pick.type;
           this.model.branch = pick.name;
         }
+      }
+      // An employee saved before several units existed (or a pre-picked branch) starts with its one unit ticked.
+      if (!this.unitIds().length) {
+        const first = list.find(b => b.name === this.model.branch && b.type === this.unitType());
+        if (first) this.onUnitIds([first.id]);
       }
     });
     // Designations are the staff roles (Settings -> Roles, Type = Staff). Shown at once: the saved designation right
@@ -457,7 +485,7 @@ export class EmployeeForm implements OnInit {
   ];
 
   private stepValid(form: NgForm, index: number): boolean {
-    const controlsOk = this.stepControls[index].every(n => !form.controls[n] || form.controls[n].valid);
+    const controlsOk = (index !== 1 || this.unitIds().length > 0) && this.stepControls[index].every(n => !form.controls[n] || form.controls[n].valid);
     return controlsOk
       && (index !== 0 || (!this.sameAsPrimary() && !this.passwordMismatch()))
       && (index !== 1 || !this.extensionInvalid());

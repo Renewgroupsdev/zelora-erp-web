@@ -35,11 +35,9 @@ export class Department extends LocalListBase implements OnInit {
   override filters: FilterOption[] = [{ key: 'status', label: 'Status', options: ['Active', 'Inactive'] }];
 
   columns: TableColumn[] = [
-    { key: 'name', header: 'Department', type: 'text', width: '35%' },
-    { key: 'employees', header: 'Employees', type: 'text', width: '15%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '15%' },
-    { key: 'created_at', header: 'Created Date', type: 'text', width: '20%' },
-    { key: 'action', header: 'Action', type: 'rowActions', width: '15%', sortable: false },
+    { key: 'name', header: 'Department', type: 'text', width: '50%' },
+    { key: 'status', header: 'Status', type: 'badge', width: '25%' },
+    { key: 'action', header: 'Action', type: 'rowActions', width: '25%', sortable: false },
   ];
 
   override sortActive = '';

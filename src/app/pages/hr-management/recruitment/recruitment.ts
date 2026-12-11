@@ -158,16 +158,15 @@ export class Recruitment extends HrListBase implements OnInit {
     });
   }
 
-  /** Asks the server for Indeed's authorization URL and goes there; Indeed sends the browser back here with ?indeed=connected|error. */
+  /** Indeed signs in with the API keys in the server .env: the server checks them and answers connected / the reason it is not. */
   connectIndeed(): void {
     this.indeedBusy.set(true);
-    (this.api.GET(`${ApiRoutesConstants.HR_INTEGRATIONS}/indeed/connect`) as Observable<any>).subscribe({
+    (this.api.GET(`${ApiRoutesConstants.HR_INTEGRATIONS}/indeed/connect`) as Observable<any>).pipe(finalize(() => this.indeedBusy.set(false))).subscribe({
       next: res => {
-        const url = res?.data?.url;
-        if (url) window.location.href = url;
-        else { this.indeedBusy.set(false); this.fail({ error: { message: 'Indeed did not return a sign-in address.' } }, 'Could not connect Indeed'); }
+        this.indeed.set({ connected: !!res?.data?.connected, account: res?.data?.account });
+        void hrSuccess('Indeed connected', 'Approved vacancies are now posted to Indeed.');
       },
-      error: err => { this.indeedBusy.set(false); this.fail(err, 'Could not connect Indeed'); },
+      error: err => this.fail(err, 'Could not connect Indeed'),
     });
   }
 

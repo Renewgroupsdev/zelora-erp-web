@@ -172,13 +172,25 @@
 
             @if (unitPanelOpen) {
               <div class="unit-multi-panel" [class.up]="unitPanelUp" role="listbox" aria-multiselectable="true" aria-labelledby="user-units-label">
-                @for (unit of typedUnits; track unit.id) {
+                <div class="unit-multi-tools">
+                  <div class="unit-multi-search">
+                    <i class="bi bi-search"></i>
+                    <input type="text" [value]="unitSearch" (input)="onUnitSearch($event)" (click)="$event.stopPropagation()"
+                      (keydown.enter)="$event.preventDefault()" [placeholder]="'Search ' + selectedUnitType + 's'" aria-label="Search" autocomplete="off" />
+                  </div>
+                  @if (filteredUnits.length) {
+                    <button type="button" class="unit-multi-option unit-multi-all" [class.selected]="allFilteredSelected" (click)="toggleAllUnits()">
+                      <i class="bi"></i> {{ allFilteredSelected ? 'Clear all' : 'Select all' }}{{ unitSearch.trim() ? ' (' + filteredUnits.length + ')' : '' }}
+                    </button>
+                  }
+                </div>
+                @for (unit of filteredUnits; track unit.id) {
                   <button type="button" role="option" class="unit-multi-option" [class.selected]="isUnitSelected(unit)"
                     [attr.aria-selected]="isUnitSelected(unit)" (click)="toggleUnit(unit)">
                     <i class="bi" [ngClass]="isUnitSelected(unit) ? 'bi-check-square-fill' : 'bi-square'"></i> {{ unitLabel(unit) }}
                   </button>
                 } @empty {
-                  <div class="unit-multi-empty">No active {{ selectedUnitType === 'franchise' ? 'franchises' : 'branches' }} yet.</div>
+                  <div class="unit-multi-empty">{{ unitSearch.trim() ? 'No match for "' + unitSearch.trim() + '".' : 'No active ' + (selectedUnitType === 'franchise' ? 'franchises' : 'branches') + ' yet.' }}</div>
                 }
               </div>
             }
