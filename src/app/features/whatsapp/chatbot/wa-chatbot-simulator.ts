@@ -1,15 +1,18 @@
 import { Component, ElementRef, ViewChild, computed, input, output, signal, effect } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { CbPreview, CbPreviewMessage } from './chatbot.models';
 
 interface Bubble { side: 'in' | 'out'; message?: CbPreviewMessage; text?: string; at: string; }
 
 /**
- * WhatsApp-style simulation of a chat bot flow: the starting template, then each quick-reply click shows the template it
- * leads to. Built from the preview API (server-rendered bodies); nothing is sent to WhatsApp.
+ * WhatsApp-style simulation of a chat bot flow: the starting template, then each quick-reply click or typed reply shows the
+ * template it leads to. Answers are kept like the server keeps them (typed text, or the chosen button, saved as the
+ * template's answer variable) and fill the "[city]" places of the server-rendered bodies. Nothing is sent to WhatsApp.
  */
 @Component({
   selector: 'app-wa-chatbot-simulator',
   standalone: true,
+  imports: [FormsModule],
   template: `
     <div class="dialog-backdrop" (click)="closed.emit()"></div>
     <div class="sim" role="dialog" aria-modal="true" aria-label="Flow preview">
@@ -38,7 +41,7 @@ interface Bubble { side: 'in' | 'out'; message?: CbPreviewMessage; text?: string
                     <div class="media ph doc"><i class="bi bi-file-earmark-pdf"></i> {{ h.filename || 'Document' }}</div>
                   } @else if (h.type === 'location') { <div class="media ph"><i class="bi bi-geo-alt"></i> Location</div> }
                 }
-                <div class="body" [innerHTML]="format(b.message.body)"></div>
+                <div class="body" [innerHTML]="format(body(b.message))"></div>
                 @if (b.message.footer) { <div class="foot">{{ b.message.footer }}</div> }
                 <span class="time">{{ b.at }}</span>
               </div>
@@ -59,6 +62,14 @@ interface Bubble { side: 'in' | 'out'; message?: CbPreviewMessage; text?: string
         }
         @if (ended()) { <p class="sys">{{ ended() }}</p> }
       </div>
+
+      @if (waitingForText(); as m) {
+        <form class="reply" (submit)="$event.preventDefault(); type(m)">
+          <input [(ngModel)]="draft" name="draft" maxlength="200" autocomplete="off"
+            [placeholder]="m.answer_variable ? 'Type an answer (saved as {' + m.answer_variable + '})' : 'Type a reply'" aria-label="Customer's typed reply" />
+          <button type="submit" [disabled]="!draft.trim()" aria-label="Send reply"><i class="bi bi-send-fill"></i></button>
+        </form>
+      }
 
       <footer class="foot-bar">
         @if (!preview().valid) {
@@ -101,6 +112,9 @@ interface Bubble { side: 'in' | 'out'; message?: CbPreviewMessage; text?: string
       &.dead { color: #8696a0; } &:focus-visible { outline: 2px solid var(--wa-teal); } }
     .foot-bar { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; background: #f0f2f5; font-size: 12px; color: #54656f; flex-wrap: wrap; }
     .warn { color: #b3261e; font-weight: 700; } .ok { color: var(--wa-teal); font-weight: 700; }
+    .reply { display: flex; gap: 6px; padding: 6px 8px; background: #f0f2f5;
+      input { flex: 1; min-width: 0; border: 0; border-radius: 20px; padding: 9px 14px; font: inherit; font-size: 13.5px; background: #fff; &:focus-visible { outline: 2px solid var(--wa-teal); } }
+      button { width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--wa-teal); color: #fff; cursor: pointer; &:disabled { opacity: .5; cursor: default; } } }
   `],
 })
 export class WaChatbotSimulator {
@@ -111,6 +125,15 @@ export class WaChatbotSimulator {
 
   readonly bubbles = signal<Bubble[]>([]);
   readonly ended = signal<string | null>(null);
+  /** The customer's answers so far ({city} -> "Madurai"). */
+  readonly answers = signal<Record<string, string>>({});
+  draft = '';
+
+  /** The last template, when it takes a typed reply. */
+  readonly waitingForText = computed(() => {
+    const last = this.bubbles().at(-1);
+    return last?.side === 'in' && last.message && this.takesText(last.message) ? last.message : null;
+  });
   readonly initials = computed(() => (this.preview().business_name || 'B').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase());
 
   constructor() {
@@ -123,16 +146,38 @@ export class WaChatbotSimulator {
   restart(): void {
     const p = this.preview();
     const start = p.start_node_key ? p.messages[p.start_node_key] : null;
+    this.answers.set({});
+    this.draft = '';
     this.bubbles.set(start ? [{ side: 'in', message: start, at: this.now() }] : []);
     this.ended.set(start && !this.hasWayOn(start) ? 'The conversation ends here (no button leads to another template).' : null);
   }
 
   /** Clicking a button of an earlier message rewinds the chat to that message, so every button can be tried. */
   click(text: string, target: string | null, bubbleIndex: number): void {
+    const variable = this.bubbles()[bubbleIndex]?.message?.answer_variable;
+    if (variable) this.answers.update(a => ({ ...a, [variable]: text }));
     const next = target ? this.preview().messages[target] : null;
     this.bubbles.update(list => [...list.slice(0, bubbleIndex + 1), { side: 'out', text, at: this.now() }, ...(next ? [{ side: 'in' as const, message: next, at: this.now() }] : [])]);
     this.ended.set(!next ? `“${text}” has no next template: the conversation ends here.` : !this.hasWayOn(next) ? 'The conversation ends here (last template).' : null);
     setTimeout(() => this.chat?.nativeElement.scrollTo({ top: this.chat.nativeElement.scrollHeight, behavior: 'smooth' }));
+  }
+
+  /** The customer types a reply to the last template: saved as its variable, then its typed-reply connection runs. */
+  type(m: CbPreviewMessage): void {
+    const text = this.draft.trim().replace(/\s+/g, ' ');
+    if (!text) return;
+    this.draft = '';
+    if (m.answer_variable) this.answers.update(a => ({ ...a, [m.answer_variable!]: text }));
+    const next = m.text_target_key ? this.preview().messages[m.text_target_key] : null;
+    this.bubbles.update(list => [...list, { side: 'out', text, at: this.now() }, ...(next ? [{ side: 'in' as const, message: next, at: this.now() }] : [])]);
+    this.ended.set(!next ? (m.answer_variable ? 'The answer is saved; the conversation ends here.' : 'The conversation ends here.') : !this.hasWayOn(next) ? 'The conversation ends here (last template).' : null);
+    setTimeout(() => this.chat?.nativeElement.scrollTo({ top: this.chat.nativeElement.scrollHeight, behavior: 'smooth' }));
+  }
+
+  /** The server rendered missing answers as "[city]": the answers given in this preview replace them. */
+  body(m: CbPreviewMessage): string {
+    const answers = this.answers();
+    return (m.body || '').replace(/\[([a-z][a-z0-9_]{0,39})\]/g, (all, name) => answers[name] ?? all);
   }
 
   isLast(index: number): boolean {
@@ -158,7 +203,12 @@ export class WaChatbotSimulator {
   }
 
   private hasWayOn(m: CbPreviewMessage): boolean {
-    return m.buttons.some(b => b.type === 'QUICK_REPLY' && !!b.target_key);
+    return m.buttons.some(b => b.type === 'QUICK_REPLY' && !!b.target_key) || this.takesText(m);
+  }
+
+  /** Same rule as the server: a typed-reply connection, or a saved answer on a template without quick replies. */
+  private takesText(m: CbPreviewMessage): boolean {
+    return !!m.text_target_key || (!!m.answer_variable && !m.buttons.some(b => b.type === 'QUICK_REPLY'));
   }
 
   private now(): string {

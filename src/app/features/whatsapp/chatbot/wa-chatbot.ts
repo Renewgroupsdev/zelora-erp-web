@@ -206,6 +206,11 @@ export class WaChatbot {
     });
   }
 
+  /** A session's saved answers as "city: Madurai · timeline: 3 - 6 months" ('' when none). */
+  answersOf(variables: Record<string, string> | null | undefined): string {
+    return Object.entries(variables ?? {}).map(([k, v]) => `${k}: ${v}`).join(' · ');
+  }
+
   pages(p: CbPage<unknown> | null): number[] {
     if (!p || p.last_page <= 1) return [];
     const from = Math.max(1, p.current_page - 2);

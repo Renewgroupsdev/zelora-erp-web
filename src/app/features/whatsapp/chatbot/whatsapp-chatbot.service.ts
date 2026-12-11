@@ -76,8 +76,12 @@ export class WhatsAppChatbotService {
   }
 
   /** Validates and simulates the flow. Nothing is sent. */
-  previewFlow(id: number, sampleName?: string): Observable<CbPreview> {
-    return (this.api.POST(`${this.base}/flows/${id}/preview`, sampleName ? { sample_name: sampleName } : {}) as Observable<any>).pipe(map(r => r.data));
+  /** Bodies are rendered with the sample answers given ({city} -> answers.city), else "[city]". */
+  previewFlow(id: number, sampleName?: string, answers?: Record<string, string>): Observable<CbPreview> {
+    const body: Record<string, unknown> = {};
+    if (sampleName) body['sample_name'] = sampleName;
+    if (answers && Object.keys(answers).length) body['answers'] = answers;
+    return (this.api.POST(`${this.base}/flows/${id}/preview`, body) as Observable<any>).pipe(map(r => r.data));
   }
 
   /** Sends the starting template to a customer (the flow must be active). */

@@ -6,6 +6,15 @@ export type CbFlowStatus = 'draft' | 'active' | 'inactive';
 export type CbTrigger = 'manual' | 'new_conversation' | 'keyword';
 export type CbExecStatus = 'queued' | 'success' | 'failed' | 'no_connection' | 'skipped';
 export type CbSessionStatus = 'active' | 'completed' | 'stopped';
+/** button = a quick-reply button leads on; text = whatever the customer types leads on. */
+export type CbConnectionTrigger = 'button' | 'text';
+
+/** Port index of a template's "typed reply" (the customer writes instead of clicking). */
+export const TEXT_PORT = -1;
+
+/** An answer variable name: small letters, digits and _, starting with a letter (city, business_type). */
+export const VARIABLE_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
+export const RESERVED_VARIABLES = ['name', 'phone'];
 
 export interface CbStats {
   total_flows: number;
@@ -38,7 +47,7 @@ export interface CbFlowSummary {
   updated_at: string | null;
 }
 
-/** Values a template node is sent with. {name} / {phone} become the customer's. */
+/** Values a template node is sent with. {name} / {phone} become the customer's, {city} ... the customer's saved answers. */
 export interface CbNodeParams {
   header?: { text?: string; link?: string; media_id?: string; filename?: string };
   body?: string[];
@@ -54,12 +63,15 @@ export interface CbNode {
   x: number;
   y: number;
   parameters: CbNodeParams | null;
+  /** The customer's answer to this template (typed text, or the button chosen) is saved as {answer_variable}. */
+  answer_variable?: string | null;
   template?: WaTemplate | null;
 }
 
 export interface CbConnection {
   id?: number;
   source: string;
+  trigger?: CbConnectionTrigger;
   button_index: number;
   target: string;
   button_title?: string | null;
@@ -83,8 +95,8 @@ export interface CbSavePayload {
   start_template_id?: number | null;
   start_trigger?: CbTrigger;
   trigger_keywords?: string[];
-  nodes: { key: string; template_id: number; x: number; y: number; parameters: CbNodeParams | null }[];
-  connections: { source: string; button_index: number; target: string }[];
+  nodes: { key: string; template_id: number; x: number; y: number; parameters: CbNodeParams | null; answer_variable: string | null }[];
+  connections: { source: string; trigger: CbConnectionTrigger; button_index: number | null; target: string }[];
 }
 
 export interface CbIssue { code: string; message: string; node_key: string | null; }
@@ -99,12 +111,18 @@ export interface CbPreviewMessage {
   body: string;
   footer: string | null;
   buttons: (CbButton & { target_key: string | null })[];
+  answer_variable: string | null;
+  /** Where a typed reply leads (null = typed replies do not lead on). */
+  text_target_key: string | null;
 }
 
 export interface CbPreview {
   flow_id: number;
   business_name: string;
   start_node_key: string | null;
+  /** Answer variables of the flow, and the sample values the bodies were rendered with ("[city]" when none was given). */
+  variables: string[];
+  sample_answers: Record<string, string>;
   messages: Record<string, CbPreviewMessage>;
   sequence: { node_key: string; step: number; template_name: string | null }[];
   valid: boolean;
@@ -118,9 +136,11 @@ export interface CbExecution {
   flow_name: string | null;
   session_id: number | null;
   customer_phone: string;
-  event: 'start' | 'button_click';
+  event: 'start' | 'button_click' | 'text_reply';
   button_title: string | null;
   button_payload: string | null;
+  reply_text: string | null;
+  variable_name: string | null;
   from_template: string | null;
   template_name: string | null;
   node_key: string | null;
@@ -145,6 +165,7 @@ export interface CbSession {
   session_status: CbSessionStatus;
   started_by: string;
   steps_count: number;
+  variables: Record<string, string>;
   started_at: string | null;
   last_interaction_at: string | null;
   completed_at: string | null;

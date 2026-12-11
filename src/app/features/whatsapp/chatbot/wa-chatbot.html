@@ -136,7 +136,8 @@
                 <tr>
                   <td><strong>{{ s.customer_name || ('+' + s.customer_phone) }}</strong><small class="wa-muted block">+{{ s.customer_phone }}</small></td>
                   <td>{{ s.flow_name }}<small class="wa-muted block">started by {{ s.started_by.replace('_', ' ') }}</small></td>
-                  <td><span class="wa-mono">{{ s.current_template ?? '–' }}</span></td>
+                  <td><span class="wa-mono">{{ s.current_template ?? '–' }}</span>
+                    @if (answersOf(s.variables)) { <small class="wa-muted block" [title]="answersOf(s.variables)">{{ answersOf(s.variables) }}</small> }</td>
                   <td class="num">{{ s.steps_count }}</td>
                   <td>
                     <span class="wa-pill" [class.green]="s.session_status === 'active'" [class.blue]="s.session_status === 'completed'">{{ s.session_status === 'active' ? 'In flow' : (s.session_status | titlecase) }}</span>
@@ -193,6 +194,7 @@
                   <td>{{ r.flow_name }}</td>
                   <td>
                     @if (r.event === 'start') { <span class="wa-muted"><i class="bi bi-play-circle"></i> Flow started</span> }
+                    @else if (r.event === 'text_reply') { <span class="btn-chip"><i class="bi bi-keyboard"></i> {{ r.reply_text }}</span><small class="wa-muted block">on {{ r.from_template }}@if (r.variable_name) { · saved as {{ '{' + r.variable_name + '}' }} }</small> }
                     @else { <span class="btn-chip"><i class="bi bi-reply-fill"></i> {{ r.button_title || r.button_payload }}</span><small class="wa-muted block">on {{ r.from_template }}</small> }
                   </td>
                   <td><span class="wa-mono">{{ r.template_name ?? '–' }}</span></td>
@@ -238,7 +240,8 @@
     <dl class="facts">
       <dt>Status</dt><dd><span [class]="'wa-pill ' + EXEC[d.execution_status].pill">{{ EXEC[d.execution_status].label }}</span> @if (d.attempts > 1) { <small class="wa-muted">{{ d.attempts }} tries</small> }</dd>
       @if (d.error_message) { <dt>Reason</dt><dd class="err-text">{{ d.error_message }}</dd> }
-      <dt>Customer action</dt><dd>{{ d.event === 'start' ? 'Flow started' : 'Clicked “' + (d.button_title || d.button_payload) + '” on ' + d.from_template }}</dd>
+      <dt>Customer action</dt><dd>{{ d.event === 'start' ? 'Flow started' : d.event === 'text_reply' ? 'Typed “' + d.reply_text + '” on ' + d.from_template : 'Clicked “' + (d.button_title || d.button_payload) + '” on ' + d.from_template }}</dd>
+      @if (d.variable_name) { <dt>Saved as</dt><dd class="wa-mono">{{ '{' + d.variable_name + '}' }}</dd> }
       <dt>Template sent</dt><dd class="wa-mono">{{ d.template_name ?? '–' }}</dd>
       @if (d.message) {
         <dt>Delivery</dt>
@@ -248,6 +251,7 @@
       }
       @if (d.session) {
         <dt>Customer is at</dt><dd>{{ d.session.current_template ?? '–' }} <small class="wa-muted">({{ d.session.session_status }})</small></dd>
+        @if (answersOf(d.session.variables)) { <dt>Answers</dt><dd>{{ answersOf(d.session.variables) }}</dd> }
       }
     </dl>
     <h3>Journey of this customer</h3>
@@ -256,7 +260,7 @@
         <li [class.cur]="t.id === d.id" [class]="'st-' + t.execution_status">
           <span class="dot" aria-hidden="true"></span>
           <div>
-            <strong>{{ t.event === 'start' ? 'Started' : '“' + (t.button_title || t.button_payload) + '”' }}</strong>
+            <strong>{{ t.event === 'start' ? 'Started' : '“' + (t.event === 'text_reply' ? t.reply_text : (t.button_title || t.button_payload)) + '”' }}</strong>
             → <span class="wa-mono">{{ t.template_name ?? 'nothing' }}</span>
             <small class="wa-muted block">{{ t.created_at | date: 'd MMM, h:mm:ss a' }} · {{ EXEC[t.execution_status].label }}</small>
           </div>
