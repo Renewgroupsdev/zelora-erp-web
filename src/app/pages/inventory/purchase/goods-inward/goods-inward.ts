@@ -12,6 +12,7 @@ import { PurchaseTabs } from '../purchase-tabs/purchase-tabs';
 import { GoodsInwardForm } from './goods-inward-form/goods-inward-form';
 import { CanActionDirective } from '../../../../shared/directives/can-action.directive';
 import { PurchaseDocView } from '../purchase-doc-view/purchase-doc-view';
+import { BarcodeLabelDialog, BarcodeLabelData, inwardLabelItems } from '../../../../shared/components/barcode-scanner/barcode-label-dialog';
 
 const GRN_COLUMNS: TableColumn[] = [
   { key: 'grnNo', header: 'GRN No', width: '10%' },
@@ -115,6 +116,7 @@ export class GoodsInward extends PurchaseListBase {
         { key: 'view', icon: 'bi-eye-fill', label: 'View details', permission: 'view-goods-inward' },
         { key: 'pdf', icon: 'bi-file-earmark-pdf-fill', label: 'GRN (PDF)', permission: 'download-goods-inward' },
       ];
+      if (g.status === 'Posted') actions.push({ key: 'labels', icon: 'bi-upc', label: 'Print Barcode / QR Labels', permission: 'print-goods-inward-labels' });
       if (g.canCancel) actions.push({ key: 'cancel', icon: 'bi-x-circle', label: 'Cancel Inward', variant: 'danger' });
       return {
         id: g.id,
@@ -166,6 +168,11 @@ export class GoodsInward extends PurchaseListBase {
     }
     if (event.action === 'pdf') {
       void this.purchase.openPdf('goods-inward', inward.id);
+      return;
+    }
+    if (event.action === 'labels') {
+      const data: BarcodeLabelData = { title: `${inward.grnNo} · ${inward.store}`, items: inwardLabelItems(inward) };
+      this.openDialog(BarcodeLabelDialog, data, '980px');
       return;
     }
     if (event.action === 'cancel') {

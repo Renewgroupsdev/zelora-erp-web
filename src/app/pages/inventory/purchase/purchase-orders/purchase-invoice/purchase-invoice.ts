@@ -19,11 +19,14 @@ import { PageLoader } from '../../../../../shared/components/page-loader/page-lo
 })
 export class PurchaseInvoice implements OnDestroy {
   private readonly dialogRef = inject(MatDialogRef<PurchaseInvoice>);
-  private readonly data = inject<{ orderId: string }>(MAT_DIALOG_DATA);
+  private readonly data = inject<{ orderId: string; /** All POs raised together (one per vendor): Previous / Next step through them. */ orderIds?: string[] }>(MAT_DIALOG_DATA);
   private readonly purchase = inject(PurchaseService);
   private readonly sanitizer = inject(DomSanitizer);
 
-  readonly order = computed(() => this.purchase.orders().find(o => o.id === this.data.orderId)!);
+  readonly ids = this.data.orderIds?.length ? this.data.orderIds : [this.data.orderId];
+  readonly index = signal(Math.max(0, this.ids.indexOf(this.data.orderId)));
+  readonly currentId = computed(() => this.ids[this.index()]);
+  readonly order = computed(() => this.purchase.orders().find(o => o.id === this.currentId())!);
   readonly loading = signal(true);
   readonly failed = signal(false);
   readonly pdfUrl = signal<SafeResourceUrl | null>(null);
@@ -37,7 +40,7 @@ export class PurchaseInvoice implements OnDestroy {
   async load(): Promise<void> {
     this.loading.set(true);
     this.failed.set(false);
-    const blob = await this.purchase.pdfBlob('purchase-order', this.data.orderId);
+    const blob = await this.purchase.pdfBlob('purchase-order', this.currentId());
     if (!blob) {
       this.failed.set(true);
       this.loading.set(false);
@@ -49,6 +52,14 @@ export class PurchaseInvoice implements OnDestroy {
     // #toolbar=0 hides the viewer's own toolbar; the dialog has its own download button
     this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`${this.objectUrl}#toolbar=0&navpanes=0&view=FitH`));
     this.loading.set(false);
+  }
+
+  /** Previous / next vendor's purchase order of the same approval. */
+  go(by: number): void {
+    const i = this.index() + by;
+    if (i < 0 || i >= this.ids.length || this.loading()) return;
+    this.index.set(i);
+    void this.load();
   }
 
   /** Saves the PDF being previewed. */

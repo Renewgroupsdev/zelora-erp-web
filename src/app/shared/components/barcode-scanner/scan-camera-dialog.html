@@ -1,0 +1,52 @@
+<div class="lead-modal scan-cam">
+
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-qr-code-scan"></i></div>
+      <div class="title-content">
+        <h2>{{ data.title }}</h2>
+        <p>Hold the barcode or QR code inside the frame. Scan several items one after another.</p>
+      </div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    <div class="cam-view" [class.off]="status() !== 'scanning'">
+      <video #video muted playsinline autoplay></video>
+      @if (status() === 'scanning') {
+        <div class="cam-frame" aria-hidden="true"><span class="cam-laser"></span></div>
+      }
+      @if (status() === 'starting') {
+        <div class="cam-msg"><i class="bi bi-camera-video"></i> Starting camera...</div>
+      }
+      @if (status() === 'error') {
+        <div class="cam-msg error">
+          <i class="bi bi-camera-video-off"></i>
+          <span>{{ error() }}</span>
+          <button type="button" class="link-btn" (click)="start()"><i class="bi bi-arrow-clockwise"></i> Try again</button>
+        </div>
+      }
+    </div>
+
+    @if (last(); as l) {
+      <div class="cam-result" [class.ok]="l.ok" [class.bad]="!l.ok" role="status" aria-live="polite">
+        <i class="bi" [class.bi-check-circle-fill]="l.ok" [class.bi-exclamation-triangle-fill]="!l.ok"></i>
+        <div>
+          <strong>{{ l.message }}</strong>
+          <small>Scanned: {{ l.value }}</small>
+        </div>
+      </div>
+    } @else if (status() === 'scanning') {
+      <div class="cam-result idle"><i class="bi bi-upc-scan"></i> <span>Waiting for a barcode / QR code...</span></div>
+    }
+  </div>
+
+  <div class="modal-footer-custom">
+    <span class="footer-note"><i class="bi bi-check2-circle"></i> {{ count() }} scanned</span>
+    @if (cameras().length > 1) {
+      <button type="button" class="cancel-btn" (click)="switchCamera()"><i class="bi bi-arrow-repeat"></i> Switch Camera</button>
+    }
+    <button type="button" class="save-btn" (click)="close()"><i class="bi bi-check2"></i> Done</button>
+  </div>
+</div>

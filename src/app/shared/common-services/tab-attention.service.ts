@@ -1,5 +1,6 @@
 import { Injectable, Injector, effect, inject, untracked } from '@angular/core';
 import { NotificationService } from './notification.service';
+import { NotificationSettingsService } from './notification-settings.service';
 
 const BLINK_MS = 1000;
 const BADGE_COLOR = '#e0392f';
@@ -21,6 +22,7 @@ const FLASH_HELPER_URL = 'http://localhost:47321';
 export class TabAttentionService {
   private readonly notifications = inject(NotificationService);
   private readonly injector = inject(Injector);
+  private readonly notifySettings = inject(NotificationSettingsService);
   private baseTitle = 'Renew Groups';
   private baseIcon = '';
   private iconImage: HTMLImageElement | null = null;
@@ -83,6 +85,11 @@ export class TabAttentionService {
    */
   attention(title: string, body?: string, force = false): void {
     if (!this.started) return;
+    // Pop-up notifications switched off by the Super Admin: no tab blink, desktop notification or taskbar flash either.
+    this.notifySettings.whenOn(() => this.raiseAttention(title, body, force));
+  }
+
+  private raiseAttention(title: string, body: string | undefined, force: boolean): void {
     if (force) {
       // always raise the OS toast (even while the page is in front) and flash the taskbar if the page is in the background
       this.desktopNotify(title, body ?? '');
@@ -137,6 +144,7 @@ export class TabAttentionService {
    * no browser alert box is used.
    */
   private flashTaskbar(): void {
+    if (!this.notifySettings.popupsEnabled()) return;
     if (this.flashBusy) return;
     this.flashBusy = true;
     const ctrl = new AbortController();
@@ -191,7 +199,7 @@ export class TabAttentionService {
 
   /** OS notification (Windows toast); needs the permission asked on the first click. */
   private desktopNotify(title: string, body: string): void {
-    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!('Notification' in window) || Notification.permission !== 'granted' || !this.notifySettings.popupsEnabled()) return;
     try {
       const note = new Notification(title, {
         body,

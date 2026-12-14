@@ -77,19 +77,23 @@
       }
     </div>
 
-    <div class="section-title"><i class="bi bi-upc-scan"></i> Products &amp; Batches</div>
+    <div class="section-title"><i class="bi bi-upc-scan"></i> Products &amp; Batches <span class="spacer"></span><app-scan-mode-switch [(mode)]="mode" /></div>
     @if (!batches().length) {
       <div class="empty-note"><i class="bi bi-inbox"></i> No stock available in {{ purchase.storeName(fromStoreKey()) }}.</div>
     } @else {
+      @if (mode() === 'scan') {
+        <app-scan-stage [handler]="onScan" [count]="scannedCount()" unit="batch" countLabel="added" cameraTitle="Scan Items to Transfer" [autofocus]="true" [showEmpty]="false"
+                        placeholder="Scan product barcode / QR code, or type the product code / batch no and press Enter" />
+      }
       <div class="items-table-wrap">
         <table class="items-table">
           <thead>
-            <tr><th style="width:38%">Product</th><th>Batch No</th><th class="num">Available</th><th class="ctr">Transfer Qty</th></tr>
+            <tr><th style="width:38%">Product</th><th>Batch No</th><th class="num">Available</th><th class="ctr">Transfer Qty</th><th></th></tr>
           </thead>
           <tbody>
             @for (row of rows(); track $index; let i = $index) {
               @let b = batch(row);
-              <tr>
+              <tr [class.scan-hit]="!!row.batchId && hit.key() === row.batchId">
                 <td>
                   <select class="cell-input" [ngModel]="b?.productId ?? null" (ngModelChange)="pickProduct(i, $event)" [class.is-invalid]="submitted() && !b" aria-label="Product">
                     <option [ngValue]="null">Select product</option>
@@ -112,9 +116,12 @@
                     <button type="button" (click)="stepQty(row, 1)" [disabled]="!b || (row.qty || 0) >= b.qty" aria-label="Increase transfer qty"><i class="bi bi-plus"></i></button>
                   </span>
                 </td>
+                <td>
+                  <button type="button" class="icon-btn" [disabled]="rows().length === 1" (click)="removeRow(i)" aria-label="Remove line"><i class="bi bi-trash3"></i></button>
+                </td>
               </tr>
               @if (submitted() && rowError(row); as err) {
-                <tr class="error-row"><td colspan="4"><i class="bi bi-exclamation-circle"></i> Line {{ i + 1 }}: {{ err }}</td></tr>
+                <tr class="error-row"><td colspan="5"><i class="bi bi-exclamation-circle"></i> Line {{ i + 1 }}: {{ err }}</td></tr>
               }
             }
           </tbody>

@@ -97,6 +97,8 @@ export interface ReceiveLineInput {
 export interface ReturnableLine {
   productId: string;
   productName: string;
+  /** Product code, for barcode / QR scans. */
+  productCode: string;
   batchNo: string;
   unitPrice: number;
   accepted: number;
@@ -336,8 +338,16 @@ export class PurchaseService {
       items: input.items.map(i => ({ product_id: Number(i.productId), qty: i.qty })),
     });
     if (!res) return null;
-    await this.refresh('requests');
+    // Stock the Central Store / a nearby branch already held was sent to the requesting branch (In Transit): refresh and tell the user.
+    const auto = (res.data.auto_transfers ?? []) as { transfer_no: string; from: string; units: number }[];
+    await (auto.length ? this.refresh('requests', 'stock', 'transfers') : this.refresh('requests'));
     this.notifications.add({ type: 'purchase', title: 'Purchase request sent', message: `${res.data.request_no} was sent to the head office for approval.`, link: '/app/inventory/purchase-requests' });
+    if (auto.length) {
+      Swal.fire({
+        icon: 'success', title: 'Stock already available', confirmButtonColor: '#6C63FF',
+        html: `Part of this request was in stock and is on its way to you:<br><br>${auto.map(t => `<b>${t.transfer_no}</b> - ${t.units} unit(s) from ${t.from}`).join('<br>')}<br><br>Accept it on <b>Stock &amp; Transfer</b>.`,
+      });
+    }
     return toRequest(res.data);
   }
 
@@ -669,7 +679,7 @@ export class PurchaseService {
   async returnableLines(grnId: string): Promise<ReturnableLine[]> {
     const res = await this.send('GET', `${BASE}/inwards/${grnId}/returnable-lines`, null, false);
     return res ? (res.data as any[]).map(l => ({
-      productId: String(l.product_id), productName: l.product_name, batchNo: l.batch_no, unitPrice: Number(l.unit_price) || 0,
+      productId: String(l.product_id), productName: l.product_name, productCode: l.product_code ?? '', batchNo: l.batch_no, unitPrice: Number(l.unit_price) || 0,
       accepted: l.accepted, returned: l.returned, inStock: l.in_stock, returnable: l.returnable,
     })) : [];
   }

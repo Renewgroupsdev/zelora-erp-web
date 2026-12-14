@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { EMPTY, Observable, catchError, expand, map, of, reduce } from 'rxjs';
+import { EMPTY, Observable, catchError, expand, map, of, reduce, switchMap } from 'rxjs';
 import { ApiDataService } from './api-data.service';
 import { ApiRoutesConstants } from './api-route-constants';
 import { BranchOptionsService } from './branch-options.service';
@@ -15,8 +15,22 @@ export interface TreatmentMaterialRow {
 }
 
 export interface TreatmentComboRow {
+  /** Encrypted id of the included (single) treatment. */
+  id?: string;
   name: string;
+  /** Sittings this treatment adds to the combo. */
+  sittings?: number | string;
   price: number | string;
+}
+
+/** A saved (non-combo) treatment offered in the combo's treatment dropdown. */
+export interface ComboTreatmentOption {
+  /** Encrypted treatment id. */
+  id: string;
+  name: string;
+  /** Base price (before discount / GST). */
+  price: number;
+  sittings: number;
 }
 
 export interface TreatmentRecord {
@@ -50,8 +64,9 @@ export interface TreatmentPayload {
   gst_rate: number;
   default_sittings: number;
   is_active: boolean;
-  materials: { product_id: number; unit: string; quantity: number }[];
-  combo_items: { name: string; price: number }[];
+  materials: { product_id: number; unit?: string; quantity: number }[];
+  /** Encrypted ids of the single treatments this combo includes. */
+  combo_treatment_ids: string[];
 }
 
 export interface TreatmentListQuery {
@@ -85,6 +100,26 @@ export class TreatmentManagementService {
     if (query.branchKey) params.set('branch_id', query.branchKey);
     if (query.isActive !== null && query.isActive !== undefined) params.set('is_active', query.isActive ? '1' : '0');
     return this.api.GET(`${ApiRoutesConstants.TREATMENT_GET_List}?${params.toString()}`);
+  }
+
+  /** Every active, non-combo treatment (name, base price, default sittings) - what a combo is made of. */
+  comboOptions(): Observable<ComboTreatmentOption[]> {
+    const pageSize = 100;
+    const fetchPage = (page: number): Observable<ComboTreatmentOption[]> =>
+      this.list({ page, perPage: pageSize, isActive: true }).pipe(
+        switchMap((res: any) => {
+          const rows: any[] = Array.isArray(res?.data) ? res.data : (res?.data?.data ?? []);
+          const last = Number(res?.pagination?.last_page ?? res?.data?.last_page ?? 1);
+          const mine = rows
+            .filter(t => !t.is_combo && t.is_active !== false)
+            .map(t => ({ id: String(t.id), name: String(t.name), price: Number(t.amount) || 0, sittings: Math.max(1, Number(t.default_sittings) || 1) }));
+          return page < last ? fetchPage(page + 1).pipe(map(rest => [...mine, ...rest])) : of(mine);
+        }),
+      );
+    return fetchPage(1).pipe(
+      map(list => list.sort((a, b) => a.name.localeCompare(b.name))),
+      catchError(() => of([] as ComboTreatmentOption[])),
+    );
   }
 
   get(id: string): Observable<any> {

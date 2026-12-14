@@ -156,3 +156,9 @@
 .ph-src.created { background: #e1f4ed; color: #067647; } .ph-src.edited { background: #eaf1ff; color: #1d4ed8; } .ph-src.vendor_revision { background: #fff4e0; color: #9a6700; }
 .ph-price { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; } .ph-price b { font-size: 16px; font-weight: 850; }
 .ph-price .old { text-decoration: line-through; color: var(--text-muted); font-weight: 600; }
+
+/* barcode + QR */
+.pv-codes { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.pv-code-card { display: grid; justify-items: center; gap: 4px; padding: 10px 14px; border: 1px solid var(--border-soft); border-radius: 14px; background: #fff; }
+.pv-code-card svg { max-width: 240px; height: 80px; } .pv-code-card img { width: 100px; height: 100px; }
+.pv-code-card small { color: var(--text-muted); font-size: 11px; }

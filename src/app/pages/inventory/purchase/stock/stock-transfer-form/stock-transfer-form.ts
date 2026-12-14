@@ -1,11 +1,14 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { PurchaseService } from '../../../../../shared/common-services/purchase.service';
 import { CENTRAL_STORE_KEY, NearbyStoreOption, StockBatch, displayDate } from '../../../../../shared/models/purchase.model';
 import { PageLoader } from '../../../../../shared/components/page-loader/page-loader';
 import { SearchSelect, SelectOption } from '../../../../../shared/components/search-select/search-select';
+import { ScanModeSwitch } from '../../../../../shared/components/barcode-scanner/scan-mode-switch';
+import { ScanStage } from '../../../../../shared/components/barcode-scanner/scan-stage';
+import { ScanHighlight, ScanOutcome, matchScan } from '../../../../../shared/components/barcode-scanner/scan-match';
 
 interface TransferRow {
   batchId: string | null;
@@ -23,7 +26,7 @@ interface TransferRow {
 @Component({
   selector: 'app-stock-transfer-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, PageLoader, SearchSelect],
+  imports: [CommonModule, FormsModule, MatDialogModule, PageLoader, SearchSelect, ScanModeSwitch, ScanStage],
   templateUrl: './stock-transfer-form.html',
   styleUrls: ['../../../../../shared/styles/erp-dialog.scss', '../../goods-inward/goods-inward-form/goods-inward-form.scss'],
 })
@@ -35,6 +38,8 @@ export class StockTransferForm {
 
   private readonly startBatch = this.purchase.stock().find(b => b.id === this.data?.batchId) ?? null;
   readonly fromStoreKey = signal<string>(this.startBatch?.storeKey ?? CENTRAL_STORE_KEY);
+  readonly mode = signal<'manual' | 'scan'>('manual');
+  readonly scannedCount = computed(() => this.rows().filter(r => r.batchId).length);
   readonly rows = signal<TransferRow[]>([{ batchId: this.startBatch?.id ?? null, qty: null }]);
   readonly submitted = signal(false);
   readonly saving = signal(false);
@@ -175,6 +180,49 @@ export class StockTransferForm {
   touch(): void {
     this.rows.update(list => [...list]);
   }
+
+  /** Row added by a scan (or by mistake) can be taken out; the last row stays. */
+  removeRow(index: number): void {
+    if (this.rows().length > 1) this.rows.update(list => list.filter((_, i) => i !== index));
+  }
+
+  // ---- Barcode / QR scan: +1 on the scanned batch, or the product's earliest-expiry batch of the From Store
+  /** Batch the last scan changed (flashes once). */
+  readonly hit = new ScanHighlight(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+
+  readonly onScan = (value: string): ScanOutcome => {
+    const store = this.purchase.storeName(this.fromStoreKey());
+    const match = matchScan(value, this.batches(), b => b.productCode, b => b.batchNo);
+    if (!match) return { ok: false, message: `This product / batch is not in stock at ${store}.` };
+    const ids = new Set(match.items.map(b => b.id));
+    const rows = this.rows();
+
+    // a row already on a matching batch with qty still available, else the next free batch (earliest expiry first)
+    let row = rows.find(r => r.batchId && ids.has(r.batchId) && (Number(r.qty) || 0) < (this.batch(r)?.qty ?? 0));
+    if (!row) {
+      const used = new Set(rows.map(r => r.batchId));
+      const free = match.items.find(b => !used.has(b.id) && b.qty > 0);
+      if (!free) {
+        const full = rows.find(r => r.batchId && ids.has(r.batchId));
+        if (full?.batchId) this.hit.flash(full.batchId);
+        return { ok: false, message: `${match.items[0].productName}: every available unit at ${store} is already added.` };
+      }
+      row = rows.find(r => !r.batchId);
+      if (row) {
+        row.batchId = free.id;
+        row.qty = null;
+      } else {
+        row = { batchId: free.id, qty: null };
+        this.rows.update(list => [...list, row!]);
+      }
+      if (free.productId !== this.findProductId()) void this.findNearby(free.productId);
+    }
+
+    this.stepQty(row, 1);
+    const b = this.batch(row)!;
+    this.hit.flash(b.id);
+    return { ok: true, message: `${b.productName} (${b.batchNo}) · transfer ${row.qty} of ${b.qty}` };
+  };
 
   rowError(row: TransferRow): string | null {
     const b = this.batch(row);

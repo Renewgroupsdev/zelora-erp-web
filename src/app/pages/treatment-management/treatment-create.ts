@@ -4,11 +4,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
-import { DiscountType, LookupOption, TreatmentManagementService, TreatmentPayload, TreatmentRecord } from '../../shared/common-services/treatment-management.service';
+import { ComboTreatmentOption, DiscountType, LookupOption, TreatmentManagementService, TreatmentPayload, TreatmentRecord } from '../../shared/common-services/treatment-management.service';
 import { Breadcrumb } from '../../shared/components/breadcrumb/breadcrumb';
 import { PageLoader } from '../../shared/components/page-loader/page-loader';
 import { BreadcrumbItem } from '../../shared/models/common-components.model';
 import { ToastService } from '../../shared/common-services/toast.service';
+import { SearchSelect, SelectOption } from '../../shared/components/search-select/search-select';
 import { CanActionDirective } from '../../shared/directives/can-action.directive';
 import { AutoModuleTabs } from '../../shared/components/module-tabs/auto-module-tabs';
 
@@ -33,7 +34,7 @@ function uniqueProducts(array: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-treatment-create',
   standalone: true,
-  imports: [AutoModuleTabs, CommonModule, ReactiveFormsModule, Breadcrumb, PageLoader, CanActionDirective],
+  imports: [AutoModuleTabs, CommonModule, ReactiveFormsModule, Breadcrumb, PageLoader, CanActionDirective, SearchSelect],
   templateUrl: './treatment-create.html',
   styleUrl: './treatment-create.scss',
 })
@@ -50,6 +51,8 @@ export class TreatmentCreate implements OnInit {
 
   readonly categories = signal<LookupOption[]>([]);
   readonly products = signal<LookupOption[]>([]);
+  /** Saved non-combo treatments a combo can be made of. */
+  readonly comboOptions = signal<ComboTreatmentOption[]>([]);
   readonly loading = signal(false);
   readonly saving = signal(false);
 
@@ -122,19 +125,50 @@ export class TreatmentCreate implements OnInit {
   get materials(): FormArray { return this.form.controls.materials; }
   get comboTreatments(): FormArray { return this.form.controls.comboTreatments; }
 
-  createMaterial(productId: number | null = null, unit = '', quantity = 1) {
+  createMaterial(productId: number | null = null, quantity = 1) {
     return this.fb.group({
       product_id: [productId, Validators.required],
-      unit: [unit, Validators.required],
       quantity: [quantity, [Validators.required, Validators.min(0.01)]],
     });
   }
 
-  createComboItem(name = '', price: number | null = null) {
-    return this.fb.group({
+  createComboItem(name = '', price: number | null = null, sittings = 1, id = '') {
+    const row = this.fb.group({
+      id: [id],
       name: [name, Validators.required],
+      sittings: [sittings, [Validators.required, Validators.min(1)]],
       price: [price, [Validators.required, Validators.min(0)]],
     });
+    // Picking a treatment in the search dropdown fills its id, sittings and price.
+    row.controls.name.valueChanges.subscribe(picked => {
+      const hit = this.comboOptions().find(o => o.name === picked);
+      if (hit) row.patchValue({ id: hit.id, sittings: hit.sittings, price: hit.price });
+    });
+    return row;
+  }
+
+  /** Dropdown options of one combo row: the saved treatments not used by another row (a saved name that is no longer listed stays selectable). */
+  comboChoices(rowIndex: number): ComboTreatmentOption[] {
+    const taken = new Set(this.comboTreatments.controls.filter((_, i) => i !== rowIndex).map(r => String(r.get('name')?.value ?? '')));
+    const current = String(this.comboTreatments.at(rowIndex)?.get('name')?.value ?? '');
+    const list = this.comboOptions().filter(o => o.id !== this.editingId && !taken.has(o.name));
+    if (current && !list.some(o => o.name === current)) {
+      list.unshift({ id: String(this.comboTreatments.at(rowIndex)?.get('id')?.value ?? ''), name: current, price: Number(this.comboTreatments.at(rowIndex)?.get('price')?.value) || 0, sittings: Number(this.comboTreatments.at(rowIndex)?.get('sittings')?.value) || 1 });
+    }
+    return list;
+  }
+
+  /** Search-dropdown options of one combo row (value = treatment name, price shown on the right). */
+  comboSelectOptions(rowIndex: number): SelectOption[] {
+    return this.comboChoices(rowIndex).map(o => ({ value: o.name, label: o.name, hint: `₹${o.price}` }));
+  }
+
+  /** Search-dropdown options for the materials rows. */
+  readonly productSelectOptions = computed<SelectOption[]>(() => this.products().map(p => ({ value: p.id, label: p.name })));
+
+  /** Products already used by another material row. */
+  takenProducts(rowIndex: number): unknown[] {
+    return this.materials.controls.filter((_, i) => i !== rowIndex).map(r => r.get('product_id')?.value).filter(v => v !== null && v !== '');
   }
 
   get breadcrumbItems(): BreadcrumbItem[] {
@@ -158,7 +192,7 @@ export class TreatmentCreate implements OnInit {
     const last = this.materials.at(this.materials.length - 1) as FormGroup | undefined;
     if (last && last.invalid) {
       last.markAllAsTouched();
-      this.toast.warning('Complete this item first', 'Select a product and fill in the unit and quantity before adding another.');
+      this.toast.warning('Complete this item first', 'Select a product and fill in the quantity before adding another.');
       return;
     }
     this.materials.push(this.createMaterial());
@@ -174,7 +208,7 @@ export class TreatmentCreate implements OnInit {
     const last = this.comboTreatments.at(this.comboTreatments.length - 1) as FormGroup | undefined;
     if (last && last.invalid) {
       last.markAllAsTouched();
-      this.toast.warning('Complete this treatment first', 'Fill in the treatment name and price before adding another.');
+      this.toast.warning('Complete this treatment first', 'Select the treatment before adding another.');
       return;
     }
     this.comboTreatments.push(this.createComboItem());
@@ -194,9 +228,11 @@ export class TreatmentCreate implements OnInit {
     forkJoin({
       categories: this.service.categories(),
       products: this.service.products(),
-    }).subscribe(({ categories, products }) => {
+      comboOptions: this.service.comboOptions(),
+    }).subscribe(({ categories, products, comboOptions }) => {
       this.categories.set(categories);
       this.products.set(products);
+      this.comboOptions.set(comboOptions);
 
       if (this.editingId) {
         this.loadTreatment(this.editingId);
@@ -241,6 +277,9 @@ export class TreatmentCreate implements OnInit {
     const total = (this.comboTreatments.getRawValue() as { price: number }[])
       .reduce((sum, item) => sum + (Number(item.price) || 0), 0);
     this.form.controls.price.setValue(total);
+    // The combo's sittings are the sum of its treatments' sittings.
+    const sittings = (this.comboTreatments.getRawValue() as { sittings: number }[]).reduce((sum, item) => sum + (Number(item.sittings) || 0), 0);
+    this.form.controls.maxSessions.setValue(Math.max(1, sittings));
   }
 
   private applyComboPriceLock(isCombo: boolean): void {
@@ -268,7 +307,7 @@ export class TreatmentCreate implements OnInit {
     });
 
     while (this.comboTreatments.length) this.comboTreatments.removeAt(0);
-    (t.combo_items ?? []).forEach(c => this.comboTreatments.push(this.createComboItem(c.name, Number(c.price))));
+    (t.combo_items ?? []).forEach(c => this.comboTreatments.push(this.createComboItem(c.name, Number(c.price), Number(c.sittings) || 1, c.id ?? '')));
     if (this.isCombo() && !this.comboTreatments.length) this.addComboTreatment();
 
     while (this.materials.length) this.materials.removeAt(0);
@@ -281,7 +320,7 @@ export class TreatmentCreate implements OnInit {
     const seen = new Set<number | string>();
     const uniqueMissing = missing.filter(m => !seen.has(m.id) && !!seen.add(m.id));
     if (uniqueMissing.length) this.products.set([...this.products(), ...uniqueMissing]);
-    rows.forEach(m => this.materials.push(this.createMaterial(m.product_id, m.unit, Number(m.quantity))));
+    rows.forEach(m => this.materials.push(this.createMaterial(m.product_id, Number(m.quantity))));
     this.materialCount.set(this.materials.length);
   }
 
@@ -310,12 +349,11 @@ export class TreatmentCreate implements OnInit {
       is_active: !!raw.is_active,
       materials: (raw.materials ?? []).map((m: any) => ({
         product_id: m.product_id,
-        unit: (m.unit ?? '').trim(),
         quantity: Number(m.quantity),
       })),
-      combo_items: !isCombo ? [] : (raw.comboTreatments ?? [])
-        .filter((c: any) => (c.name ?? '').trim())
-        .map((c: any) => ({ name: c.name.trim(), price: Number(c.price) || 0 })),
+      combo_treatment_ids: !isCombo ? [] : (raw.comboTreatments ?? [])
+        .map((c: any) => String(c.id ?? ''))
+        .filter((id: string) => !!id),
     };
 
     this.saving.set(true);

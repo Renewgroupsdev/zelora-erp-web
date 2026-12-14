@@ -26,6 +26,13 @@
   </div>
 
   <div class="modal-footer-custom">
+    @if (ids.length > 1) {
+      <div class="po-pager">
+        <button type="button" class="cancel-btn" (click)="go(-1)" [disabled]="index() === 0 || loading()"><i class="bi bi-chevron-left"></i> Previous</button>
+        <span>{{ index() + 1 }} of {{ ids.length }} · {{ o.vendorName }}</span>
+        <button type="button" class="cancel-btn" (click)="go(1)" [disabled]="index() === ids.length - 1 || loading()">Next <i class="bi bi-chevron-right"></i></button>
+      </div>
+    }
     <button type="button" class="cancel-btn" (click)="close()">Close</button>
     <button *appCan="'download-purchase-order'; let action" type="button" class="save-btn" [disabled]="loading() || failed()" (click)="downloadPdf()"><i [class]="'bi ' + (action.logo || 'bi-file-earmark-pdf')"></i> {{ action.action_name || 'Download PDF' }}</button>
   </div>

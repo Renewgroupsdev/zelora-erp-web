@@ -1,10 +1,14 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { PurchaseService } from '../../../../../shared/common-services/purchase.service';
 import { CENTRAL_STORE_KEY, InwardLine, VendorNoteType, inr } from '../../../../../shared/models/purchase.model';
 import { PageLoader } from '../../../../../shared/components/page-loader/page-loader';
+import { ScanModeSwitch } from '../../../../../shared/components/barcode-scanner/scan-mode-switch';
+import { ScanStage } from '../../../../../shared/components/barcode-scanner/scan-stage';
+import { ScanHighlight, ScanOutcome, matchScan } from '../../../../../shared/components/barcode-scanner/scan-match';
+import { inwardLabelItems, openBarcodeLabels } from '../../../../../shared/components/barcode-scanner/barcode-label-dialog';
 
 interface EditableLine extends InwardLine {
   /** Units still pending on the PO for this product. */
@@ -19,12 +23,13 @@ interface EditableLine extends InwardLine {
 @Component({
   selector: 'app-goods-inward-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, PageLoader],
+  imports: [CommonModule, FormsModule, MatDialogModule, PageLoader, ScanModeSwitch, ScanStage],
   templateUrl: './goods-inward-form.html',
   styleUrls: ['../../../../../shared/styles/erp-dialog.scss', './goods-inward-form.scss'],
 })
 export class GoodsInwardForm {
   private readonly dialogRef = inject(MatDialogRef<GoodsInwardForm>);
+  private readonly dialog = inject(MatDialog);
   private readonly data = inject<{ orderId: string }>(MAT_DIALOG_DATA);
   readonly purchase = inject(PurchaseService);
   readonly inr = inr;
@@ -50,6 +55,58 @@ export class GoodsInwardForm {
   noteType: VendorNoteType = 'Debit Note';
   noteReason = '';
 
+  /** Row the last barcode / QR scan changed (flashes once). */
+  readonly hit = new ScanHighlight(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+
+  /**
+   * Barcode / QR scan (scanner gun, camera or typed): +1 received on the scanned batch (the row is switched on by its first scan). A product code scan goes to the
+   * product's batch row; the received qty stops at the qty still pending on the PO.
+   */
+  /**
+   * Scan mode (default): every row starts disabled at 0 received; a scan switches its row on and counts units one by one.
+   * Manual entry: every row is open with the PO's default quantities - the usual flow.
+   */
+  readonly manualEntry = signal(false);
+  /** Same state as manualEntry, for the Manual | Scan switch. */
+  readonly mode = computed<'manual' | 'scan'>(() => (this.manualEntry() ? 'manual' : 'scan'));
+  readonly scannedCount = computed(() => this.scanned().size);
+  private readonly scanned = signal<ReadonlySet<string>>(new Set());
+  private readonly defaultReceived = new Map<string, number>();
+
+  rowEnabled(line: InwardLine): boolean {
+    return this.manualEntry() || this.scanned().has(this.rowKey(line));
+  }
+
+  setManual(on: boolean): void {
+    this.manualEntry.set(on);
+    // Rows the scanner has not touched: PO default quantity in manual mode, back to 0 in scan mode.
+    for (const l of this.lines()) {
+      if (this.scanned().has(this.rowKey(l))) continue;
+      l.receivedQty = on ? (this.defaultReceived.get(this.rowKey(l)) ?? 0) : 0;
+      l.damagedQty = 0;
+      l.freeQty = 0;
+    }
+    this.touch();
+  }
+
+  readonly onScan = (value: string): ScanOutcome => {
+    if (this.loadingLines()) return { ok: false, message: 'Items are still loading. Scan again in a moment.' };
+    const match = matchScan(value, this.lines(), l => l.productCode, l => l.batchNo);
+    if (!match) return { ok: false, message: 'This product / batch is not pending on this purchase order.' };
+    const line = match.items.find(l => this.canAddReceived(l)) ?? match.items[0];
+    this.hit.flash(this.rowKey(line));
+    if (!this.canAddReceived(line)) {
+      return { ok: false, message: `${line.productName}: all ${line.pendingQty} pending units are already entered as received.` };
+    }
+    this.scanned.update(set => new Set(set).add(this.rowKey(line)));
+    this.step(line, 'receivedQty', 1);
+    return { ok: true, message: `${line.productName} · received ${this.acceptedFor(line.productId)} of ${line.pendingQty}` };
+  };
+
+  rowKey(line: InwardLine): string {
+    return `${line.productId}|${line.batchNo}`;
+  }
+
   constructor() {
     // Store qty shown per line; stock is not part of the Purchase Inward tab load.
     void this.purchase.reload('stock');
@@ -64,7 +121,14 @@ export class GoodsInwardForm {
       this.dialogRef.close();
       return;
     }
-    this.lines.set(rows.map(l => ({ ...l, pendingQty: l.orderedQty - l.previousQty - this.closedQty(l.productId) })));
+    const lines = rows.map(l => ({ ...l, pendingQty: l.orderedQty - l.previousQty - this.closedQty(l.productId) }));
+    for (const l of lines) {
+      this.defaultReceived.set(this.rowKey(l), Number(l.receivedQty) || 0);
+      l.receivedQty = 0; // scan mode: nothing is received until it is scanned
+      l.damagedQty = 0;
+      l.freeQty = 0;
+    }
+    this.lines.set(lines);
   }
 
   private closedQty(productId: string): number {
@@ -224,7 +288,11 @@ export class GoodsInwardForm {
       note: this.raiseNote ? { type: this.noteType, reason: this.noteReason.trim() } : null,
     });
     this.saving.set(false);
-    if (inward) this.dialogRef.close(true);
+    if (!inward) return;
+    this.dialogRef.close(true);
+    // Labels for the units just received: one barcode / QR label per unit, per batch.
+    const items = inwardLabelItems(inward);
+    if (items.length) openBarcodeLabels(this.dialog, { title: `${inward.grnNo} · ${inward.store}`, items });
   }
 
   close(): void {

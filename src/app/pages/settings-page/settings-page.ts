@@ -9,7 +9,10 @@ import { IdleService } from '../../core/idle-service/idle.service';
 import { ApiDataService } from '../../core/http/api.service';
 import { ApiRoutesConstants } from '../../shared/common-services/api-route-constants';
 import { BranchOptionsService, parseUnitKey } from '../../shared/common-services/branch-options.service';
+import { NOTIFICATION_POPUPS_KEY, NotificationSettingsService } from '../../shared/common-services/notification-settings.service';
 import { ToastService } from '../../shared/common-services/toast.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { isAdmin } from '../../core/auth/auth.model';
 
 @Component({
   selector: 'app-settings-page',
@@ -20,6 +23,16 @@ import { ToastService } from '../../shared/common-services/toast.service';
 })
 export class SettingsPage implements OnInit {
   readonly idlePresets = [5, 15, 30, 60];
+  private readonly auth = inject(AuthService);
+  private readonly notifySettings = inject(NotificationSettingsService);
+  /** The notification pop-ups switch is for the Super Admin only. */
+  get isSuperAdmin(): boolean {
+    const u = this.auth.currentUser();
+    return !!u && (isAdmin(u.role_id) || u.role?.slug === 'super_admin');
+  }
+  /** null until the saved value has been read - so the switch never flashes a wrong On while loading. */
+  popupsEnabled: boolean | null = null;
+  savingPopups = false;
   /** Branches + franchises the QR can be generated for (key "branch:9" / "franchise:7" is the dropdown value). */
   readonly branchOptions = inject(BranchOptionsService);
 
@@ -76,13 +89,15 @@ export class SettingsPage implements OnInit {
   }
 
   private loadSettings(): void {
-    this.apiDataService.GET(ApiRoutesConstants.SETTINGS_GET).subscribe({
+    // _= keeps a browser / proxy from answering with an older copy of the settings
+    this.apiDataService.GET(`${ApiRoutesConstants.SETTINGS_GET}?_=${Date.now()}`).subscribe({
       next: (response: any) => {
         const settings = response?.success ? response.data : {};
         this.playstoreUrl = settings?.playstore_url ?? '';
         this.appstoreUrl = settings?.appstore_url ?? '';
         this.leadFormUrl = settings?.leadform_url ?? '';
         this.appBaseUrl = settings?.app_base_url ?? '';
+        this.popupsEnabled = !['0', 'false', 'off'].includes(String(settings?.[NOTIFICATION_POPUPS_KEY] ?? '1').toLowerCase());
         this.consultationFeeEnabled = (settings?.consultation_fee_enabled ?? '1') !== '0';
         this.slotMinutes = Number(settings?.appointment_slot_minutes) || 45;
         this.bookingStart = settings?.booking_default_start || '09:00';
@@ -111,6 +126,25 @@ export class SettingsPage implements OnInit {
     } catch {
       return false;
     }
+  }
+
+  /** Super Admin: turns every pop-up notification on / off ERP-wide (the bell still lists them). */
+  setPopups(on: boolean): void {
+    if (!this.isSuperAdmin || this.savingPopups || this.popupsEnabled === null || on === this.popupsEnabled) return;
+    this.savingPopups = true;
+    this.apiDataService.PUT(ApiRoutesConstants.SETTINGS_UPDATE, { settings: { [NOTIFICATION_POPUPS_KEY]: on ? '1' : '0' } }).subscribe({
+      next: (response: any) => {
+        this.savingPopups = false;
+        if (response?.success === false) return void this.toast.error(response?.message || 'Could not save the setting.');
+        this.popupsEnabled = on;
+        this.notifySettings.applySaved(on);
+        this.toast.success(`Notification pop-ups turned ${on ? 'on' : 'off'}`);
+      },
+      error: (err: any) => {
+        this.savingPopups = false;
+        this.toast.error(err?.error?.message || 'Could not save the setting.');
+      },
+    });
   }
 
   saveAppBaseUrl(): void {

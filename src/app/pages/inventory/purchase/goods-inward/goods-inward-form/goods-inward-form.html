@@ -49,13 +49,18 @@
       </div>
     </div>
 
-    <div class="section-title"><i class="bi bi-upc-scan"></i> Batch-wise Receipt</div>
+    <div class="section-title"><i class="bi bi-upc-scan"></i> Batch-wise Receipt <span class="spacer"></span><app-scan-mode-switch [mode]="mode()" (modeChange)="setManual($event === 'manual')" /></div>
 
     @if (loadingLines()) {
       <div class="lines-loader"><app-page-loader [inline]="true"></app-page-loader></div>
     } @else if (!lines().length) {
       <div class="empty-note"><i class="bi bi-check-circle"></i> Every item on this PO is already received.</div>
     } @else {
+      @if (!manualEntry()) {
+        <app-scan-stage [handler]="onScan" [count]="scannedCount()" unit="product" countLabel="received" cameraTitle="Scan Received Items"
+                        placeholder="Scan product barcode / QR code, or type the product code / batch no and press Enter"
+                        emptyText="Scan each unit as it arrives - its row switches on and the received quantity goes up by 1 per scan." />
+      }
       <div class="items-table-wrap in-wrap">
         <table class="items-table in-table">
           <thead>
@@ -79,7 +84,7 @@
             @for (line of lines(); track $index) {
               @let err = lineError(line);
               @let showErr = err && (submitted() || isOver(line) || line.damagedQty > line.receivedQty);
-              <tr [class.row-invalid]="showErr">
+              <tr [class.row-invalid]="showErr" [class.row-off]="!rowEnabled(line)" [class.scan-hit]="hit.key() === rowKey(line)">
                 <td class="col-prod">
                   <div class="prod">
                     <span class="prod-icon"><i class="bi bi-box-seam"></i></span>
@@ -99,36 +104,36 @@
                   </span>
                 </td>
                 <td>
-                  <input class="date-box" type="date" [max]="today" [(ngModel)]="line.mfgDate" (ngModelChange)="touch()"
+                  <input class="date-box" type="date" [max]="today" [(ngModel)]="line.mfgDate" [disabled]="!rowEnabled(line)" (ngModelChange)="touch()"
                          [class.is-invalid]="missingDate(line, 'mfgDate')" [attr.aria-label]="'MFG date of ' + line.productName" />
                 </td>
                 <td>
-                  <input class="date-box" type="date" [min]="today" [(ngModel)]="line.expiryDate" (ngModelChange)="touch()"
+                  <input class="date-box" type="date" [min]="today" [(ngModel)]="line.expiryDate" [disabled]="!rowEnabled(line)" (ngModelChange)="touch()"
                          [class.is-invalid]="missingDate(line, 'expiryDate')" [attr.aria-label]="'Expiry date of ' + line.productName" />
                 </td>
                 <td class="ctr">
                   <span class="stepper" [class.is-invalid]="isOver(line)">
-                    <button type="button" (click)="step(line, 'receivedQty', -1)" [disabled]="!line.receivedQty" aria-label="Decrease received"><i class="bi bi-dash"></i></button>
-                    <input type="number" min="0" [(ngModel)]="line.receivedQty" (ngModelChange)="touch()" [attr.aria-label]="'Received qty of ' + line.productName" />
-                    <button type="button" (click)="step(line, 'receivedQty', 1)" [disabled]="!canAddReceived(line)" [title]="canAddReceived(line) ? '' : 'Received already covers the pending qty'" aria-label="Increase received"><i class="bi bi-plus"></i></button>
+                    <button type="button" (click)="step(line, 'receivedQty', -1)" [disabled]="!rowEnabled(line) || !line.receivedQty" aria-label="Decrease received"><i class="bi bi-dash"></i></button>
+                    <input type="number" min="0" [(ngModel)]="line.receivedQty" [disabled]="!rowEnabled(line)" (ngModelChange)="touch()" [attr.aria-label]="'Received qty of ' + line.productName" />
+                    <button type="button" (click)="step(line, 'receivedQty', 1)" [disabled]="!rowEnabled(line) || !canAddReceived(line)" [title]="canAddReceived(line) ? '' : 'Received already covers the pending qty'" aria-label="Increase received"><i class="bi bi-plus"></i></button>
                   </span>
                 </td>
                 <td class="ctr">
                   <span class="stepper bad" [class.is-invalid]="line.damagedQty > line.receivedQty">
-                    <button type="button" (click)="step(line, 'damagedQty', -1)" [disabled]="!line.damagedQty" aria-label="Decrease damaged"><i class="bi bi-dash"></i></button>
-                    <input type="number" min="0" [(ngModel)]="line.damagedQty" (ngModelChange)="touch()" [attr.aria-label]="'Damaged qty of ' + line.productName" />
-                    <button type="button" (click)="step(line, 'damagedQty', 1)" aria-label="Increase damaged"><i class="bi bi-plus"></i></button>
+                    <button type="button" (click)="step(line, 'damagedQty', -1)" [disabled]="!rowEnabled(line) || !line.damagedQty" aria-label="Decrease damaged"><i class="bi bi-dash"></i></button>
+                    <input type="number" min="0" [(ngModel)]="line.damagedQty" [disabled]="!rowEnabled(line)" (ngModelChange)="touch()" [attr.aria-label]="'Damaged qty of ' + line.productName" />
+                    <button type="button" (click)="step(line, 'damagedQty', 1)" [disabled]="!rowEnabled(line)" aria-label="Increase damaged"><i class="bi bi-plus"></i></button>
                   </span>
                 </td>
                 <td class="ctr">
                   <span class="stepper" title="Free units - go into stock, not billed">
-                    <button type="button" (click)="step(line, 'freeQty', -1)" [disabled]="!line.freeQty" aria-label="Decrease free"><i class="bi bi-dash"></i></button>
-                    <input type="number" min="0" [(ngModel)]="line.freeQty" (ngModelChange)="touch()" [attr.aria-label]="'Free qty of ' + line.productName" />
-                    <button type="button" (click)="step(line, 'freeQty', 1)" aria-label="Increase free"><i class="bi bi-plus"></i></button>
+                    <button type="button" (click)="step(line, 'freeQty', -1)" [disabled]="!rowEnabled(line) || !line.freeQty" aria-label="Decrease free"><i class="bi bi-dash"></i></button>
+                    <input type="number" min="0" [(ngModel)]="line.freeQty" [disabled]="!rowEnabled(line)" (ngModelChange)="touch()" [attr.aria-label]="'Free qty of ' + line.productName" />
+                    <button type="button" (click)="step(line, 'freeQty', 1)" [disabled]="!rowEnabled(line)" aria-label="Increase free"><i class="bi bi-plus"></i></button>
                   </span>
                 </td>
-                <td class="num"><input class="cell-input qty" type="number" min="0" step="0.01" [(ngModel)]="line.unitPrice" (ngModelChange)="touch()" [class.is-invalid]="line.receivedQty > 0 && !(line.unitPrice > 0)" /></td>
-                <td class="num"><input class="cell-input qty" type="number" min="0" max="99.99" step="0.01" [(ngModel)]="line.discountPercent" (ngModelChange)="touch()" /></td>
+                <td class="num"><input class="cell-input qty" type="number" min="0" step="0.01" [(ngModel)]="line.unitPrice" [disabled]="!rowEnabled(line)" (ngModelChange)="touch()" [class.is-invalid]="line.receivedQty > 0 && !(line.unitPrice > 0)" /></td>
+                <td class="num"><input class="cell-input qty" type="number" min="0" max="99.99" step="0.01" [(ngModel)]="line.discountPercent" [disabled]="!rowEnabled(line)" (ngModelChange)="touch()" /></td>
                 <td class="num"><input class="cell-input qty" type="number" placeholder="-" title="Selling price from Product Management" [ngModel]="line.sellingPrice" disabled /></td>
                 <td class="num total">{{ inr(lineTotal(line)) }}</td>
               </tr>

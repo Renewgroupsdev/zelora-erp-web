@@ -147,6 +147,8 @@
 .field select,
 .field textarea,
 .material-row input,
+.combo-row select,
+.combo-row input,
 .material-row select {
   width: 100%;
   box-sizing: border-box;
@@ -164,6 +166,8 @@
 .field select:focus,
 .field textarea:focus,
 .material-row input:focus,
+.combo-row select:focus,
+.combo-row input:focus,
 .material-row select:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-soft)
@@ -338,7 +342,7 @@
 
 .material-row {
   display: grid;
-  grid-template-columns: 1.5fr .7fr .8fr 34px;
+  grid-template-columns: 2fr .8fr 34px;
   gap: 7px;
   padding: 7px;
   border-bottom: 1px solid var(--border-soft);
@@ -358,6 +362,8 @@
 }
 
 .material-row input,
+.combo-row select,
+.combo-row input,
 .material-row select {
   padding: 7px 8px;
   font-size: clamp(10.5px, 0.2vw + 10px, 11px)
@@ -533,7 +539,7 @@
   }
 
   .combo-row {
-    grid-template-columns: 1fr 1fr 30px
+    grid-template-columns: 1fr 1fr 1fr 30px
   }
 
   .combo-row.header {
@@ -576,14 +582,15 @@
   .material-row .remove-btn { grid-area: remove }
 
   .combo-row {
-    grid-template-columns: 1fr 30px;
+    grid-template-columns: 1fr 1fr 30px;
     grid-template-areas:
-      "name remove"
-      "price remove"
+      "name name remove"
+      "sittings price remove"
   }
 
-  .combo-row input:nth-child(1) { grid-area: name }
-  .combo-row input:nth-child(2) { grid-area: price }
+  .combo-row select { grid-area: name }
+  .combo-row input:nth-child(2) { grid-area: sittings }
+  .combo-row input:nth-child(3) { grid-area: price }
   .combo-row .remove-btn { grid-area: remove }
 
   .preview-price {
@@ -612,6 +619,7 @@
 }
 
 .combo-row input.error,
+.combo-row select.error,
 .material-row input.error,
 .material-row select.error {
   border-color: #dc4c4c;
@@ -742,7 +750,7 @@
 
 .combo-row {
   display: grid;
-  grid-template-columns: 1.7fr 1fr 34px;
+  grid-template-columns: 1.7fr 0.7fr 1fr 34px;
   gap: 7px;
   padding: 7px;
   border-bottom: 1px solid var(--border-soft);

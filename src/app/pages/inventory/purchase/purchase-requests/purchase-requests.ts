@@ -103,14 +103,18 @@ export class PurchaseRequests extends PurchaseListBase {
     this.openDialog<PurchaseRequestReview, ReviewResult>(PurchaseRequestReview, { requestId: request.id }, '1100px')
       .afterClosed()
       .subscribe(result => {
-        // Approving confirms the PO - show the generated invoice straight away.
-        if (result?.action === 'approved' && result.order) void this.openInvoice(result.order.id);
+        // Approving raises one PO per vendor - show every generated invoice, one after the other.
+        if (result?.action === 'approved') {
+          const ids = (result.orders?.length ? result.orders : result.order ? [result.order] : []).map(o => o.id);
+          void this.openInvoices(ids);
+        }
       });
   }
 
-  /** The invoice reads the PO from the orders list, which this tab does not load - fetch it first. */
-  private async openInvoice(orderId: string): Promise<void> {
+  /** The invoice reads the PO from the orders list, which this tab does not load - fetch it first. One preview steps through every vendor's PO. */
+  private async openInvoices(orderIds: string[]): Promise<void> {
     await this.purchase.reload('orders');
-    if (this.purchase.orders().some(o => o.id === orderId)) this.openDialog(PurchaseInvoice, { orderId }, '860px');
+    const ids = orderIds.filter(id => this.purchase.orders().some(o => o.id === id));
+    if (ids.length) this.openDialog(PurchaseInvoice, { orderId: ids[0], orderIds: ids }, '860px');
   }
 }

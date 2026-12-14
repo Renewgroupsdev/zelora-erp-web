@@ -8,11 +8,14 @@ import { BranchOptionsService } from '../../../../../shared/common-services/bran
 import { PurchaseService } from '../../../../../shared/common-services/purchase.service';
 import { CENTRAL_STORE, CENTRAL_STORE_KEY, Priority, PurchaseOption, lineTotals } from '../../../../../shared/models/purchase.model';
 import { SearchSelect, SelectOption } from '../../../../../shared/components/search-select/search-select';
+import { ScanModeSwitch } from '../../../../../shared/components/barcode-scanner/scan-mode-switch';
+import { ScanStage } from '../../../../../shared/components/barcode-scanner/scan-stage';
+import { ScanHighlight, ScanOutcome, matchScan } from '../../../../../shared/components/barcode-scanner/scan-match';
 
 @Component({
   selector: 'app-purchase-request-form',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatDialogModule, SearchSelect],
+  imports: [CommonModule, ReactiveFormsModule, MatDialogModule, SearchSelect, ScanModeSwitch, ScanStage],
   templateUrl: './purchase-request-form.html',
   styleUrls: ['../../../../../shared/styles/erp-dialog.scss', './purchase-request-form.scss'],
 })
@@ -106,6 +109,70 @@ export class PurchaseRequestForm {
     this.form.controls.requiredBy.setValue(text);
   }
 
+  /** "manual" = pick products from the list; "scan" = barcode / QR scanning with a live list of what was scanned. */
+  readonly mode = signal<'manual' | 'scan'>('manual');
+  readonly scanError = signal(false);
+
+  /** Called by the Manual | Scan switch. */
+  onMode(mode: 'manual' | 'scan'): void {
+    this.mode.set(mode);
+    this.scanError.set(false);
+    if (mode === 'scan') {
+      // empty rows have no place in the scanned list
+      for (let i = this.items.length - 1; i >= 0; i--) if (!this.items.at(i).value.productId && this.items.length > 1) this.items.removeAt(i);
+    }
+  }
+
+  /** Rows shown in the current mode: every row in manual mode, only the picked / scanned products in scan mode. */
+  showRow(index: number): boolean {
+    return this.mode() === 'manual' || !!this.items.at(index).value.productId;
+  }
+
+  scannedCount(): number {
+    return this.items.controls.filter(c => c.value.productId).length;
+  }
+
+  // ---- Barcode / QR scan: adds the product (or +1 qty when it is already in the list)
+  /** Row the last scan changed (flashes once). */
+  readonly hit = new ScanHighlight(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+
+  readonly onScan = async (value: string): Promise<ScanOutcome> => {
+    if (!this.form.controls.branchKey.value) return { ok: false, message: 'Select the requesting branch first.' };
+    if (this.productsLoading()) return { ok: false, message: 'Products are still loading. Scan again in a moment.' };
+    // product code / "code-batch" label / QR, else a batch no (small labels hold only the batch no in the bars)
+    const match = matchScan(value, this.products(), p => p.code);
+    const product = match?.items[0] ?? await this.productOfBatch(value);
+    if (!product) return { ok: false, message: 'No active product with this code / batch no.' };
+    let index = this.items.controls.findIndex(c => c.value.productId === product.id);
+    if (index >= 0) {
+      this.stepQty(index, 1);
+    } else {
+      // fill an empty row first, else add a new one
+      index = this.items.controls.findIndex(c => !c.value.productId);
+      if (index < 0) {
+        this.addItem();
+        index = this.items.length - 1;
+      }
+      this.items.at(index).patchValue({ productId: product.id, qty: 1 });
+      this.items.at(index).markAsDirty();
+    }
+    this.hit.flash(String(index));
+    return { ok: true, message: `${product.code} - ${product.name} · qty ${this.items.at(index).get('qty')?.value}` };
+  };
+
+  private stockLoaded = false;
+
+  /** Product of a scanned batch no (from the stock batches; read once on the first batch scan). */
+  private async productOfBatch(value: string): Promise<PurchaseOption | undefined> {
+    if (!this.stockLoaded) {
+      this.stockLoaded = true;
+      await this.purchase.reload('stock');
+    }
+    const batch = matchScan(value, this.purchase.stock(), b => b.productCode, b => b.batchNo);
+    const productId = batch?.items[0]?.productId;
+    return productId ? this.products().find(p => p.id === productId) : undefined;
+  }
+
   // ---- PO date calendar (opens under the box from the calendar icon; the typed dd-mm-yyyy format is unchanged)
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly calOpen = signal(false);
@@ -127,6 +194,11 @@ export class PurchaseRequestForm {
   /** No going before the current month or past the last allowed month: those days cannot be chosen anyway. */
   readonly calCanPrev = computed(() => this.fmtIso(this.calMonth()).slice(0, 7) > this.today.slice(0, 7));
   readonly calCanNext = computed(() => this.fmtIso(this.calMonth()).slice(0, 7) < this.maxDate.slice(0, 7));
+
+  /** Clicking (or tabbing into) the date box opens the calendar; it never closes it, so typing stays possible. */
+  openCal(): void {
+    if (!this.calOpen()) this.toggleCal();
+  }
 
   toggleCal(): void {
     if (!this.calOpen()) {
@@ -247,6 +319,12 @@ export class PurchaseRequestForm {
 
   async submit(): Promise<void> {
     this.submitted.set(true);
+    if (this.mode() === 'scan') {
+      this.scanError.set(this.scannedCount() === 0);
+      if (this.scannedCount() === 0) return;
+      // scanning never leaves an empty row to fail the check below
+      for (let i = this.items.length - 1; i >= 0; i--) if (!this.items.at(i).value.productId) this.items.removeAt(i);
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;

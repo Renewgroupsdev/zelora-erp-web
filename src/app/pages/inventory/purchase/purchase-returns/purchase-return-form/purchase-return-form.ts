@@ -1,10 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { PurchaseService, ReturnableLine } from '../../../../../shared/common-services/purchase.service';
 import { GoodsInward, PURCHASE_RETURN_REASONS, PurchaseReturnReason, PurchaseReturnType, displayDate, inr } from '../../../../../shared/models/purchase.model';
 import { SearchSelect, SelectOption } from '../../../../../shared/components/search-select/search-select';
+import { ScanModeSwitch } from '../../../../../shared/components/barcode-scanner/scan-mode-switch';
+import { ScanStage } from '../../../../../shared/components/barcode-scanner/scan-stage';
+import { ScanHighlight, ScanOutcome, matchScan } from '../../../../../shared/components/barcode-scanner/scan-match';
 
 interface ReturnRow extends ReturnableLine {
   qty: number | null;
@@ -27,7 +30,7 @@ interface ReturnGroup {
 @Component({
   selector: 'app-purchase-return-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, SearchSelect],
+  imports: [CommonModule, FormsModule, MatDialogModule, SearchSelect, ScanModeSwitch, ScanStage],
   templateUrl: './purchase-return-form.html',
   styleUrls: ['../../../../../shared/styles/erp-dialog.scss', './purchase-return-form.scss'],
 })
@@ -51,6 +54,8 @@ export class PurchaseReturnForm {
   readonly rows = signal<ReturnRow[]>([]);
   /** Products added to the return, in the order they were added. */
   readonly picked = signal<string[]>([]);
+  /** Manual = add products from the list; Scan = barcode / QR panel. */
+  readonly mode = signal<'manual' | 'scan'>('manual');
   readonly loadingRows = signal(false);
   readonly submitted = signal(false);
   readonly saving = signal(false);
@@ -97,6 +102,36 @@ export class PurchaseReturnForm {
 
   constructor() {
     void this.init();
+  }
+
+  /** Batch row the last barcode / QR scan changed (flashes once). */
+  readonly hit = new ScanHighlight(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+
+  /**
+   * Barcode / QR scan (scanner gun, camera or typed): adds the product to the return and +1 on the scanned batch.
+   * A product code scan uses the first batch of the product with qty still returnable.
+   */
+  readonly onScan = (value: string): ScanOutcome => {
+    const inward = this.inward();
+    if (!inward) return { ok: false, message: 'Select the purchase inward (GRN) first.' };
+    if (this.loadingRows()) return { ok: false, message: 'Products are still loading. Scan again in a moment.' };
+    const match = matchScan(value, this.rows(), r => r.productCode, r => r.batchNo);
+    if (!match) return { ok: false, message: `This product / batch was not received on ${inward.grnNo}.` };
+    const row = match.items.find(r => (Number(r.qty) || 0) < r.returnable) ?? match.items[0];
+    if (!this.picked().includes(row.productId)) this.picked.update(list => [...list, row.productId]);
+    this.hit.flash(this.rowKey(row));
+    if ((Number(row.qty) || 0) >= row.returnable) {
+      return { ok: false, message: row.returnable
+        ? `${row.productName} (${row.batchNo}): all ${row.returnable} returnable units are already entered.`
+        : `${row.productName} (${row.batchNo}): nothing left to return from this batch.` };
+    }
+    this.step(row, 1);
+    this.error.set(null);
+    return { ok: true, message: `${row.productName} (${row.batchNo}) · returning ${row.qty} of ${row.returnable}` };
+  };
+
+  rowKey(row: ReturnableLine): string {
+    return `${row.productId}|${row.batchNo}`;
   }
 
   private async init(): Promise<void> {

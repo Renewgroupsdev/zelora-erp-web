@@ -11,6 +11,7 @@ import { PurchaseTabs } from '../purchase-tabs/purchase-tabs';
 import { StockTransferForm } from './stock-transfer-form/stock-transfer-form';
 import { StockTransferReceive } from './stock-transfer-receive/stock-transfer-receive';
 import { CanActionDirective } from '../../../../shared/directives/can-action.directive';
+import { BarcodeLabelDialog, BarcodeLabelData, stockLabelItem } from '../../../../shared/components/barcode-scanner/barcode-label-dialog';
 
 const STOCK_COLUMNS: TableColumn[] = [
   { key: 'store', header: 'Store', type: 'branch', width: '13%' },
@@ -121,6 +122,7 @@ export class StockOverview extends PurchaseListBase {
       const total = this.purchase.storeQtyByKey(b.storeKey, b.productId);
       const status = total <= 0 ? 'Out of Stock' : total < this.threshold() ? 'Low Stock' : 'In Stock';
       const actions: QuickAction[] = b.qty > 0 ? [{ key: 'transfer', icon: 'bi-arrow-left-right', label: 'Transfer stock', variant: 'primary' }] : [];
+      actions.push({ key: 'labels', icon: 'bi-upc', label: 'Print Barcode / QR Labels' });
       return {
         id: b.id,
         store: b.store,
@@ -145,6 +147,14 @@ export class StockOverview extends PurchaseListBase {
     const id = String(event.row['id']);
     if (event.action === 'transfer') {
       this.openTransfer(id);
+      return;
+    }
+    if (event.action === 'labels') {
+      const batch = this.purchase.stock().find(b => b.id === id);
+      if (batch) {
+        const data: BarcodeLabelData = { title: `${batch.store} · ${batch.batchNo}`, items: [stockLabelItem(batch)] };
+        this.openDialog(BarcodeLabelDialog, data, '980px');
+      }
       return;
     }
     const transfer = this.purchase.transfers().find(t => t.id === id);

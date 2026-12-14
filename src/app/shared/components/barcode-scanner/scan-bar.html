@@ -1,0 +1,19 @@
+<div class="scan-bar" [class.disabled]="disabled()">
+  <i class="bi bi-upc-scan scan-icon" aria-hidden="true"></i>
+  <input #box type="text" [id]="inputId()" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
+         [placeholder]="placeholder()" [disabled]="disabled()" aria-label="Barcode or QR code"
+         (keydown.enter)="onEnter($event)" />
+  @if (busy()) { <span class="scan-spin" aria-hidden="true"></span> }
+  <button type="button" class="scan-cam-btn" [disabled]="disabled()" (click)="openCamera()" title="Scan with camera (barcode / QR code)" aria-label="Scan with camera">
+    <span class="cam-lens"><i class="bi bi-camera-fill"></i></span>
+  </button>
+</div>
+@if (result(); as r) {
+  <div class="scan-result" [class.ok]="r.ok" [class.bad]="!r.ok" role="status" aria-live="polite">
+    <i class="bi" [class.bi-check-circle-fill]="r.ok" [class.bi-exclamation-triangle-fill]="!r.ok"></i>
+    <span>{{ r.message }}</span>
+    <small>{{ r.value }}</small>
+  </div>
+} @else {
+  <div class="scan-hint"><i class="bi bi-info-circle"></i> Scanner gun, camera or type the product code / batch no. Each scan adds 1 unit.</div>
+}

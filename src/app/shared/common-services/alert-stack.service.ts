@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { TabAttentionService } from './tab-attention.service';
+import { NotificationSettingsService } from './notification-settings.service';
 
 export type AlertStackTone = 'warning' | 'info' | 'success' | 'danger';
 
@@ -48,6 +49,7 @@ const TONE_ICON: Record<AlertStackTone, string> = {
 export class AlertStackService {
   /** Background tab: an alert card also blinks the tab title, raises a desktop notification and tries to flash the taskbar. */
   private readonly tabAttention = inject(TabAttentionService);
+  private readonly notifySettings = inject(NotificationSettingsService);
   private host: HTMLElement | null = null;
   private readonly queue: AlertStackItem[] = [];
   private visible = 0;
@@ -55,6 +57,11 @@ export class AlertStackService {
 
   /** Queue one or more alerts; they enter one after another. */
   show(...items: AlertStackItem[]): void {
+    // Super Admin turned pop-up notifications off (Settings): nothing is shown; the bell still lists everything.
+    this.notifySettings.whenOn(() => this.enqueue(items));
+  }
+
+  private enqueue(items: AlertStackItem[]): void {
     for (const item of items) {
       if (item.key) {
         const showing = this.host?.querySelectorAll<HTMLElement>(`.as-card[data-key="${CSS.escape(item.key)}"]:not(.as-leaving)`) ?? [];

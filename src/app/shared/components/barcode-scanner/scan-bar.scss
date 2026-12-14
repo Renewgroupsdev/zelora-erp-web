@@ -1,0 +1,155 @@
+:host {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.scan-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  border: 1.5px dashed var(--primary-border-strong, rgba(17, 95, 78, 0.35));
+  border-radius: 10px;
+  padding: 0 4px 0 12px;
+  background: var(--input-bg, #f6fbf9);
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:focus-within {
+    border-style: solid;
+    border-color: var(--primary, #0f7a62);
+    box-shadow: 0 0 0 3px var(--primary-soft, rgba(15, 122, 98, 0.12));
+  }
+
+  &.disabled {
+    opacity: 0.6;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text-dark);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+}
+
+.scan-icon {
+  color: var(--primary-dark, #0f4c3a);
+  font-size: 18px;
+}
+
+.scan-spin {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-soft-strong);
+  border-top-color: var(--primary, #0f7a62);
+  border-radius: 50%;
+  animation: scan-spin 0.7s linear infinite;
+}
+
+@keyframes scan-spin {
+  to { transform: rotate(360deg); }
+}
+
+.scan-cam-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 100%;
+  max-height: 40px;
+  flex: none;
+  border: 1.5px solid var(--primary, #0f7a62);
+  border-radius: 10px;
+  padding: 0;
+  background: var(--app-surface-solid, #fff);
+  color: var(--primary-dark, #0f4c3a);
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
+
+  .cam-lens {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    background: var(--primary, #0f7a62);
+    color: #fff;
+    font-size: 15px;
+    transition: background-color 0.2s, color 0.2s;
+
+    /* viewfinder corners */
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      pointer-events: none;
+    }
+    &::before { top: 3px; left: 3px; border-right: 0; border-bottom: 0; border-top-left-radius: 3px; }
+    &::after { right: 3px; bottom: 3px; border-left: 0; border-top: 0; border-bottom-right-radius: 3px; }
+    i { font-size: 13px; }
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--primary, #0f7a62);
+    color: #fff;
+    box-shadow: 0 4px 12px var(--primary-shadow, rgba(15, 122, 98, 0.25));
+    .cam-lens { background: rgba(255, 255, 255, 0.2); }
+  }
+
+  &:focus-visible { outline: 2px solid var(--primary, #0f7a62); outline-offset: 2px; }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+.scan-result,
+.scan-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11px;
+}
+
+.scan-hint {
+  color: var(--text-muted);
+}
+
+.scan-result {
+  border-radius: 8px;
+  padding: 5px 9px;
+
+  span {
+    font-weight: 600;
+  }
+
+  small {
+    margin-left: auto;
+    max-width: 40%;
+    overflow: hidden;
+    color: var(--text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &.ok {
+    background: var(--status-green-bg);
+    color: var(--status-green-text);
+  }
+
+  &.bad {
+    background: var(--status-red-bg);
+    color: var(--status-red-text);
+  }
+}

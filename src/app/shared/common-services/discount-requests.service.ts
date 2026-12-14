@@ -92,7 +92,7 @@ export class DiscountRequestsService {
         if (fresh.length > MAX_CARDS) {
           cards.push({ tone: 'info', icon: 'bi-collection-fill', title: `+ ${fresh.length - MAX_CARDS} more discount requests`, text: 'Open the notification bell to review them.', duration: 9000 });
         }
-        this.alertStack.show(...cards);
+        this.alertStack.show(...cards); // the Super Admin's pop-up switch is applied inside AlertStackService
       },
       error: () => undefined, // the next tick simply tries again
     });

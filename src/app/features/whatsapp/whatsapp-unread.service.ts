@@ -1,3 +1,4 @@
+import { NotificationSettingsService } from '../../shared/common-services/notification-settings.service';
 import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subscription, debounceTime, filter, interval } from 'rxjs';
@@ -29,6 +30,7 @@ const ALERT_MS = 7_000;
 export class WhatsAppUnreadService implements OnDestroy {
   private readonly api = inject(WhatsAppApiService);
   private readonly auth = inject(AuthService);
+  private readonly notifySettings = inject(NotificationSettingsService);
   private readonly router = inject(Router);
   private readonly realtime = inject(BellRealtimeService);
   private lastReadAt = 0;
@@ -134,8 +136,11 @@ export class WhatsAppUnreadService implements OnDestroy {
     this.seeded = true;
 
     if (!fresh.length) return;
-    this.ping();
-    fresh.slice(0, 3).forEach(c => this.alert(c));
+    // pop-ups switched off by the Super Admin: neither chime nor cards (waits until the setting has been read)
+    this.notifySettings.whenOn(() => {
+      this.ping();
+      fresh.slice(0, 3).forEach(c => this.alert(c));
+    });
   }
 
   private alert(c: WaConversation): void {

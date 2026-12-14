@@ -974,3 +974,14 @@
 
 .kyc-note .spin { display: inline-block; animation: kyc-spin .8s linear infinite; }
 @keyframes kyc-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Barcode / QR scan: the row a scan just changed flashes once ---------- */
+.scan-hit,
+.scan-hit > td {
+  animation: scan-hit 1.4s ease-out;
+}
+
+@keyframes scan-hit {
+  0%, 30% { background-color: rgba(15, 157, 88, 0.22); }
+  100% { background-color: transparent; }
+}

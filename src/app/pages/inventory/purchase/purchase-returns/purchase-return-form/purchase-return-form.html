@@ -98,9 +98,11 @@
         <div class="pr-step-head">
           <span class="pr-step-no">2</span> Products to return
           <span class="spacer"></span>
+          <app-scan-mode-switch [(mode)]="mode" />
           @if (s.products) { <span class="count-chip">{{ s.products }} product{{ s.products === 1 ? '' : 's' }}</span> }
         </div>
 
+        @if (mode() === 'manual') {
         <div class="add-bar">
           <div class="add-bar-select">
             <app-search-select inputId="pr-product" icon="bi-plus-circle" placeholder="Add product from this inward" searchPlaceholder="Search product..."
@@ -113,6 +115,12 @@
           </button>
         </div>
         <small class="add-hint"><i class="bi bi-info-circle"></i> Only products received on {{ g.grnNo }} with stock still returnable are listed.</small>
+        } @else {
+        <app-scan-stage [handler]="onScan" [count]="picked().length" [disabled]="loadingRows()" disabledText="Loading products..." [showEmpty]="!groups().length"
+                        unit="product" countLabel="added" cameraTitle="Scan Items to Return" [autofocus]="false"
+                        placeholder="Scan product barcode / QR code, or type the product code / batch no and press Enter"
+                        emptyText="Scan the items being returned - each scan adds 1 to that batch's return quantity." />
+        }
 
         @if (groups().length) {
           <div class="ret-list">
@@ -135,7 +143,7 @@
                 <div class="batch-list">
                   @for (row of grp.batches; track row.batchNo) {
                     @let err = rowError(row);
-                    <div class="batch-row" [class.disabled]="!row.returnable" [class.invalid]="err">
+                    <div class="batch-row" [class.disabled]="!row.returnable" [class.invalid]="err" [class.scan-hit]="hit.key() === rowKey(row)">
                       <div class="batch-id">
                         <span class="batch-chip"><i class="bi bi-upc"></i> {{ row.batchNo }}</span>
                         <small>{{ inr(row.unitPrice) }} / unit</small>

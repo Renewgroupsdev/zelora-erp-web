@@ -30,7 +30,7 @@
           <div class="input-wrap po-cal-wrap">
             <i class="bi bi-calendar-event"></i>
             <input id="pr-required" type="text" inputmode="numeric" maxlength="10" placeholder="dd-mm-yyyy" autocomplete="off"
-                   formControlName="requiredBy" (input)="onPoDateInput($event)" [class.is-invalid]="invalid('requiredBy')" />
+                   formControlName="requiredBy" (click)="openCal()" (focus)="openCal()" (input)="onPoDateInput($event)" [class.is-invalid]="invalid('requiredBy')" />
             <button type="button" class="date-pick-btn" (click)="toggleCal()" aria-label="Choose date" [attr.aria-expanded]="calOpen()"><i class="bi bi-calendar3"></i></button>
             @if (calOpen()) {
               <div class="po-cal" role="dialog" aria-label="Choose the PO date">
@@ -63,11 +63,20 @@
       <div class="section-title">
         <i class="bi bi-box-seam"></i> Products
         <span class="spacer"></span>
-        <button type="button" class="link-btn" (click)="addItem()"><i class="bi bi-plus-lg"></i> Add Product</button>
+        <app-scan-mode-switch [mode]="mode()" (modeChange)="onMode($event)" />
+        @if (mode() === 'manual') {
+          <button type="button" class="link-btn" (click)="addItem()"><i class="bi bi-plus-lg"></i> Add Product</button>
+        }
       </div>
 
-      <p class="muted" style="margin: 0 0 6px; font-size: 12px"><i class="bi bi-info-circle"></i> Pick from all products. A product already added is greyed out.</p>
-      <div class="items-table-wrap" formArrayName="items">
+      @if (mode() === 'manual') {
+        <p class="muted" style="margin: 0 0 6px; font-size: 12px"><i class="bi bi-info-circle"></i> Pick from all products. A product already added is greyed out. Switch to Scan to add them by barcode / QR code.</p>
+      } @else {
+        <app-scan-stage [handler]="onScan" [count]="scannedCount()" [disabled]="!form.controls.branchKey.value" disabledText="Select the branch to start"
+                        cameraTitle="Scan Products to Request" placeholder="Scan barcode / QR code, or type the product code and press Enter"
+                        [error]="scanError() ? 'Scan at least one product to send the request.' : null" />
+      }
+      <div class="items-table-wrap" formArrayName="items" [hidden]="mode() === 'scan' && !scannedCount()">
         <table class="items-table">
           <thead>
             <tr>
@@ -82,14 +91,19 @@
           </thead>
           <tbody>
             @for (row of items.controls; track row; let i = $index) {
-              <tr [formGroupName]="i">
+              @if (showRow(i)) {
+              <tr [formGroupName]="i" [class.scan-hit]="hit.key() === '' + i">
                 <td>
+                  @if (mode() === 'scan') {
+                    <div class="scan-prod"><strong>{{ product(i)?.name }}</strong><small>{{ product(i)?.code }}</small></div>
+                  } @else {
                   <app-search-select formControlName="productId" [compact]="true"
                                      [placeholder]="productsLoading() ? 'Loading products...' : products().length ? 'Select product' : 'No products available'"
                                      searchPlaceholder="Search by product code or name..."
                                      [options]="productChoices()" [disabledValues]="takenByRow()[i] ?? []"
                                      [invalid]="invalid('items.' + i + '.productId')" />
                   @if (invalid('items.' + i + '.productId')) { <small class="error-text">Select the product.</small> }
+                  }
                 </td>
                 <td>
                   <span class="qty-stepper" [class.is-invalid]="invalid('items.' + i + '.qty')">
@@ -107,6 +121,7 @@
                   <button type="button" class="icon-btn" [disabled]="items.length === 1" (click)="removeItem(i)" aria-label="Remove product"><i class="bi bi-trash3"></i></button>
                 </td>
               </tr>
+              }
             }
           </tbody>
         </table>

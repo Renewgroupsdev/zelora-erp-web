@@ -73,6 +73,15 @@
     </section>
 
     <section class="pv-section">
+      <h3><i class="bi bi-qr-code"></i> Barcode &amp; QR code <span class="rule"></span></h3>
+      <div class="pv-codes">
+        <div class="pv-code-card"><svg #barcodeSvg></svg><small>Barcode (Code 128)</small></div>
+        <div class="pv-code-card">@if (qrUrl()) { <img [src]="qrUrl()" alt="QR code of {{ product.code }}" /> }<small>QR code</small></div>
+        <button type="button" class="pv-btn ghost" (click)="printLabel()"><i class="bi bi-printer"></i> Print label</button>
+      </div>
+    </section>
+
+    <section class="pv-section">
       <h3><i class="bi bi-graph-up"></i> Price history <span class="rule"></span></h3>
       @if (history() === null) {
         <div class="ph-empty"><app-page-loader [inline]="true" /></div>

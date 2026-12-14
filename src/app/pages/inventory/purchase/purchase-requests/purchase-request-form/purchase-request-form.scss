@@ -43,3 +43,10 @@
     &::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   }
 }
+
+.scan-prod {
+  display: grid;
+  line-height: 1.3;
+  strong { font-size: 13px; }
+  small { color: var(--text-muted); font-size: 11px; letter-spacing: 0.02em; }
+}

@@ -1,0 +1,111 @@
+<div class="lead-modal">
+
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-upc"></i></div>
+      <div class="title-content">
+        <h2>Print Barcode / QR Labels</h2>
+        <p>{{ data.title }} · stick on each unit, then scan it in Purchase Inward, Return and Stock Transfer</p>
+      </div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    <div class="lbl-top">
+      <div class="lbl-settings">
+        <div class="form-field">
+          <label for="lbl-content">Print on Label</label>
+          <div class="input-wrap">
+            <i class="bi bi-qr-code"></i>
+            <select id="lbl-content" [ngModel]="content()" (ngModelChange)="content.set($event)">
+              @for (c of contents; track c.value) { <option [ngValue]="c.value">{{ c.label }}</option> }
+            </select>
+            <i class="bi bi-chevron-down select-arrow"></i>
+          </div>
+        </div>
+        @if (content() !== 'qr') {
+          <div class="form-field">
+            <label for="lbl-mode">Barcode Holds</label>
+            <div class="input-wrap">
+              <i class="bi bi-upc"></i>
+              <select id="lbl-mode" [ngModel]="barcodeMode()" (ngModelChange)="barcodeMode.set($event)">
+                @for (m of modes; track m.value) { <option [ngValue]="m.value">{{ m.label }}</option> }
+              </select>
+              <i class="bi bi-chevron-down select-arrow"></i>
+            </div>
+          </div>
+        }
+        <div class="form-field">
+          <label for="lbl-size">Label Size (printer paper)</label>
+          <div class="input-wrap">
+            <i class="bi bi-aspect-ratio"></i>
+            <select id="lbl-size" [ngModel]="sizeKey()" (ngModelChange)="sizeKey.set($event)">
+              @for (s of sizes; track s.key) { <option [ngValue]="s.key">{{ s.label }}</option> }
+            </select>
+            <i class="bi bi-chevron-down select-arrow"></i>
+          </div>
+        </div>
+        <div class="lbl-checks">
+          <label><input type="checkbox" [ngModel]="showPrice()" (ngModelChange)="showPrice.set($event)" /> Selling price</label>
+          <label><input type="checkbox" [ngModel]="showExpiry()" (ngModelChange)="showExpiry.set($event)" /> Expiry date</label>
+        </div>
+        @if (tooDense()) {
+          <p class="lbl-warn"><i class="bi bi-exclamation-triangle-fill"></i>
+            Bars are {{ moduleMm().toFixed(2) }} mm wide: too thin for most label printers. Choose a wider label, "Auto" / "Batch no only", or "QR code only".</p>
+        }
+      </div>
+
+      <div class="lbl-preview">
+        <small>Preview · {{ size().widthMm }} × {{ size().heightMm }} mm</small>
+        <div class="lbl-paper" [style.width.px]="frame().width * frame().scale" [style.height.px]="frame().height * frame().scale">
+          @if (preview(); as html) {
+            <iframe title="Label preview" [srcdoc]="html" [style.width.px]="frame().width" [style.height.px]="frame().height"
+                    [style.transform]="'scale(' + frame().scale + ')'"></iframe>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <i class="bi bi-list-ol"></i> Labels per batch
+    </div>
+
+    <div class="items-table-wrap">
+      <table class="items-table">
+        <thead>
+          <tr><th>Product</th><th>Code - Batch No</th><th>Expiry</th><th class="ctr">Labels</th><th></th></tr>
+        </thead>
+        <tbody>
+          @for (item of items(); track $index; let i = $index) {
+            <tr [class.lbl-active]="previewIndex() === i" (click)="previewIndex.set(i)">
+              <td><strong>{{ item.productName }}</strong></td>
+              <td><code>{{ barcodeValue(item) }}</code></td>
+              <td>{{ item.expiryDate || '-' }}</td>
+              <td class="ctr">
+                <span class="stepper">
+                  <button type="button" (click)="step(item, -1); $event.stopPropagation()" [disabled]="!item.copies" aria-label="Fewer labels"><i class="bi bi-dash"></i></button>
+                  <input type="number" min="0" max="999" [(ngModel)]="item.copies" (ngModelChange)="touch()" (click)="$event.stopPropagation()"
+                         [attr.aria-label]="'Labels for ' + item.productName" />
+                  <button type="button" (click)="step(item, 1); $event.stopPropagation()" aria-label="More labels"><i class="bi bi-plus"></i></button>
+                </span>
+              </td>
+              <td><button type="button" class="link-btn" (click)="previewIndex.set(i)"><i class="bi bi-eye"></i></button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (total() > maxLabels) {
+      <p class="error-text"><i class="bi bi-exclamation-circle"></i> At most {{ maxLabels }} labels per print. Print in parts.</p>
+    }
+  </div>
+
+  <div class="modal-footer-custom">
+    <span class="footer-note"><i class="bi bi-info-circle"></i> In the print window choose the label printer, paper size {{ size().sheet ? 'A4' : size().widthMm + ' × ' + size().heightMm + ' mm' }}, margins None, scale 100%.</span>
+    <button type="button" class="cancel-btn" (click)="close()">Close</button>
+    <button type="button" class="save-btn" [disabled]="!total() || total() > maxLabels || printing()" (click)="print()">
+      <i class="bi bi-printer"></i> Print {{ total() }} Label{{ total() === 1 ? '' : 's' }}
+    </button>
+  </div>
+</div>
