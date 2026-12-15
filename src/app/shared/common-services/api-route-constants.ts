@@ -204,6 +204,7 @@ export class ApiRoutesConstants {
    public static WA_CONVERSATIONS = "whatsapp/conversations";
    public static WA_CHATBOT = "whatsapp/chatbot";
    public static WA_FLOWS = "whatsapp/flows";
+   public static SOCIAL_POSTS = "meta/social-posts";
    public static WA_TEMPLATES_SYNC = "whatsapp/templates/sync";
    public static WA_BILLING = "whatsapp/billing";
 
