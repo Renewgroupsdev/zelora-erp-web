@@ -63,6 +63,24 @@ export const routes: Routes = [
           { path: 'flows/:id', loadComponent: () => import('./features/whatsapp/flows/wa-flow-builder').then(m => m.WaFlowBuilder) },
           { path: 'meta-lead-ads', loadComponent: () => import('./pages/settings-page/meta-lead-ads/meta-lead-ads').then(m => m.MetaLeadAds) },
           { path: 'meta-lead-ads/activity', loadComponent: () => import('./pages/settings-page/meta-activity/meta-activity').then(m => m.MetaActivity) },
+          // Social Media Planner: Facebook Page / Instagram posts (plan, calendar, composer, lists, insights)
+          {
+            path: 'social-media',
+            loadComponent: () => import('./features/social-media/social-media-shell').then(m => m.SocialMediaShell),
+            children: [
+              { path: '', pathMatch: 'full', redirectTo: 'planner' },
+              { path: 'planner', loadComponent: () => import('./features/social-media/social-media-dashboard').then(m => m.SocialMediaDashboard) },
+              { path: 'calendar', loadComponent: () => import('./features/social-media/social-media-calendar').then(m => m.SocialMediaCalendar) },
+              { path: 'create', loadComponent: () => import('./features/social-media/social-media-create-post').then(m => m.SocialMediaCreatePost) },
+              { path: 'edit/:id', loadComponent: () => import('./features/social-media/social-media-create-post').then(m => m.SocialMediaCreatePost) },
+              { path: 'post/:id', loadComponent: () => import('./features/social-media/social-media-post-details').then(m => m.SocialMediaPostDetails) },
+              { path: 'scheduled', data: { group: 'scheduled' }, loadComponent: () => import('./features/social-media/social-media-post-list').then(m => m.SocialMediaPostList) },
+              { path: 'published', data: { group: 'published' }, loadComponent: () => import('./features/social-media/social-media-post-list').then(m => m.SocialMediaPostList) },
+              { path: 'drafts', data: { group: 'drafts' }, loadComponent: () => import('./features/social-media/social-media-post-list').then(m => m.SocialMediaPostList) },
+              { path: 'failed', data: { group: 'failed' }, loadComponent: () => import('./features/social-media/social-media-post-list').then(m => m.SocialMediaPostList) },
+              { path: 'insights', loadComponent: () => import('./features/social-media/social-media-insights').then(m => m.SocialMediaInsights) },
+            ],
+          },
           { path: 'google-meet', loadComponent: () => import('./pages/settings-page/google-meet/google-meet').then(m => m.GoogleMeet) },
           // Automatic messages is a tab of Message Templates now
           { path: 'automatic-messages', redirectTo: '/app/whatsapp/templates?view=automatic' },

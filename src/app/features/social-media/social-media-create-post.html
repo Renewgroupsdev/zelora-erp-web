@@ -1,0 +1,204 @@
+<div class="sm-row" style="justify-content: space-between">
+  <h3 style="margin: 0; font-size: 17px; font-weight: 800">{{ postId() ? 'Edit post' : 'Create post' }}</h3>
+  <a class="wa-btn" [routerLink]="postId() ? ['../../post', postId()] : '../planner'">Close</a>
+</div>
+
+@if (loading()) {
+  <div class="wa-skeleton" style="height: 400px"></div>
+} @else {
+  @if (!editable()) {
+    <div class="wa-alert red" role="alert"><i class="bi bi-lock"></i><span>This post is being published or is already published, so it can no longer be changed.</span></div>
+  }
+  <div class="sm-grid">
+    <div class="sm-page">
+      <!-- account + platforms -->
+      <section class="wa-card sm-card">
+        <div class="sm-card-head"><h3>Post to</h3></div>
+        <label class="wa-field"><span>Facebook Page</span>
+          <select class="wa-input" [ngModel]="connectionId()" (ngModelChange)="pickAccount(+$event)">
+            <option [ngValue]="0" disabled>Choose a Page</option>
+            @for (a of ctx.accounts(); track a.id) {
+              <option [ngValue]="a.id" [disabled]="a.status !== 'connected'">{{ a.page_name }}{{ a.status !== 'connected' ? ' (disconnected)' : '' }}</option>
+            }
+          </select>
+        </label>
+        @if (account(); as a) {
+          <div class="plat" style="margin-top: 10px">
+            <label [class.on]="has('facebook')">
+              <input type="checkbox" [checked]="has('facebook')" (change)="toggle('facebook')">
+              @if (a.page_picture_url) { <img class="sm-avatar" [src]="a.page_picture_url" alt=""> } @else { <span class="sm-avatar">{{ a.page_name.charAt(0) }}</span> }
+              <span><b>{{ a.page_name }}</b><small><i class="bi bi-facebook sm-fb"></i> Facebook Page</small></span>
+            </label>
+            <label [class.on]="has('instagram')" [class.off]="!a.instagram">
+              <input type="checkbox" [checked]="has('instagram')" [disabled]="!a.instagram" (change)="toggle('instagram')">
+              @if (a.instagram?.picture_url) { <img class="sm-avatar" [src]="a.instagram!.picture_url" alt=""> } @else { <span class="sm-avatar"><i class="bi bi-instagram"></i></span> }
+              <span>
+                <b>{{ a.instagram ? '@' + a.instagram.username : 'Instagram' }}</b>
+                <small>{{ a.instagram ? 'Instagram professional account' : 'No Instagram account linked to this Page' }}</small>
+              </span>
+            </label>
+          </div>
+          @if (missingPermissions().length) {
+            <div class="wa-alert" style="margin-top: 10px"><i class="bi bi-shield-exclamation"></i>
+              <span>Meta has not granted {{ missingPermissions().join(', ') }}. Publishing will be refused until the Page is reconnected with them.</span></div>
+          }
+        }
+      </section>
+
+      <!-- format -->
+      <section class="wa-card sm-card">
+        <div class="sm-card-head"><h3>Format</h3></div>
+        <div class="types" role="radiogroup" aria-label="Post format">
+          @for (t of types; track t.key) {
+            <button type="button" role="radio" [attr.aria-checked]="postType() === t.key" [class.on]="postType() === t.key" (click)="postType.set(t.key)">
+              <i class="bi" [class]="t.icon"></i>{{ t.label }}
+            </button>
+          }
+        </div>
+        <small class="wa-muted" style="display: block; margin-top: 8px">{{ typeHint() }}</small>
+      </section>
+
+      <!-- media -->
+      <section class="wa-card sm-card">
+        <div class="sm-card-head"><h3>Media</h3><small class="wa-muted">JPEG / PNG images, MP4 / MOV videos</small></div>
+        <div class="drop" [class.over]="dragOver()" role="button" tabindex="0"
+             (click)="file.click()" (keydown.enter)="file.click()"
+             (dragover)="$event.preventDefault(); dragOver.set(true)" (dragleave)="dragOver.set(false)" (drop)="onDrop($event)">
+          <i class="bi bi-cloud-arrow-up" style="font-size: 26px"></i>
+          <div>Drop files here or <b>browse</b></div>
+        </div>
+        <input #file type="file" hidden multiple accept="image/jpeg,image/png,video/mp4,video/quicktime" (change)="onFiles(file.files); file.value = ''">
+        @if (uploads().length) {
+          <div class="files">
+            @for (u of uploads(); track u.key; let i = $index) {
+              <div class="file">
+                <div class="img">
+                  @if (u.media?.media_type === 'video') {
+                    @if (u.media?.thumbnail_url) { <img [src]="u.media!.thumbnail_url" alt=""> } @else { <i class="bi bi-film" style="font-size: 26px"></i> }
+                  } @else if (u.preview || u.media?.thumbnail_url) {
+                    <img [src]="u.preview || u.media?.thumbnail_url" alt="">
+                  } @else { <i class="bi bi-image" style="font-size: 26px"></i> }
+                  <span class="tag">{{ i + 1 }}@if (u.media?.media_type === 'video') { · video }</span>
+                </div>
+                <div class="body">
+                  <b class="name">{{ u.name }}</b>
+                  @if (u.progress === 'uploading') { <span class="wa-muted">Uploading…</span> }
+                  @if (u.progress === 'failed') { <span class="sm-error">{{ u.error }}</span> }
+                  @if (u.media; as m) {
+                    <span class="wa-muted">{{ bytes(m.file_size) }}@if (m.width) { · {{ m.width }}×{{ m.height }} }@if (m.duration_seconds) { · {{ m.duration_seconds | number: '1.0-1' }}s }</span>
+                    @if (m.converted_to_jpeg) { <span class="wa-muted">JPEG copy made for Instagram</span> }
+                    @if (m.media_type === 'image') {
+                      <input class="wa-input" placeholder="Alt text" maxlength="1000" aria-label="Alternative text" [ngModel]="u.alt" (ngModelChange)="setUpload(u, { alt: $event })">
+                    }
+                    @if (platforms().length > 1) {
+                      <select class="wa-input" aria-label="Use on" [ngModel]="u.platform" (ngModelChange)="setUpload(u, { platform: $event })">
+                        <option [ngValue]="null">Both platforms</option>
+                        <option ngValue="facebook">Facebook only</option>
+                        <option ngValue="instagram">Instagram only</option>
+                      </select>
+                    }
+                  }
+                  <div class="sm-actions">
+                    <button type="button" class="sm-icon-btn" [disabled]="i === 0" (click)="move(i, -1)" aria-label="Move earlier"><i class="bi bi-arrow-left"></i></button>
+                    <button type="button" class="sm-icon-btn" [disabled]="i === uploads().length - 1" (click)="move(i, 1)" aria-label="Move later"><i class="bi bi-arrow-right"></i></button>
+                    <button type="button" class="sm-icon-btn danger" (click)="removeUpload(u)" aria-label="Remove"><i class="bi bi-x-lg"></i></button>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- text -->
+      <section class="wa-card sm-card">
+        <div class="sm-card-head">
+          <h3>Text</h3>
+          @if (platforms().length > 1) {
+            <label class="wa-check"><input type="checkbox" [ngModel]="separate()" (ngModelChange)="separate.set($event)"> Different caption per platform</label>
+          }
+        </div>
+        <label class="wa-field"><span>Title (internal, not published)</span><input class="wa-input" [(ngModel)]="title" maxlength="191"></label>
+
+        @if (!splitCaptions()) {
+          <label class="wa-field" style="margin-top: 10px"><span>Caption</span>
+            <textarea class="wa-input" rows="6" maxlength="63206" [ngModel]="caption()" (ngModelChange)="caption.set($event)"></textarea></label>
+          <div class="count" [class.bad]="has('instagram') && withTags(caption()).length > 2200">{{ withTags(caption()).length }}@if (has('instagram')) { / 2200 on Instagram }</div>
+        } @else {
+          <div class="grid2" style="margin-top: 10px">
+            <label class="wa-field"><span><i class="bi bi-facebook sm-fb"></i> Facebook caption</span>
+              <textarea class="wa-input" rows="6" [ngModel]="fbCaption()" (ngModelChange)="fbCaption.set($event)"></textarea></label>
+            <label class="wa-field"><span><i class="bi bi-instagram"></i> Instagram caption</span>
+              <textarea class="wa-input" rows="6" maxlength="2200" [ngModel]="igCaption()" (ngModelChange)="igCaption.set($event)"></textarea>
+              <div class="count" [class.bad]="withTags(igCaption()).length > 2200">{{ withTags(igCaption()).length }} / 2200</div></label>
+          </div>
+        }
+        @if (postType() === 'story') { <small class="wa-muted">Stories are published without a caption: Meta does not accept one for stories.</small> }
+
+        <label class="wa-field" style="margin-top: 10px"><span>Hashtags</span>
+          <input class="wa-input" placeholder="Type a hashtag and press Enter" [(ngModel)]="tagInput"
+                 (keydown.enter)="addTag(); $event.preventDefault()" (blur)="addTag()"></label>
+        <div class="chips">
+          @for (t of hashtags(); track t) { <span>#{{ t }} <button type="button" (click)="removeTag(t)" [attr.aria-label]="'Remove #' + t"><i class="bi bi-x"></i></button></span> }
+        </div>
+
+        <div class="grid2" style="margin-top: 10px">
+          <label class="wa-field"><span>Website URL</span><input class="wa-input" type="url" placeholder="https://" [ngModel]="link()" (ngModelChange)="link.set($event)"></label>
+          <label class="wa-field"><span>First comment</span><input class="wa-input" maxlength="2200" placeholder="Posted right after publishing" [(ngModel)]="firstComment"></label>
+        </div>
+        @if (has('instagram') && link()) { <small class="wa-muted">Instagram captions do not make links clickable.</small> }
+
+        <details style="margin-top: 10px">
+          <summary class="wa-muted">Call to action</summary>
+          <div class="grid2" style="margin-top: 8px">
+            <label class="wa-field"><span>Button</span>
+              <select class="wa-input" [(ngModel)]="ctaType"><option value="">None</option>@for (c of ctas; track c) { <option [value]="c">{{ c.replace('_', ' ') }}</option> }</select></label>
+            <label class="wa-field"><span>Button link</span><input class="wa-input" type="url" [(ngModel)]="ctaLink"></label>
+          </div>
+          <small class="wa-muted">Saved with the post for your records. Meta's API adds call-to-action buttons to ads only, not to ordinary Page or Instagram posts, so the website URL above is what gets published.</small>
+        </details>
+      </section>
+
+      @if (problems().length) {
+        <div class="wa-alert" role="status"><i class="bi bi-info-circle"></i>
+          <ul class="hint">@for (p of problems(); track p) { <li>{{ p }}</li> }</ul></div>
+      }
+      @if (serverErrors().length) {
+        <div class="wa-alert red" role="alert"><i class="bi bi-exclamation-triangle"></i>
+          <ul class="hint">@for (p of serverErrors(); track p) { <li>{{ p }}</li> }</ul></div>
+      }
+
+      <div class="wa-card footer">
+        <button type="button" class="wa-btn" (click)="save('draft')" [disabled]="busy() || !canSave()"><i class="bi bi-save"></i> Save as draft</button>
+        @if (canPublish) {
+          <button type="button" class="wa-btn" (click)="dlg.show(scheduledAt)" [disabled]="busy() || !canSave()"><i class="bi bi-clock"></i> Schedule</button>
+          <button type="button" class="wa-btn primary" (click)="publishNow()" [disabled]="busy() || !canSave()"><i class="bi bi-send"></i> {{ busy() ? 'Working…' : 'Publish now' }}</button>
+        }
+      </div>
+    </div>
+
+    <!-- preview -->
+    <div>
+      <section class="wa-card sm-card sticky">
+        <div class="sm-card-head">
+          <h3>Preview</h3>
+          @if (platforms().length > 1) {
+            <div class="sm-seg" role="group" aria-label="Preview platform">
+              <button type="button" [class.on]="previewPlatform() === 'facebook'" (click)="previewOf.set('facebook')" aria-label="Facebook"><i class="bi bi-facebook"></i></button>
+              <button type="button" [class.on]="previewPlatform() === 'instagram'" (click)="previewOf.set('instagram')" aria-label="Instagram"><i class="bi bi-instagram"></i></button>
+            </div>
+          }
+        </div>
+        @if (platforms().length) {
+          <app-social-media-post-preview [platform]="previewPlatform()" [format]="postType()" [caption]="previewCaption()" [link]="link() || null" [media]="previewMedia()"
+            [name]="previewPlatform() === 'instagram' ? (account()?.instagram?.username ?? 'instagram') : (account()?.page_name ?? 'Your Page')"
+            [picture]="previewPlatform() === 'instagram' ? (account()?.instagram?.picture_url ?? null) : (account()?.page_picture_url ?? null)" />
+        } @else {
+          <p class="wa-muted">Choose Facebook, Instagram or both.</p>
+        }
+      </section>
+    </div>
+  </div>
+}
+
+<app-social-media-schedule-dialog #dlg [busy]="busy()" [minMinutes]="ctx.config()?.facebook_schedule_min_minutes ?? 10" [defaultTimezone]="ctx.timezone()" (confirmed)="save('schedule', $event)" />
