@@ -19,11 +19,13 @@ export class AuthBackground implements OnDestroy {
     const wide = window.innerWidth >= 900;
     const cover = Math.max(window.innerWidth / 1680, window.innerHeight / 944);
     // Wide screens (900px+): the 1680x944 design is stretched to fill the window exactly - width and height scaled
-    // separately - so the whole design (picture, card, brand, benefit cards) is always visible at full width, with no
-    // scrollbar, whatever the window's shape (e.g. DevTools docked at the bottom). Picture and layout use the same
+    // separately - so the whole design (picture, card, brand, benefit cards) is always visible at full width, whatever the
+    // window's shape; a window too short for it scrolls instead of squashing the layout. Picture and layout use the same
     // factors, so the glass patch stays behind the card.
     const kx = wide ? window.innerWidth / 1680 : cover;
-    const ky = wide ? window.innerHeight / 944 : cover;
+    // never squashed vertically: in a short window (DevTools docked, small laptop) the layout keeps the proportions of the
+    // width scale and the page scrolls instead (see .stage-host in styles.scss)
+    const ky = wide ? Math.max(window.innerHeight / 944, kx) : cover;
     const kc = wide ? Math.min(kx, ky) : cover;
     root.setProperty('--stage-k', String(kc));
     root.setProperty('--stage-kx', String(kx));

@@ -32,6 +32,9 @@
 /* Wide screens: the whole picture is shown at its own proportions, so nothing is cropped. A pale gradient fills any
    space left at the sides, and the picture's edges fade into it. */
 @media (min-width: 900px) {
+  /* as tall as the layout when the window is shorter than it: the page scrolls and the picture scrolls with it */
+  .auth-bg { bottom: auto; height: max(100%, var(--stage-h, 100%)); }
+
   /* behind the picture: a soft, blurred copy of the same picture stretched over the whole window, so a very wide / short
      window (where the sharp picture cannot reach the edges without being stretched) still reads as full width */
   .auth-bg::before {

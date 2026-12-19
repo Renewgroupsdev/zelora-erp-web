@@ -1030,6 +1030,16 @@ img, video {
   }
 }
 
+/* Wide screens: in a window shorter than the layout (DevTools docked, small laptop) the page scrolls instead of squashing */
+@media (min-width: 900px) {
+  .stage-host.stage-host.stage-host {
+    height: 100vh;
+    height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+}
+
 /* Wide screens: the layout is anchored at the top, like the picture */
 @media (min-width: 900px) {
   .auth-stage {
@@ -1271,4 +1281,80 @@ button.submit-locked {
   .ua-card .ua-item small { color: #fbbf24; }
   .ua-card .ua-item em { background: rgba(245, 158, 11, .25); color: #fde68a; }
   .ua-card .ua-more { color: #fbbf24; }
+}
+
+/*
+  Login on phones (Bootstrap "xs", under 576px): a real responsive card instead of the 1680x944 stage scaled down.
+  The card is full width (max 420px), keeps normal 16px text, 48px+ touch targets and scrolls when the keyboard opens.
+  Tablets and wide screens keep the stage layout above.
+*/
+@media (max-width: 575.98px) {
+  .stage-host.stage-host.stage-host:has(.auth-stage:not(.is-compact)) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 72px 16px 28px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  /* same scene as the tablet / desktop login: the picture covers the whole page, clipboard kept in view at the top left */
+  html:not(.auth-fit) .stage-host:has(.auth-stage:not(.is-compact)) .auth-bg { background: #edf3f9; }
+  html:not(.auth-fit) .stage-host:has(.auth-stage:not(.is-compact)) .auth-bg::after {
+    display: block;
+    background-position: 18% 0;
+    background-size: cover;
+  }
+  .stage-host:has(.auth-stage:not(.is-compact)) .auth-bg::before,
+  .stage-host:has(.auth-stage:not(.is-compact)) .auth-stage::before { display: none !important; }
+
+  .auth-stage:not(.is-compact) {
+    position: static;
+    width: 100%;
+    max-width: 420px;
+    height: auto;
+    margin: 0;
+    transform: none !important;
+  }
+
+  .auth-stage:not(.is-compact) .form-panel {
+    position: static;
+    width: 100% !important;
+    height: auto;
+  }
+
+  .auth-stage:not(.is-compact) .auth-card {
+    height: auto;
+    margin-top: 52px; /* room for the logo badge that overlaps the card's top edge */
+    padding: 64px 22px 20px !important;
+    border-radius: 30px; /* glass card exactly as on the tablet: its own frosted background, border and shadow */
+  }
+  .auth-stage:not(.is-compact) .auth-card > *:not(.auth-logo-block) { zoom: 1; }
+
+  .auth-stage:not(.is-compact) .auth-logo-block { top: -52px !important; }
+  .auth-stage:not(.is-compact) .logo-circle { width: 104px !important; height: 104px !important; }
+  .auth-stage:not(.is-compact) .auth-logo { width: 80px !important; height: 80px !important; }
+
+  .auth-stage:not(.is-compact) .welcome-text { font-size: 26px; }
+  .auth-stage:not(.is-compact) .welcome-subtext { font-size: 14px; margin-bottom: 18px; color: #4a5d6e; }
+
+  .auth-stage:not(.is-compact) .login-form .form-group { margin-bottom: 16px; }
+  .auth-stage:not(.is-compact) .form-label { font-size: 13.5px; color: #1c2f40; }
+  .auth-stage:not(.is-compact) .form-control {
+    min-height: 48px;
+    font-size: 16px; /* 16px stops iOS from zooming the page when a field is focused */
+  }
+  .auth-stage:not(.is-compact) .input-group-append { min-width: 44px; min-height: 44px; }
+  .auth-stage:not(.is-compact) .form-check-row { margin: 4px 0 18px; font-size: 14px; }
+  .auth-stage:not(.is-compact) .form-check-input { width: 20px; height: 20px; }
+  .auth-stage:not(.is-compact) .forgot-password-link { padding: 10px 0; }
+  .auth-stage:not(.is-compact) .submit-row { margin-top: 4px; }
+  .auth-stage:not(.is-compact) .btn-primary { min-height: 50px; font-size: 16px; }
+  .auth-stage:not(.is-compact) .auth-footer { margin-top: 16px; }
+
+  /* error / info messages no longer need the tight spacing of the fixed-height card */
+  .auth-stage:not(.is-compact) .auth-card:has(.alert-error, .alert-info-box) .auth-secure { display: block !important; }
 }
