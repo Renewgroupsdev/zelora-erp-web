@@ -195,6 +195,7 @@ export function branchFromApi(r: any): BranchRecord {
     latitude: r.latitude ?? null, longitude: r.longitude ?? null,
     geofenceRadiusM: r.geofence_radius_m ?? null, defaultGeofenceRadiusM: r.default_geofence_radius_m ?? undefined,
     employees: r.employees, customers: r.customers, monthlySales: r.monthly_sales,
+    createdAt: r.created_at ?? undefined,
   };
 }
 

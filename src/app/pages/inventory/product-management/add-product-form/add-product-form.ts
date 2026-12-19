@@ -3,7 +3,7 @@ import { Component, DestroyRef, Inject, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { InventoryService, PRODUCT_TYPES, ProductPayload, ProductRecord, ProductType } from '../../../../shared/common-services/inventory.service';
+import { InventoryService, PRODUCT_TYPES, PRODUCT_UNITS, ProductPayload, ProductRecord, ProductType, ProductUnit } from '../../../../shared/common-services/inventory.service';
 import { ToastService } from '../../../../shared/common-services/toast.service';
 import { catchError, combineLatest, map, debounceTime, distinctUntilChanged, filter, of, startWith, switchMap } from 'rxjs';
 import { ImagePick, ImagePicker } from '../../../../shared/components/image-picker/image-picker';
@@ -29,6 +29,7 @@ export class AddProductForm {
   readonly isEdit: boolean;
   readonly isSaving = signal(false);
   readonly productTypes = PRODUCT_TYPES;
+  readonly productUnits = PRODUCT_UNITS;
   readonly vendors: { id: number; name: string }[];
   /** Shown read-only when editing; new products get their code from the API on save. */
   readonly code: string;
@@ -38,6 +39,7 @@ export class AddProductForm {
     description: ['', Validators.maxLength(255)],
     hsnCode: ['', Validators.pattern(/^\d{4}(\d{2}(\d{2})?)?$/)],
     productType: [null as ProductType | null, Validators.required],
+    unit: ['Pcs' as ProductUnit, Validators.required],
     vendorId: [null as number | null, Validators.required],
     purchasePrice: [null as number | null, [Validators.required, Validators.min(0)]],
     marginPercent: [0, [Validators.required, Validators.min(0)]],
@@ -73,6 +75,7 @@ export class AddProductForm {
         description: product.description ?? '',
         hsnCode: product.hsn_code ?? '',
         productType: product.product_type ?? null,
+        unit: product.unit ?? 'Pcs',
         vendorId: product.vendor_id,
         purchasePrice: Number(product.purchase_price),
         marginPercent: Number(product.margin_percent),
@@ -142,6 +145,7 @@ export class AddProductForm {
       description: (raw.description ?? '').trim(),
       hsn_code: (raw.hsnCode ?? '').trim(),
       product_type: raw.productType as ProductType,
+      unit: (raw.unit ?? 'Pcs') as ProductUnit,
       vendor_id: Number(raw.vendorId),
       purchase_price: Number(raw.purchasePrice),
       margin_percent: Number(raw.marginPercent),

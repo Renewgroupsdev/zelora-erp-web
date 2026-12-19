@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { ToastService } from '../../../../../shared/common-services/toast.service';
 import { PurchaseService } from '../../../../../shared/common-services/purchase.service';
 import { CENTRAL_STORE_KEY, InwardLine, VendorNoteType, inr } from '../../../../../shared/models/purchase.model';
 import { PageLoader } from '../../../../../shared/components/page-loader/page-loader';
@@ -30,6 +31,7 @@ interface EditableLine extends InwardLine {
 export class GoodsInwardForm {
   private readonly dialogRef = inject(MatDialogRef<GoodsInwardForm>);
   private readonly dialog = inject(MatDialog);
+  private readonly toast = inject(ToastService);
   private readonly data = inject<{ orderId: string }>(MAT_DIALOG_DATA);
   readonly purchase = inject(PurchaseService);
   readonly inr = inr;
@@ -199,14 +201,16 @@ export class GoodsInwardForm {
     if ((damaged || short) && !this.raiseNote) this.raiseNote = true;
   }
 
-  /** Consumables need MFG + expiry dates on receipt; Miscellaneous items do not. */
+  /** Consumables need MFG + expiry dates on receipt. Miscellaneous items: MFG date only, no expiry. */
   needsDates(line: InwardLine): boolean {
     return (line.productType ?? 'Consumables') === 'Consumables';
   }
 
   /** A required date is missing on a line that is being received (red outline on the date box). */
   missingDate(line: InwardLine, field: 'mfgDate' | 'expiryDate'): boolean {
-    return this.submitted() && this.needsDates(line) && Number(line.receivedQty) > 0 && !line[field];
+    // MFG is required for every product; expiry only for consumables
+    const needed = field === 'mfgDate' || this.needsDates(line);
+    return this.submitted() && needed && Number(line.receivedQty) > 0 && !line[field];
   }
 
   /** − / + buttons of the qty cells (never below 0). */
@@ -234,12 +238,18 @@ export class GoodsInwardForm {
       return 'Selling price (from Product Management) is below the purchase rate after discount - update it in Product Management or check the rate.';
     }
     if (this.isDuplicateBatch(line)) return 'Same batch no already added for this product.';
-    if (Number(line.receivedQty) > 0 && this.needsDates(line)) {
-      if (!line.mfgDate && !line.expiryDate) return 'MFG and expiry dates are required for consumable products.';
-      if (!line.mfgDate) return 'MFG date is required for consumable products.';
-      if (!line.expiryDate) return 'Expiry date is required for consumable products.';
+    if (Number(line.receivedQty) > 0) {
+      if (this.needsDates(line)) {
+        if (!line.mfgDate && !line.expiryDate) return 'MFG and expiry dates are required for consumable products.';
+        if (!line.mfgDate) return 'MFG date is required for consumable products.';
+        if (!line.expiryDate) return 'Expiry date is required for consumable products.';
+      } else if (!line.mfgDate) {
+        return 'MFG date is required for miscellaneous products.';
+      }
     }
     if (line.mfgDate && line.mfgDate > this.today) return 'MFG date cannot be in the future.';
+    // Miscellaneous items carry a MFG date (required above) but no expiry: nothing more to validate.
+    if (!this.needsDates(line)) return null;
     if (line.expiryDate && line.mfgDate && line.expiryDate <= line.mfgDate) return 'Expiry must be after MFG.';
     if (line.expiryDate && line.expiryDate <= this.today) return 'Expiry date must be in the future.';
     return null;
@@ -262,9 +272,28 @@ export class GoodsInwardForm {
       || (this.raiseNote && !this.noteReason.trim());
   }
 
+  /** The first thing stopping the save, in the order the form is filled; null when it can be saved. */
+  private firstProblem(): string | null {
+    if (!this.vendorInvoiceNo.trim()) return 'Enter the Bill Ref No (vendor invoice).';
+    if (!this.summary().received) return 'Nothing received yet. Scan or enter the received quantity of at least one product.';
+    for (const line of this.lines()) {
+      const error = this.lineError(line);
+      if (error) return `${line.productName}: ${error}`;
+    }
+    const bill = this.billError();
+    if (bill) return bill;
+    if (this.raiseNote && !this.noteReason.trim()) return 'Enter the reason for the Credit / Debit Note.';
+    return null;
+  }
+
   async save(): Promise<void> {
     this.submitted.set(true);
-    if (this.formInvalid || this.saving()) return;
+    if (this.saving()) return;
+    const problem = this.firstProblem();
+    if (problem) {
+      this.toast.warning('Cannot save the inward yet', problem);
+      return;
+    }
 
     this.saving.set(true);
     const inward = await this.purchase.recordInward({
@@ -280,7 +309,7 @@ export class GoodsInwardForm {
       lines: this.lines()
         .filter(l => Number(l.receivedQty) > 0)
         .map(l => ({
-          productId: l.productId, batchNo: (l.batchNo || '').trim().toUpperCase(), mfgDate: l.mfgDate, expiryDate: l.expiryDate,
+          productId: l.productId, batchNo: (l.batchNo || '').trim().toUpperCase(), mfgDate: l.mfgDate, expiryDate: this.needsDates(l) ? l.expiryDate : null,
           receivedQty: Number(l.receivedQty), damagedQty: Number(l.damagedQty) || 0, freeQty: Number(l.freeQty) || 0,
           unitPrice: Number(l.unitPrice), discountPercent: Number(l.discountPercent) || 0,
           sellingPrice: l.sellingPrice === null || String(l.sellingPrice) === '' ? null : Number(l.sellingPrice),

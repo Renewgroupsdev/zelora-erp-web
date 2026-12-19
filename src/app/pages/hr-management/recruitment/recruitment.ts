@@ -12,7 +12,7 @@ import { CommonTableCard } from '../../../shared/components/common-table-card/co
 import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { DetailCardData, FilterOption, QuickAction, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { CANDIDATE_STAGES } from '../../../shared/models/hr.model';
-import { displayDate, inr } from '../../../shared/utils/format.util';
+import { displayDate, displayDateTime, inr } from '../../../shared/utils/format.util';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { HrListBase } from '../hr-list-base';
 import { CandidateProcess } from './candidate-process/candidate-process';
@@ -29,38 +29,41 @@ type View = 'requests' | 'vacancies' | 'candidates';
 
 const VIEW_COLUMNS: Record<View, TableColumn[]> = {
   requests: [
-    { key: 'requestNo', header: 'Request No', width: '10%' },
-    { key: 'designation', header: 'Designation', width: '15%' },
-    { key: 'branch', header: 'Branch', type: 'branch', width: '10%' },
-    { key: 'department', header: 'Department', width: '10%' },
-    { key: 'positions', header: 'Positions', width: '7%' },
-    { key: 'budget', header: 'Budget / month', width: '13%' },
-    { key: 'total', header: 'Monthly Total', width: '10%' },
-    { key: 'requestedBy', header: 'Requested By', width: '10%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '8%' },
-    { key: 'actions', header: 'Action', type: 'quickActions', width: '7%', sortable: false },
+    { key: 'requestNo', header: 'Request No', width: '9%' },
+    { key: 'designation', header: 'Designation', width: '13%' },
+    { key: 'branch', header: 'Branch', type: 'branch', width: '9%' },
+    { key: 'department', header: 'Department', width: '9%' },
+    { key: 'positions', header: 'Positions', width: '6%' },
+    { key: 'budget', header: 'Budget / month', width: '11%' },
+    { key: 'total', header: 'Monthly Total', width: '9%' },
+    { key: 'requestedBy', header: 'Requested By', width: '9%' },
+    { key: 'status', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'createdAt', header: 'Created At', width: '10%' },
+    { key: 'actions', header: 'Action', type: 'quickActions', width: '8%', sortable: false },
   ],
   vacancies: [
-    { key: 'requestNo', header: 'Vacancy', width: '10%' },
-    { key: 'designation', header: 'Designation', width: '15%' },
-    { key: 'branch', header: 'Branch', type: 'branch', width: '10%' },
-    { key: 'filled', header: 'Hired / Positions', width: '10%' },
-    { key: 'applicants', header: 'Applicants', width: '8%' },
-    { key: 'portals', header: 'Posted On', width: '16%' },
-    { key: 'budget', header: 'Budget / month', width: '13%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '8%' },
+    { key: 'requestNo', header: 'Vacancy', width: '9%' },
+    { key: 'designation', header: 'Designation', width: '13%' },
+    { key: 'branch', header: 'Branch', type: 'branch', width: '9%' },
+    { key: 'filled', header: 'Hired / Positions', width: '9%' },
+    { key: 'applicants', header: 'Applicants', width: '7%' },
+    { key: 'portals', header: 'Posted On', width: '14%' },
+    { key: 'budget', header: 'Budget / month', width: '11%' },
+    { key: 'status', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'createdAt', header: 'Created At', width: '10%' },
     { key: 'actions', header: 'Action', type: 'quickActions', width: '10%', sortable: false },
   ],
   candidates: [
-    { key: 'name', header: 'Candidate', width: '14%' },
-    { key: 'vacancy', header: 'Applied For', width: '16%' },
-    { key: 'source', header: 'Source', width: '8%' },
+    { key: 'name', header: 'Candidate', width: '12%' },
+    { key: 'vacancy', header: 'Applied For', width: '14%' },
+    { key: 'source', header: 'Source', width: '7%' },
     { key: 'experience', header: 'Exp', width: '6%' },
-    { key: 'expected', header: 'Expected CTC', width: '10%' },
-    { key: 'location', header: 'Location', width: '9%' },
-    { key: 'appliedAt', header: 'Applied', width: '9%' },
-    { key: 'rating', header: 'Rating', width: '7%' },
-    { key: 'status', header: 'Stage', type: 'badge', width: '8%' },
+    { key: 'expected', header: 'Expected CTC', width: '9%' },
+    { key: 'location', header: 'Location', width: '8%' },
+    { key: 'appliedAt', header: 'Applied', width: '8%' },
+    { key: 'rating', header: 'Rating', width: '6%' },
+    { key: 'status', header: 'Stage', type: 'badge', width: '7%' },
+    { key: 'createdAt', header: 'Created At', width: '10%' },
     { key: 'actions', header: 'Action', type: 'quickActions', width: '10%', sortable: false },
   ],
 };
@@ -272,6 +275,7 @@ export class Recruitment extends HrListBase implements OnInit {
         expected: inr(c.expectedCtc), __expected: c.expectedCtc,
         location: c.location,
         appliedAt: displayDate(c.appliedAt), __appliedAt: c.appliedAt,
+        createdAt: displayDateTime(c.createdAt), __createdAt: c.createdAt ?? '',
         rating: c.rating ? '★'.repeat(c.rating) : '-', __rating: c.rating,
         status: c.stage,
         // A hired candidate is done: only view (hiring process) and the offer letter stay - no resume, add-employee or open-vacancy.
@@ -309,7 +313,9 @@ export class Recruitment extends HrListBase implements OnInit {
         budget: `${inr(m.budgetMin)} - ${inr(m.budgetMax)}`, __budget: m.budgetMax,
         total: inr(m.budgetMax * m.positions), __total: m.budgetMax * m.positions,
         requestedBy: m.requestedBy,
+        createdAt: displayDateTime(m.requestedAt),
         __requestedAt: m.requestedAt,
+        __createdAt: m.requestedAt,
         status: view === 'requests' ? m.status : (m.vacancyStatus ?? 'Open'),
         actions,
       };

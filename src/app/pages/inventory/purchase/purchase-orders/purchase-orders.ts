@@ -6,6 +6,7 @@ import { CommonFilterCard } from '../../../../shared/components/common-filter-ca
 import { CommonTableCard } from '../../../../shared/components/common-table-card/common-table-card';
 import { DetailCardData, FilterOption, QuickAction, TableColumn, TableRow } from '../../../../shared/models/common-components.model';
 import { displayDate, inr, lineTotals } from '../../../../shared/models/purchase.model';
+import { displayDateTime } from '../../../../shared/utils/format.util';
 import { GoodsInwardForm } from '../goods-inward/goods-inward-form/goods-inward-form';
 import { PurchaseCollection, PurchaseListBase } from '../purchase-list-base';
 import { PurchaseTabs } from '../purchase-tabs/purchase-tabs';
@@ -30,15 +31,16 @@ export class PurchaseOrders extends PurchaseListBase {
   ]);
 
   columns: TableColumn[] = [
-    { key: 'poNo', header: 'PO No', width: '10%' },
-    { key: 'invoiceNo', header: 'Invoice No', width: '10%' },
-    { key: 'branch', header: 'Branch', type: 'branch', width: '10%' },
-    { key: 'vendor', header: 'Vendor', width: '15%' },
-    { key: 'orderedAt', header: 'PO Date', width: '9%' },
-    { key: 'expectedAt', header: 'Expected', width: '9%' },
-    { key: 'amount', header: 'Amount', width: '10%' },
-    { key: 'qty', header: 'Ordered / Received / Pending', width: '12%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '9%' },
+    { key: 'poNo', header: 'PO No', width: '9%' },
+    { key: 'invoiceNo', header: 'Invoice No', width: '9%' },
+    { key: 'branch', header: 'Branch', type: 'branch', width: '9%' },
+    { key: 'vendor', header: 'Vendor', width: '13%' },
+    { key: 'orderedAt', header: 'PO Date', width: '8%' },
+    { key: 'expectedAt', header: 'Expected', width: '8%' },
+    { key: 'amount', header: 'Amount', width: '9%' },
+    { key: 'qty', header: 'Ordered / Received / Pending', width: '11%' },
+    { key: 'status', header: 'Status', type: 'badge', width: '8%' },
+    { key: 'createdAt', header: 'Created At', type: 'text', width: '9%' },
     { key: 'actions', header: 'Action', type: 'quickActions', width: '8%', sortable: false },
   ];
 
@@ -82,6 +84,8 @@ export class PurchaseOrders extends PurchaseListBase {
         vendor: o.vendorName,
         orderedAt: displayDate(o.orderedAt),
         __orderedAt: o.orderedAt,
+        createdAt: displayDateTime(o.createdAt),
+        __createdAt: o.createdAt,
         expectedAt: displayDate(o.expectedAt),
         __expectedAt: o.expectedAt ?? '',
         amount: inr(total),

@@ -24,6 +24,7 @@ export interface Customer {
   segment: CustomerSegment;
   status: CustomerStatus;
   member_since: string | null;
+  created_at?: string | null;
   /** Consultation appointments + completed treatment sittings. */
   visits: number;
   last_visit: string | null;

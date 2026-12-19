@@ -1,3 +1,4 @@
+import { FileDrop } from '../../../../shared/components/file-drop/file-drop';
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -42,7 +43,7 @@ const MAX_FILE_MB = 4;
 @Component({
   selector: 'app-low-stock-order-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule],
+  imports: [CommonModule, FormsModule, MatDialogModule, FileDrop],
   templateUrl: './low-stock-order-form.html',
   styleUrls: ['../../../../shared/styles/erp-dialog.scss', './low-stock-order-form.scss'],
 })
@@ -214,15 +215,11 @@ export class LowStockOrderForm {
 
   closeProforma(): void {
     this.proforma.set(null);
-    this.pfDragging.set(false);
   }
 
   patchProforma(patch: Partial<ProformaDraft>): void {
     this.proforma.update(d => (d ? { ...d, ...patch, error: '' } : d));
   }
-
-  /** True while a file is dragged over the drop zone. */
-  readonly pfDragging = signal(false);
 
   pickProformaFile(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -231,26 +228,7 @@ export class LowStockOrderForm {
     if (file) this.setProformaFile(file);
   }
 
-  onProformaDragOver(event: DragEvent): void {
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-    this.pfDragging.set(true);
-  }
-
-  onProformaDragLeave(event: DragEvent): void {
-    // leaving for a child element of the zone is not leaving the zone
-    const to = event.relatedTarget as Node | null;
-    if (!to || !(event.currentTarget as HTMLElement).contains(to)) this.pfDragging.set(false);
-  }
-
-  onProformaDrop(event: DragEvent): void {
-    event.preventDefault();
-    this.pfDragging.set(false);
-    const file = event.dataTransfer?.files?.[0];
-    if (file) this.setProformaFile(file);
-  }
-
-  private setProformaFile(file: File): void {
+  setProformaFile(file: File): void {
     if (!FILE_TYPES.includes(file.type)) return void this.proforma.update(d => (d ? { ...d, error: 'Attach a PDF, JPG, PNG or WEBP file.' } : d));
     if (file.size > MAX_FILE_MB * 1024 * 1024) return void this.proforma.update(d => (d ? { ...d, error: `The file must be ${MAX_FILE_MB} MB or smaller.` } : d));
     this.patchProforma({ file });

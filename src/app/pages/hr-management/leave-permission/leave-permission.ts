@@ -11,7 +11,7 @@ import { CommonTableCard } from '../../../shared/components/common-table-card/co
 import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { DetailCardData, QuickAction, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { LEAVE_QUOTA, LeaveType } from '../../../shared/models/hr.model';
-import { displayDate } from '../../../shared/utils/format.util';
+import { displayDate, displayDateTime } from '../../../shared/utils/format.util';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { HrListBase } from '../hr-list-base';
 import { LeaveForm } from './leave-form/leave-form';
@@ -23,28 +23,30 @@ import { hrSuccess } from '../hr-alert';
 type View = 'Leave' | 'Permission' | 'Notice' | 'Balance';
 
 const REQUEST_COLUMNS: TableColumn[] = [
-  { key: 'requestNo', header: 'Request No', width: '10%' },
-  { key: 'employee', header: 'Employee', width: '15%' },
-  { key: 'branch', header: 'Branch', type: 'branch', width: '10%' },
-  { key: 'type', header: 'Type', width: '11%' },
-  { key: 'from', header: 'From', width: '9%' },
-  { key: 'to', header: 'To', width: '9%' },
+  { key: 'requestNo', header: 'Request No', width: '9%' },
+  { key: 'employee', header: 'Employee', width: '13%' },
+  { key: 'branch', header: 'Branch', type: 'branch', width: '9%' },
+  { key: 'type', header: 'Type', width: '10%' },
+  { key: 'from', header: 'From', width: '8%' },
+  { key: 'to', header: 'To', width: '8%' },
   { key: 'duration', header: 'Duration', width: '7%' },
-  { key: 'reason', header: 'Reason', width: '14%' },
-  { key: 'status', header: 'Status', type: 'badge', width: '8%' },
+  { key: 'reason', header: 'Reason', width: '12%' },
+  { key: 'status', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'createdAt', header: 'Created At', width: '10%' },
   { key: 'actions', header: 'Action', type: 'quickActions', width: '7%', sortable: false },
 ];
 
 const NOTICE_COLUMNS: TableColumn[] = [
-  { key: 'requestNo', header: 'Request No', width: '9%' },
-  { key: 'employee', header: 'Employee', width: '15%' },
-  { key: 'branch', header: 'Branch', type: 'branch', width: '11%' },
-  { key: 'type', header: 'Type', width: '9%' },
-  { key: 'from', header: 'Notice Date', width: '10%' },
-  { key: 'to', header: 'Last Working Day', width: '11%' },
-  { key: 'duration', header: 'Notice Period', width: '8%' },
-  { key: 'reason', header: 'Reason', width: '15%' },
-  { key: 'status', header: 'Status', type: 'badge', width: '8%' },
+  { key: 'requestNo', header: 'Request No', width: '8%' },
+  { key: 'employee', header: 'Employee', width: '13%' },
+  { key: 'branch', header: 'Branch', type: 'branch', width: '9%' },
+  { key: 'type', header: 'Type', width: '8%' },
+  { key: 'from', header: 'Notice Date', width: '9%' },
+  { key: 'to', header: 'Last Working Day', width: '10%' },
+  { key: 'duration', header: 'Notice Period', width: '7%' },
+  { key: 'reason', header: 'Reason', width: '12%' },
+  { key: 'status', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'createdAt', header: 'Created At', width: '10%' },
   { key: 'actions', header: 'Action', type: 'quickActions', width: '6%', sortable: false },
 ];
 
@@ -179,7 +181,9 @@ export class LeavePermission extends HrListBase implements OnInit {
         __duration: days,
         reason: l.reviewRemarks ? `${l.reason} · HR: ${l.reviewRemarks}` : l.reason,
         status: l.status,
+        createdAt: displayDateTime(l.appliedAt),
         __appliedAt: l.appliedAt,
+        __createdAt: l.appliedAt,
         actions,
       };
     });
@@ -212,6 +216,7 @@ export class LeavePermission extends HrListBase implements OnInit {
         __duration: days,
         reason: r.reviewRemarks ? `${r.reason} · ${r.reviewRemarks}` : r.reason,
         status: r.status,
+        createdAt: displayDateTime(r.appliedAt), __createdAt: r.appliedAt ?? '',
         actions,
       };
     });

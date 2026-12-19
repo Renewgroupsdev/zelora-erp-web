@@ -4,6 +4,7 @@ import Swal from 'sweetalert2';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { BranchOptionsService, parseUnitKey, unitKey } from '../../../shared/common-services/branch-options.service';
 import { FormsModule } from '@angular/forms';
+import { SearchSelect, SelectOption } from '../../../shared/components/search-select/search-select';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { Observable, Subscription, finalize } from 'rxjs';
 import { ApiDataService } from '../../../core/http/api.service';
@@ -81,7 +82,7 @@ interface FreeDoctor {
 @Component({
   selector: 'app-new-appointment-dialog',
   standalone: true,
-  imports: [PhoneInput, CommonModule, FormsModule, MatDialogModule],
+  imports: [PhoneInput, CommonModule, FormsModule, MatDialogModule, SearchSelect],
   templateUrl: './new-appointment-dialog.html',
   styleUrls: ['../../../shared/styles/erp-dialog.scss', './new-appointment-dialog.scss'],
 })
@@ -103,6 +104,7 @@ export class NewAppointmentDialog implements OnInit {
   readonly hasBranches = computed(() => this.branches().some(b => b.type === 'branch'));
   readonly hasFranchises = computed(() => this.branches().some(b => b.type === 'franchise'));
   readonly unitList = computed(() => this.branches().filter(b => b.type === this.unitType()));
+  readonly unitChoices = computed<SelectOption[]>(() => this.unitList().map(b => ({ value: b.key, label: b.name })));
 
   /** The login's own branch / franchise ('' = none, e.g. a super admin): picked by default. */
   readonly ownUnitKey = computed(() => {

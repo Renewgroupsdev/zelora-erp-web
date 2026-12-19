@@ -74,6 +74,7 @@ export interface CallLog {
   disposed_at?: string | null;
   notes?: string | null;
   recording_url?: string | null;
+  created_at?: string | null;
 }
 
 export interface AgentState {
@@ -215,6 +216,7 @@ export interface FollowUpLead {
   id: number;
   name: string;
   updated_at?: string | null;
+  created_at?: string | null;
   mobile_no: string;
   gender: string | null;
   reason: string | null;

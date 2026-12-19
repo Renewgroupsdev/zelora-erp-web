@@ -32,6 +32,8 @@ export interface BranchRecord {
   employees?: number;
   customers?: number;
   monthlySales?: number;
+  /** ISO created timestamp from the API. */
+  createdAt?: string;
 }
 
 export type FranchiseStatus = 'Active' | 'Pending' | 'Inactive';
@@ -73,6 +75,8 @@ export interface FranchiseRecord {
   renewShareTotal?: number;
   invoicesCount?: number;
   paidCount?: number;
+  /** ISO created timestamp from the API. */
+  createdAt?: string;
   /** Stock value held at the partner outlet (reported by the franchise). */
   inventoryValue?: number;
   /** Storefront photo (downscaled data URL) shown on the details page. */

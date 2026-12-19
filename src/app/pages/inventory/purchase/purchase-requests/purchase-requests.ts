@@ -31,16 +31,17 @@ export class PurchaseRequests extends PurchaseListBase {
   ]);
 
   columns: TableColumn[] = [
-    { key: 'requestNo', header: 'Request No', width: '11%' },
+    { key: 'requestNo', header: 'Request No', width: '10%' },
     { key: 'branch', header: 'Branch', type: 'branch', width: '11%' },
-    { key: 'vendor', header: 'Vendor', width: '15%' },
-    { key: 'items', header: 'Items', width: '6%' },
-    { key: 'amount', header: 'Est. Amount', width: '10%' },
-    { key: 'requestedBy', header: 'Requested By', width: '11%' },
-    { key: 'requestedAt', header: 'Requested On', width: '10%' },
+    { key: 'vendor', header: 'Vendor', width: '13%' },
+    { key: 'items', header: 'Items', width: '5%' },
+    { key: 'amount', header: 'Est. Amount', width: '9%' },
+    { key: 'requestedBy', header: 'Requested By', width: '10%' },
+    { key: 'requestedAt', header: 'Requested On', width: '9%' },
+    { key: 'poDate', header: 'PO Date', width: '9%' },
     { key: 'priority', header: 'Priority', type: 'badge', width: '7%' },
     { key: 'status', header: 'Status', type: 'badge', width: '8%' },
-    { key: 'actions', header: 'Action', type: 'quickActions', width: '11%', sortable: false },
+    { key: 'actions', header: 'Action', type: 'quickActions', width: '9%', sortable: false },
   ];
 
   override sortActive = ''; // API order = updated_at desc: new / edited rows lead
@@ -75,6 +76,8 @@ export class PurchaseRequests extends PurchaseListBase {
         requestedBy: r.requestedBy,
         requestedAt: displayDate(r.requestedAt),
         __requestedAt: r.requestedAt,
+        poDate: r.requiredBy ? displayDate(r.requiredBy) : '-',
+        __poDate: r.requiredBy ?? '',
         priority: r.priority,
         status: r.status,
         actions,
@@ -106,7 +109,7 @@ export class PurchaseRequests extends PurchaseListBase {
         // Approving raises one PO per vendor - show every generated invoice, one after the other.
         if (result?.action === 'approved') {
           const ids = (result.orders?.length ? result.orders : result.order ? [result.order] : []).map(o => o.id);
-          void this.openInvoices(ids);
+          if (ids.length) void this.openInvoices(ids);
         }
       });
   }

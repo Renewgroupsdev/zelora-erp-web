@@ -30,7 +30,7 @@ import { FlowLead, FollowUpEntry } from '../../shared/common-services/crm-flow.s
 import { LeadProfileDialog, LeadProfileDialogResult } from '../../shared/components/lead-profile-dialog/lead-profile-dialog';
 import { TelephonyService } from '../../core/telephony/telephony.service';
 import { FollowUpLead, FollowUpSummary, NillCardVisit } from '../../core/telephony/telephony.models';
-import { displayDate, inr, to12Hour } from '../../shared/utils/format.util';
+import { displayDate, displayDateTime, inr, to12Hour } from '../../shared/utils/format.util';
 import { ApiDataService } from '../../core/http/api.service';
 import { ApiRoutesConstants } from '../../shared/common-services/api-route-constants';
 import { AuthService } from '../../core/auth/auth.service';
@@ -120,17 +120,18 @@ export class Followups implements OnInit, OnDestroy {
   private readonly FOLLOW_UP_TYPE_LABELS = ['General', 'Cool', 'Hot'];
 
   columns: TableColumn[] = [
-    { key: 'lead', header: 'Name', type: 'lead', width: '13%' },
-    { key: 'contact', header: 'Contact', type: 'text', width: '9%' },
+    { key: 'lead', header: 'Name', type: 'lead', width: '11%' },
+    { key: 'contact', header: 'Contact', type: 'text', width: '8%' },
     { key: 'gender', header: 'Gender', type: 'text', width: '5%' },
     { key: 'source', header: 'Source', type: 'text', width: '7%' },
-    { key: 'service_category', header: 'Service Category', type: 'text', width: '10%' },
-    { key: 'telecaller', header: 'Telecaller Assigned', type: 'avatarGroup', sortable: false, width: '9%' },
-    { key: 'service_request', header: 'Service Request', type: 'text', width: '9%' },
-    { key: 'followup_count', header: 'Follow-Up Count', type: 'text', width: '6%' },
+    { key: 'service_category', header: 'Service Category', type: 'text', width: '9%' },
+    { key: 'telecaller', header: 'Telecaller Assigned', type: 'avatarGroup', sortable: false, width: '8%' },
+    { key: 'service_request', header: 'Service Request', type: 'text', width: '8%' },
+    { key: 'followup_count', header: 'Follow-Up Count', type: 'text', width: '5%' },
     { key: 'follow_up_date', header: 'Follow-Up Date', type: 'text', width: '8%' },
-    { key: 'branch', header: 'Branch', type: 'branch', width: '9%' },
+    { key: 'branch', header: 'Branch', type: 'branch', width: '8%' },
     { key: 'follow_up_type_label', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'created_at', header: 'Created At', type: 'text', width: '8%' },
     { key: 'action', header: 'Action', type: 'quickActions', sortable: false, width: '8%' },
   ];
 
@@ -270,6 +271,8 @@ export class Followups implements OnInit, OnDestroy {
         ? this.formatDateTime(lead.next_follow_up_at)
         : (callLog.length ? callLog[callLog.length - 1].dateTime : ''),
       branch: lead.branch_name ?? '',
+      created_at: displayDateTime(lead.created_at),
+      __created_at: lead.created_at ?? '',
       telecaller: callers,
       assignedToId: lead.assigned_to ?? 0,
       branchKey: lead.branch_type && lead.branch_id ? `${lead.branch_type}:${lead.branch_id}` : '',
@@ -689,6 +692,11 @@ export class Followups implements OnInit, OnDestroy {
 
   private getSortableValue(row: TableRow, key: string): string | number {
     const value = row[key];
+
+    if (key === 'created_at') {
+      const timestamp = row['__created_at'] ? new Date(String(row['__created_at'])).getTime() : NaN;
+      return Number.isNaN(timestamp) ? 0 : timestamp;
+    }
 
     if (key === 'updated_at') {
       const timestamp = value ? new Date(String(value)).getTime() : NaN;

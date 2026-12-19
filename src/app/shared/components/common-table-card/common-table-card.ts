@@ -21,6 +21,8 @@ const STATUS_MAP: Record<string, 'green' | 'orange' | 'red' | 'gray' | 'blue'> =
   'partially received': 'orange', partial: 'orange', open: 'orange', 'debit note': 'orange',
   rejected: 'red', urgent: 'red', 'low stock': 'red', 'out of stock': 'red',
   ordered: 'blue', 'credit note': 'blue',
+  // Priority
+  high: 'red', normal: 'blue', low: 'green',
   // Call Center
   connected: 'green', answered: 'green', missed: 'red', 'no answer': 'red', busy: 'red', ringing: 'orange', initiated: 'orange', hold: 'orange', waiting: 'orange',
   // Telecaller presence

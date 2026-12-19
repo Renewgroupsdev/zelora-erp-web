@@ -238,14 +238,8 @@
                                 <button type="button" class="pf-file-remove" (click)="clearProformaFile()" aria-label="Remove file" title="Remove file"><i class="bi bi-trash3"></i></button>
                               </div>
                             } @else {
-                              <label class="pf-drop" [class.dragging]="pfDragging()"
-                                     (dragover)="onProformaDragOver($event)" (dragleave)="onProformaDragLeave($event)" (drop)="onProformaDrop($event)">
-                                <span class="pf-drop-icon"><i class="bi bi-cloud-arrow-up-fill"></i></span>
-                                <strong>{{ pfDragging() ? 'Drop the file here' : 'Drag & drop the proforma' }}</strong>
-                                <span>or <u>browse</u> from your computer</span>
-                                <small>PDF, JPG, PNG or WEBP · up to 4 MB</small>
-                                <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" (change)="pickProformaFile($event)" hidden />
-                              </label>
+                              <app-file-drop title="Drag & drop the proforma" accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                             hint="PDF, JPG, PNG or WEBP · up to 4 MB" (picked)="setProformaFile($event[0])" />
                             }
                           </div>
                         </div>

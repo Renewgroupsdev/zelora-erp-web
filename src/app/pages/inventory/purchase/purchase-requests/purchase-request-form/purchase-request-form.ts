@@ -306,6 +306,7 @@ export class PurchaseRequestForm {
 
   removeItem(index: number): void {
     if (this.items.length > 1) this.items.removeAt(index);
+    else this.items.at(index).reset({ productId: null, qty: 1 }); // last row: clear it, keep one empty row
   }
 
   isTaken(productId: string, index: number): boolean {

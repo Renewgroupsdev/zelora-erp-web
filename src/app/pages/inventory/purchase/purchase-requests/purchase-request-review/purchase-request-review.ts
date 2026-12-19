@@ -1,3 +1,4 @@
+import { FileDrop } from '../../../../../shared/components/file-drop/file-drop';
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -41,7 +42,7 @@ export interface ReviewResult {
 @Component({
   selector: 'app-purchase-request-review',
   standalone: true,
-  imports: [CanActionDirective, CommonModule, FormsModule, MatDialogModule],
+  imports: [CanActionDirective, CommonModule, FormsModule, MatDialogModule, FileDrop],
   templateUrl: './purchase-request-review.html',
   styleUrls: ['../../../../../shared/styles/erp-dialog.scss', './purchase-request-review.scss'],
 })
@@ -53,7 +54,11 @@ export class PurchaseRequestReview {
   readonly purchase = inject(PurchaseService);
 
   readonly request = computed(() => this.purchase.requests().find(r => r.id === this.data.requestId)!);
-  readonly totals = computed(() => lineTotals(this.request().items));
+  /** Lines still to buy from a vendor: units already sent from stock are taken off (a fully covered line drops out). */
+  readonly orderItems = computed(() => this.request().items
+    .map(i => ({ ...i, requestedQty: Math.max(0, i.requestedQty - (i.stockSentQty ?? 0)) }))
+    .filter(i => i.requestedQty > 0));
+  readonly totals = computed(() => lineTotals(this.orderItems()));
   readonly canReview = computed(() => this.request().status === 'Pending' && this.purchase.canApproveRequests());
   readonly displayDate = displayDate;
 
@@ -76,7 +81,7 @@ export class PurchaseRequestReview {
 
   /** Every vendor's price for each product, least landed price first. */
   readonly offers = computed<Record<string, VendorOffer[]>>(() => {
-    const items = this.request().items;
+    const items = this.orderItems();
     const validQuotes = this.quotes().filter(q => !q.expired);
     const names = new Map<number, string>();
     this.purchase.vendors().forEach(v => names.set(v.id, v.name));
@@ -128,7 +133,7 @@ export class PurchaseRequestReview {
 
   /** % of the chosen price against the request price. */
   delta(productId: string): number {
-    const item = this.request().items.find(i => i.productId === productId);
+    const item = this.orderItems().find(i => i.productId === productId);
     const o = this.offer(productId);
     return item && o && item.unitPrice > 0 ? ((o.price - item.unitPrice) / item.unitPrice) * 100 : 0;
   }
@@ -142,7 +147,7 @@ export class PurchaseRequestReview {
   /** Totals of the order at the chosen prices. */
   readonly orderTotals = computed(() => {
     let sub = 0, gst = 0;
-    for (const item of this.request().items) {
+    for (const item of this.orderItems()) {
       const o = this.offer(item.productId);
       const price = o ? o.price : item.unitPrice;
       const rate = o ? o.gst : item.gstPercent;
@@ -155,7 +160,7 @@ export class PurchaseRequestReview {
   /** The purchase orders the approval will raise (one per chosen vendor). */
   readonly poGroups = computed<PoGroup[]>(() => {
     const map = new Map<number, PoGroup>();
-    for (const item of this.request().items) {
+    for (const item of this.orderItems()) {
       const o = this.offer(item.productId);
       if (!o) continue;
       const g = map.get(o.vendorId) ?? { vendorId: o.vendorId, vendorName: o.vendorName, products: [], total: 0, quoted: 0 };
@@ -167,7 +172,7 @@ export class PurchaseRequestReview {
     return [...map.values()];
   });
 
-  readonly allChosen = computed(() => this.request().items.every(i => !!this.lineVendor()[i.productId]));
+  readonly allChosen = computed(() => this.orderItems().every(i => !!this.lineVendor()[i.productId]));
 
   constructor() {
     // On-hand qty shown per line; stock is not part of the Purchase Requests tab load.
@@ -188,7 +193,7 @@ export class PurchaseRequestReview {
   /** Every product without a vendor yet gets its least-price vendor. */
   private preselect(): void {
     const current = { ...this.lineVendor() };
-    for (const item of this.request().items) {
+    for (const item of this.orderItems()) {
       if (!current[item.productId]) current[item.productId] = this.offers()[item.productId]?.[0]?.vendorId ?? null;
     }
     this.lineVendor.set(current);
@@ -205,7 +210,7 @@ export class PurchaseRequestReview {
   /** Each product back to its least-price vendor. */
   useLeastPrices(): void {
     const next: Record<string, number | null> = {};
-    for (const item of this.request().items) next[item.productId] = this.offers()[item.productId]?.[0]?.vendorId ?? null;
+    for (const item of this.orderItems()) next[item.productId] = this.offers()[item.productId]?.[0]?.vendorId ?? null;
     this.lineVendor.set(next);
     this.closeRowProforma();
   }
@@ -224,7 +229,6 @@ export class PurchaseRequestReview {
   readonly today = new Date().toISOString().slice(0, 10);
   /** Product whose row shows the proforma panel (null = closed). */
   readonly proformaRow = signal<string | null>(null);
-  readonly pfDragging = signal(false);
   readonly quoteSaving = signal(false);
   readonly quoteError = signal('');
   readonly quoteFileName = signal('');
@@ -253,7 +257,7 @@ export class PurchaseRequestReview {
   pfProducts(): PurchaseLineItem[] {
     const p = this.proformaRow();
     const v = this.pfVendorId();
-    const items = this.request().items;
+    const items = this.orderItems();
     return items.filter(i => i.productId === p).concat(items.filter(i => i.productId !== p && v !== null && this.lineVendor()[i.productId] === v));
   }
 
@@ -261,7 +265,6 @@ export class PurchaseRequestReview {
   openRowProforma(productId: string): void {
     if (!this.lineVendor()[productId]) return void this.vendorErrors.set(true);
     this.proformaRow.set(productId);
-    this.pfDragging.set(false);
     this.quoteError.set('');
     this.setQuoteFile(null);
     this.quoteForm = {
@@ -273,7 +276,6 @@ export class PurchaseRequestReview {
 
   closeRowProforma(): void {
     this.proformaRow.set(null);
-    this.pfDragging.set(false);
   }
 
   onQuoteFile(event: Event): void {
@@ -283,30 +285,12 @@ export class PurchaseRequestReview {
     if (file) this.setQuoteFile(file);
   }
 
-  onProformaDragOver(event: DragEvent): void {
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-    this.pfDragging.set(true);
-  }
-
-  onProformaDragLeave(event: DragEvent): void {
-    const to = event.relatedTarget as Node | null;
-    if (!to || !(event.currentTarget as HTMLElement).contains(to)) this.pfDragging.set(false);
-  }
-
-  onProformaDrop(event: DragEvent): void {
-    event.preventDefault();
-    this.pfDragging.set(false);
-    const file = event.dataTransfer?.files?.[0];
-    if (file) this.setQuoteFile(file);
-  }
-
   clearQuoteFile(): void {
     this.setQuoteFile(null);
   }
 
   /** Picked / dropped proforma: PDF / JPG / PNG / WEBP up to 4 MB. */
-  private setQuoteFile(file: File | null): void {
+  setQuoteFile(file: File | null): void {
     if (file && !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return void this.quoteError.set('Attach a PDF, JPG, PNG or WEBP file.');
     if (file && file.size > 4 * 1024 * 1024) return void this.quoteError.set('The file must be 4 MB or smaller.');
     this.quoteError.set('');
@@ -325,14 +309,14 @@ export class PurchaseRequestReview {
 
   /** Per-unit price incl. GST typed for a product (null until a price is entered). */
   quoteLanded(productId: string): number | null {
-    const item = this.request().items.find(i => i.productId === productId);
+    const item = this.orderItems().find(i => i.productId === productId);
     const v = this.quoteForm.prices[productId];
     return item && v !== null && v !== undefined && String(v) !== '' && Number(v) > 0 ? Number(v) * (1 + item.gstPercent / 100) : null;
   }
 
   /** Request unit price incl. GST of a product (what the quoted price is compared with). */
   requestLanded(productId: string): number {
-    const item = this.request().items.find(i => i.productId === productId);
+    const item = this.orderItems().find(i => i.productId === productId);
     return item ? item.unitPrice * (1 + item.gstPercent / 100) : 0;
   }
 
@@ -394,10 +378,10 @@ export class PurchaseRequestReview {
     }
     this.saving.set(true);
     const orders = await this.purchase.approveRequestSplit(this.request().id,
-      this.request().items.map(i => ({ productId: i.productId, vendorId: this.lineVendor()[i.productId]!, price: this.offer(i.productId)?.price ?? null })),
+      this.orderItems().map(i => ({ productId: i.productId, vendorId: this.lineVendor()[i.productId]!, price: this.offer(i.productId)?.price ?? null })),
       this.remarks.trim());
     this.saving.set(false);
-    if (orders?.length) this.dialogRef.close({ action: 'approved', order: orders[0], orders } satisfies ReviewResult);
+    if (orders) this.dialogRef.close({ action: 'approved', order: orders[0], orders } satisfies ReviewResult);
   }
 
   async reject(): Promise<void> {

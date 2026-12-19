@@ -12,7 +12,7 @@ import { LocalListBase } from '../../../shared/components/local-list-base';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { FilterOption, TableColumn, TableRow } from '../../../shared/models/common-components.model';
-import { displayDate } from '../../../shared/utils/format.util';
+import { displayDateTime } from '../../../shared/utils/format.util';
 import { AddTaskTypeForm } from './add-task-type-form/add-task-type-form';
 import { liveRefresh } from '../../../shared/common-services/live-refresh';
 
@@ -40,12 +40,12 @@ export class TaskTypeMaster extends LocalListBase implements OnInit {
   ];
 
   columns: TableColumn[] = [
-    { key: 'department', header: 'Department', type: 'text', width: '20%' },
-    { key: 'group', header: 'Group', type: 'text', width: '25%' },
-    { key: 'name', header: 'Task Type', type: 'text', width: '25%' },
+    { key: 'department', header: 'Department', type: 'text', width: '17%' },
+    { key: 'group', header: 'Group', type: 'text', width: '20%' },
+    { key: 'name', header: 'Task Type', type: 'text', width: '20%' },
     { key: 'status', header: 'Status', type: 'badge', width: '10%' },
-    { key: 'created_at', header: 'Created Date', type: 'text', width: '10%' },
-    { key: 'action', header: 'Action', type: 'rowActions', width: '10%', sortable: false },
+    { key: 'created_at', header: 'Created At', type: 'text', width: '18%' },
+    { key: 'action', header: 'Action', type: 'rowActions', width: '15%', sortable: false },
   ];
 
   override sortActive = '';
@@ -81,7 +81,7 @@ export class TaskTypeMaster extends LocalListBase implements OnInit {
       group: t.parent_id ? (t.parent ?? '') : (t.name ?? ''),
       name: t.parent_id ? (t.name ?? '') : '—',
       status: Number(t.status) === 1 ? 'Active' : 'Inactive',
-      created_at: t.created_at ? displayDate(String(t.created_at).slice(0, 10)) : '', __created_at: t.created_at ?? '',
+      created_at: displayDateTime(t.created_at), __created_at: t.created_at ?? '',
     }));
   }
 

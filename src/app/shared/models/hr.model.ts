@@ -73,6 +73,7 @@ export interface Employee {
   kycDocuments?: KycDocument[];
   salary: SalaryStructure;
   status: EmployeeStatus;
+  createdAt?: string;
 }
 
 export type ReferralSource = 'Employee' | 'Agency' | 'Job Portal' | 'Walk-in' | 'Social Media' | 'Other';
@@ -372,6 +373,7 @@ export interface Candidate {
   skills: string;
   education: string;
   appliedAt: string;
+  createdAt?: string;
   stage: CandidateStage;
   rating: number;
   interviewAt?: string | null;
@@ -412,6 +414,7 @@ export interface Payslip {
   net: number;
   status: 'Processed' | 'Paid';
   paidAt?: string;
+  createdAt?: string;
   /** Who the slip belongs to, as the payslips API returns it (so the list needs no separate employee fetch). */
   employee?: { code: string; name: string; branch: string; department: string; designation: string };
 }
@@ -512,6 +515,7 @@ export interface BonusRecord {
   /** Pending = waiting for the admin; Approved = waiting for HR; Released = payroll pays it; Paid = paid. */
   status: 'Pending' | 'Approved' | 'Rejected' | 'Released' | 'Paid';
   reviewRemarks?: string;
+  createdAt?: string;
   appraisalId?: string;
   employee?: { code: string; name: string; department: string; branch: string };
 }

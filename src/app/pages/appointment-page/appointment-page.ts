@@ -29,6 +29,7 @@ import { openLeadAudit } from '../../shared/components/lead-dialogs/lead-audit-d
 import { AuthService } from '../../core/auth/auth.service';
 import { CanActionDirective } from '../../shared/directives/can-action.directive';
 import { AutoModuleTabs } from '../../shared/components/module-tabs/auto-module-tabs';
+import { displayDateTime } from '../../shared/utils/format.util';
 import { liveRefresh } from '../../shared/common-services/live-refresh';
 
 /** Converted is left out: a converted appointment is a customer, listed (with its sittings) in Customer Management. */
@@ -79,6 +80,7 @@ export class AppointmentPage implements OnInit {
     { key: 'status', header: 'Status', type: 'badge' },
     { key: 'total', header: 'Amount', type: 'text', width: '100px' },
     { key: 'paymentStatus', header: 'Payment', type: 'badge', width: '90px' },
+    { key: 'created_at', header: 'Created At', type: 'text', width: '10%' },
     { key: 'actions', header: 'Actions', type: 'quickActions', sortable: false, width: '130px' },
   ];
 
@@ -444,6 +446,8 @@ export class AppointmentPage implements OnInit {
       total: Number(a.total_amount) ? inr(a.total_amount) : '-',
       totalSort: Number(a.total_amount),
       paymentStatus: this.paymentStatus(a),
+      created_at: displayDateTime(a.created_at),
+      createdSort: a.created_at ?? '',
       actions: this.actionsFor(a),
     };
   }
@@ -463,7 +467,7 @@ export class AppointmentPage implements OnInit {
   private sortRows(rows: TableRow[]): TableRow[] {
     if (!this.sortActive) return rows;
     const dir = this.sortDirection === 'desc' ? -1 : 1;
-    const key = this.sortActive === 'schedule' ? 'scheduleSort' : this.sortActive === 'total' ? 'totalSort' : this.sortActive;
+    const key = this.sortActive === 'schedule' ? 'scheduleSort' : this.sortActive === 'total' ? 'totalSort' : this.sortActive === 'created_at' ? 'createdSort' : this.sortActive;
     const value = (row: TableRow) => {
       const v = row[key];
       if (key === 'lead') return String((v as any)?.name ?? '').toLowerCase();

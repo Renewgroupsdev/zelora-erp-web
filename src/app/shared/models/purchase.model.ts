@@ -56,6 +56,8 @@ export interface PurchaseLineItem {
   unitPrice: number;
   gstPercent: number;
   requestedQty: number;
+  /** Request line only: units already sent from stock (Central Store / nearby branch) - the PO orders only the rest. */
+  stockSentQty?: number;
   /** Total accepted into stock so far across every inward against the PO. */
   receivedQty: number;
   /** PO line id (absent on a request line). */
@@ -99,6 +101,7 @@ export interface PurchaseOrder {
   vendorId: number | null;
   vendorName: string;
   orderedAt: string;
+  createdAt: string;
   approvedBy: string;
   expectedAt: string | null;
   items: PurchaseLineItem[];
@@ -153,6 +156,7 @@ export interface GoodsInward {
   storeKey: string;
   receivedBy: string;
   receivedAt: string;
+  createdAt: string;
   vendorInvoiceNo: string;
   lines: InwardLine[];
   /** Partial when any PO line is still short after this inward. */
@@ -205,6 +209,7 @@ export interface PurchaseReturn {
   lines: PurchaseReturnLine[];
   returnedBy: string;
   returnedAt: string;
+  createdAt: string;
   noteId?: string;
   noteNo?: string;
   status: DocumentStatus;

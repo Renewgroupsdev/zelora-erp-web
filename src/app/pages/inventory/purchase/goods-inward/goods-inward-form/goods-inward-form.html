@@ -108,7 +108,7 @@
                          [class.is-invalid]="missingDate(line, 'mfgDate')" [attr.aria-label]="'MFG date of ' + line.productName" />
                 </td>
                 <td>
-                  <input class="date-box" type="date" [min]="today" [(ngModel)]="line.expiryDate" [disabled]="!rowEnabled(line)" (ngModelChange)="touch()"
+                  <input class="date-box" type="date" [min]="today" [(ngModel)]="line.expiryDate" [disabled]="!rowEnabled(line) || !needsDates(line)" (ngModelChange)="touch()"
                          [class.is-invalid]="missingDate(line, 'expiryDate')" [attr.aria-label]="'Expiry date of ' + line.productName" />
                 </td>
                 <td class="ctr">

@@ -173,7 +173,7 @@
 
       </div>
 
-      <div class="form-grid">
+      <div class="form-grid status-row">
 
         <div class="form-field">
           <label for="product-status">Status</label>
@@ -182,6 +182,17 @@
             <select id="product-status" formControlName="status">
               <option value="Active">Active</option>
               <option value="Inactive">Inactive</option>
+            </select>
+            <i class="bi bi-chevron-down select-arrow"></i>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="product-unit">Unit</label>
+          <div class="input-wrap select-wrap">
+            <i class="bi bi-box-seam"></i>
+            <select id="product-unit" formControlName="unit">
+              @for (unit of productUnits; track unit) { <option [value]="unit">{{ unit }}</option> }
             </select>
             <i class="bi bi-chevron-down select-arrow"></i>
           </div>

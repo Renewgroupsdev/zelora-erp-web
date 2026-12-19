@@ -104,8 +104,8 @@ export class LeadManagement implements OnInit {
   };
 
   columns: TableColumn[] = [
-    { key: 'lead', header: 'Name', type: 'lead', width: '14%' },
-    { key: 'contact', header: 'Contact', type: 'text', width: '9%' },
+    { key: 'lead', header: 'Name', type: 'lead', width: '13%' },
+    { key: 'contact', header: 'Contact', type: 'text', width: '8%' },
     { key: 'gender', header: 'Gender', type: 'text', width: '5%' },
     { key: 'source', header: 'Source', type: 'text', width: '7%' },
     { key: 'lead_type', header: 'Lead Type', type: 'badge', width: '9%', sortable: false },
@@ -113,8 +113,9 @@ export class LeadManagement implements OnInit {
     { key: 'service_request', header: 'Service Request', type: 'text', width: '9%' },
     { key: 'branch', header: 'Branch', type: 'branch', width: '9%' },
     { key: 'status', header: 'Status', type: 'badge', width: '8%' },
+    { key: 'created_at', header: 'Created At', type: 'text', width: '10%' },
     // { key: 'next_follow_up', header: 'Next Follow-up', type: 'text', width: '8%' },
-    { key: 'action', header: 'Action', type: 'action', width: '15%', sortable: false },
+    { key: 'action', header: 'Action', type: 'action', width: '13%', sortable: false },
   ];
 
   readonly leadTypeTabs = [
@@ -329,7 +330,7 @@ export class LeadManagement implements OnInit {
       // A telecaller checks each lead assigned to them (the API only returns theirs) before following it up.
       editDeleteOnly: String(lead.status_name ?? '').trim().toLowerCase() === 'invalid' ? 1 : 0,
       canValidate: this.telephony.isTelecaller() && ['New Lead', 'Lead'].includes(lead.status_name || 'Lead') && !!lead.assigned_to ? 1 : 0,
-      created_at: this.formatDate(lead.created_at),
+      created_at: this.formatDateTime(lead.created_at),
       gender: lead.gender ?? '',
       telecaller: lead.assigned_to_name || 'Unassigned',
       telecaller_avatar: lead.assigned_to_name
@@ -358,6 +359,14 @@ export class LeadManagement implements OnInit {
 
   private setStat(label: string, value: string | number): void {
     this.stats = this.stats.map(stat => (stat.label === label ? { ...stat, value } : stat));
+  }
+
+  /** 19-Dec-2026 02:30 PM */
+  private formatDateTime(value: unknown): string {
+    const date = value ? new Date(String(value)) : null;
+    if (!date || Number.isNaN(date.getTime())) return value ? String(value) : '';
+    const time = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    return `${this.formatDate(value)} ${time}`;
   }
 
   private formatDate(value: unknown): string {
@@ -389,7 +398,7 @@ export class LeadManagement implements OnInit {
   onExport(format: ExportFormat): void {
     const qs = this.buildQueryParams();
     this.ApiDataService.GET_BLOB(`${ApiRoutesConstants.LEAD_EXPORT}?${qs}&format=${format}`).subscribe({
-      next: (blob: Blob) => this.downloadBlob(blob, `leads-${this.timestampForFilename()}.${format}`),
+      next: (blob: Blob) => this.downloadBlob(blob, `${this.exportBaseName()}.${format}`),
       error: (err: any) => {
         this.toast.error('Failed to export leads. Please try again.');
         console.error('Failed to export leads:', err);
@@ -406,10 +415,22 @@ export class LeadManagement implements OnInit {
     window.URL.revokeObjectURL(url);
   }
 
+  /** leads_01-12-2026_to_19-12-2026 when a date range is filtered, else leads_<export time>. */
+  private exportBaseName(): string {
+    const { dateFrom, dateTo } = this.filterState;
+    const dmy = (iso: string) => iso.split('-').reverse().join('-');
+    if (dateFrom && dateTo) return `leads_${dmy(dateFrom)}_to_${dmy(dateTo)}`;
+    if (dateFrom) return `leads_from_${dmy(dateFrom)}`;
+    if (dateTo) return `leads_until_${dmy(dateTo)}`;
+    return `leads_${this.timestampForFilename()}`;
+  }
+
   private timestampForFilename(): string {
     const now = new Date();
     const pad = (value: number) => String(value).padStart(2, '0');
-    return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+    const hour12 = now.getHours() % 12 || 12;
+    const meridiem = now.getHours() < 12 ? 'AM' : 'PM';
+    return `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}_${pad(hour12)}-${pad(now.getMinutes())}-${meridiem}`;
   }
 
   get recordCountText(): string {

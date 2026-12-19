@@ -11,7 +11,7 @@ import { CommonTableCard } from '../../../shared/components/common-table-card/co
 import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { DetailCardData, QuickAction, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { downloadExcel } from '../../../shared/utils/export.util';
-import { inr, monthKey, monthLabel } from '../../../shared/utils/format.util';
+import { displayDateTime, inr, monthKey, monthLabel } from '../../../shared/utils/format.util';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { HrListBase } from '../hr-list-base';
 import { PayslipView } from './payslip-view/payslip-view';
@@ -39,16 +39,17 @@ export class Payroll extends HrListBase implements OnInit {
   ];
 
   columns: TableColumn[] = [
-    { key: 'empCode', header: 'Emp Code', width: '8%' },
-    { key: 'employee', header: 'Employee', width: '15%' },
-    { key: 'branch', header: 'Branch', type: 'branch', width: '10%' },
-    { key: 'days', header: 'Paid / Working', width: '9%' },
-    { key: 'gross', header: 'Gross', width: '10%' },
-    { key: 'bonus', header: 'Bonus', width: '8%' },
-    { key: 'lop', header: 'LOP', width: '8%' },
-    { key: 'deductions', header: 'Deductions', width: '9%' },
-    { key: 'net', header: 'Net Pay', width: '10%' },
+    { key: 'empCode', header: 'Emp Code', width: '7%' },
+    { key: 'employee', header: 'Employee', width: '13%' },
+    { key: 'branch', header: 'Branch', type: 'branch', width: '9%' },
+    { key: 'days', header: 'Paid / Working', width: '8%' },
+    { key: 'gross', header: 'Gross', width: '9%' },
+    { key: 'bonus', header: 'Bonus', width: '7%' },
+    { key: 'lop', header: 'LOP', width: '7%' },
+    { key: 'deductions', header: 'Deductions', width: '8%' },
+    { key: 'net', header: 'Net Pay', width: '9%' },
     { key: 'status', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'createdAt', header: 'Created At', width: '10%' },
     { key: 'actions', header: 'Action', type: 'quickActions', width: '6%', sortable: false },
   ];
 
@@ -122,6 +123,7 @@ export class Payroll extends HrListBase implements OnInit {
         deductions: inr(p.totalDeductions), __deductions: p.totalDeductions,
         net: inr(p.net), __net: p.net,
         status: p.status,
+        createdAt: displayDateTime(p.createdAt), __createdAt: p.createdAt ?? '',
         actions,
       };
     });

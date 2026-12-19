@@ -6,6 +6,8 @@ import { ApiDataService } from '../../../../core/http/api.service';
 import { AccountsService } from '../../../../shared/common-services/accounts.service';
 import { ApiRoutesConstants } from '../../../../shared/common-services/api-route-constants';
 import { InventoryService, ProductRecord } from '../../../../shared/common-services/inventory.service';
+import { ScanBar } from '../../../../shared/components/barcode-scanner/scan-bar';
+import { ScanOutcome, matchScan } from '../../../../shared/components/barcode-scanner/scan-match';
 import { PageLoader } from '../../../../shared/components/page-loader/page-loader';
 import { CartCustomer, ProductCartService } from '../../../../shared/common-services/product-cart.service';
 import { PurchaseService } from '../../../../shared/common-services/purchase.service';
@@ -33,7 +35,7 @@ export interface ProductBillData {
 @Component({
   selector: 'app-product-bill-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, PageLoader],
+  imports: [CommonModule, FormsModule, MatDialogModule, PageLoader, ScanBar],
   templateUrl: './product-bill-form.html',
   styleUrls: ['../../../../shared/styles/erp-dialog.scss', './product-bill-form.scss'],
 })
@@ -141,14 +143,24 @@ export class ProductBillForm {
     return this.stockByCode().get(p.code) ?? 0;
   }
 
-  add(p: ProductRecord): void {
+  add(p: ProductRecord): boolean {
     const max = this.stock(p);
     if (this.cart.qtyOf(p.code) >= max) {
       this.toast.warning(`Only ${max} of ${p.name} in stock at ${this.customer()?.branch}.`);
-      return;
+      return false;
     }
     this.cart.add(p, max);
+    return true;
   }
+
+  /** Barcode / QR scan (scanner gun or camera): the scanned product goes to the cart, +1 per scan. */
+  readonly onScan = (value: string): ScanOutcome => {
+    const hit = matchScan(value, this.products(), p => p.code)?.items[0];
+    if (!hit) return { ok: false, message: 'No product with this code.' };
+    if (!this.stockByCode().has(hit.code)) return { ok: false, message: `${hit.name} is out of stock at ${this.customer()?.branch || 'this branch'}.` };
+    if (!this.add(hit)) return { ok: false, message: `Only ${this.stock(hit)} of ${hit.name} in stock.` };
+    return { ok: true, message: `${hit.name} added to cart (${this.cart.qtyOf(hit.code)}).` };
+  };
 
   line(l: { product: ProductRecord; qty: number }) {
     return lineAmount(this.toItem(l.product, l.qty));

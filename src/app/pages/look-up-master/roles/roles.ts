@@ -18,6 +18,7 @@ import { ToastService } from '../../../shared/common-services/toast.service';
 import { AddRolesForm } from './add-roles-form/add-roles-form';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { liveRefresh } from '../../../shared/common-services/live-refresh';
+import { displayDateTime } from '../../../shared/utils/format.util';
 
 @Component({
   selector: 'app-roles',
@@ -49,12 +50,12 @@ export class Roles implements OnInit {
   };
 
   columns: TableColumn[] = [
-    { key: 'name', header: 'Role Name', type: 'text', width: '24%' },
-    { key: 'slug', header: 'Slug', type: 'text', width: '20%' },
+    { key: 'name', header: 'Role Name', type: 'text', width: '22%' },
+    { key: 'slug', header: 'Slug', type: 'text', width: '18%' },
     { key: 'role_type', header: 'Type', type: 'text', width: '12%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '14%' },
-    { key: 'created_at', header: 'Created Date', type: 'text', width: '15%' },
-    { key: 'action', header: 'Action', type: 'rowActions', width: '15%', sortable: false },
+    { key: 'status', header: 'Status', type: 'badge', width: '12%' },
+    { key: 'created_at', header: 'Created At', type: 'text', width: '20%' },
+    { key: 'action', header: 'Action', type: 'rowActions', width: '16%', sortable: false },
   ];
 
   readonly pageSizeOptions = [10, 30, 50, 100];
@@ -106,7 +107,7 @@ export class Roles implements OnInit {
       slug: role.slug ?? '',
       role_type: role.type === 'management' ? 'Management' : role.type === 'staff' ? 'Staff' : '-',
       status: this.formatStatus(role.status),
-      created_at: this.formatDate(role.created_at),
+      created_at: displayDateTime(role.created_at),
       id: role.id,
     };
   }
@@ -120,17 +121,6 @@ export class Roles implements OnInit {
       if (value === 'inactive' || value === '0') return 'Inactive';
     }
     return Number(status) === 1 ? 'Active' : 'Inactive';
-  }
-
-  /** ISO timestamp from the API -> "DD-Mon-YYYY" to match the rest of the UI. */
-  private formatDate(value: unknown): string {
-    if (!value) return '';
-    const date = new Date(String(value));
-    if (Number.isNaN(date.getTime())) return String(value);
-
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = date.toLocaleString('en-US', { month: 'short' });
-    return `${day}-${month}-${date.getFullYear()}`;
   }
 
   onSearch(term: string): void {

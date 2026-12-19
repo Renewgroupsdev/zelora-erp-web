@@ -19,6 +19,17 @@ export function displayTime(iso: string | null | undefined): string {
   return isNaN(d.getTime()) ? '-' : d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 }
 
+/** "Created At" cell text: 21-Nov-2026 05:14 PM ('-' when empty / invalid). Use this for every table's Created At column. */
+export function displayDateTime(value: string | null | undefined): string {
+  if (!value) return '-';
+  const d = new Date(value.length === 10 ? `${value}T00:00:00` : value);
+  if (isNaN(d.getTime())) return '-';
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = d.toLocaleString('en-US', { month: 'short' });
+  const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+  return `${day}-${month}-${d.getFullYear()} ${time}`;
+}
+
 /** Local calendar date as YYYY-MM-DD (not UTC, so late-evening entries stay on the right day). */
 export function isoDate(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;

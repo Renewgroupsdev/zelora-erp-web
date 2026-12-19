@@ -10,7 +10,7 @@ import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { DetailCardData, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { salaryBreakup } from '../../../shared/models/hr.model';
 import { downloadExcel, fileStamp } from '../../../shared/utils/export.util';
-import { displayDate, inr } from '../../../shared/utils/format.util';
+import { displayDate, displayDateTime, inr } from '../../../shared/utils/format.util';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { HrListBase } from '../hr-list-base';
 import { EmployeeForm } from './employee-form/employee-form';
@@ -34,15 +34,16 @@ export class Employees extends HrListBase implements OnInit {
   ];
 
   columns: TableColumn[] = [
-    { key: 'empCode', header: 'Emp Code', width: '8%' },
+    { key: 'empCode', header: 'Emp Code', width: '7%' },
     { key: 'name', header: 'Employee', type: 'lead', width: '13%' },
-    { key: 'department', header: 'Department', width: '11%' },
-    { key: 'branch', header: 'Branch', type: 'branch', width: '11%' },
-    { key: 'phone', header: 'Mobile', width: '10%' },
-    { key: 'joinDate', header: 'Joined', width: '9%' },
-    { key: 'gross', header: 'Monthly Gross', width: '10%' },
-    { key: 'ctc', header: 'Annual CTC', width: '10%' },
+    { key: 'department', header: 'Department', width: '9%' },
+    { key: 'branch', header: 'Branch', type: 'branch', width: '9%' },
+    { key: 'phone', header: 'Mobile', width: '9%' },
+    { key: 'joinDate', header: 'Joined', width: '8%' },
+    { key: 'gross', header: 'Monthly Gross', width: '9%' },
+    { key: 'ctc', header: 'Annual CTC', width: '9%' },
     { key: 'status', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'createdAt', header: 'Created At', width: '12%' },
     { key: 'actions', header: 'Action', type: 'quickActions', width: '6%', sortable: false },
   ];
 
@@ -73,6 +74,7 @@ export class Employees extends HrListBase implements OnInit {
         phone: e.phone,
         joinDate: displayDate(e.joinDate),
         __joinDate: e.joinDate,
+        createdAt: displayDateTime(e.createdAt), __createdAt: e.createdAt ?? '',
         gross: inr(b.gross), __gross: b.gross,
         ctc: inr(b.annualCtc), __ctc: b.annualCtc,
         status: e.status,

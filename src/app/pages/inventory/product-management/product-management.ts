@@ -20,6 +20,7 @@ import { ProductView } from './product-view/product-view';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { liveRefresh } from '../../../shared/common-services/live-refresh';
+import { displayDateTime } from '../../../shared/utils/format.util';
 
 /** Table column key -> products API `sort_by` value. */
 const SORT_FIELDS: Record<string, string> = {
@@ -31,6 +32,7 @@ const SORT_FIELDS: Record<string, string> = {
   gst: 'gst_amount',
   total: 'total_amount',
   status: 'status',
+  createdAt: 'created_at',
 };
 
 @Component({
@@ -67,16 +69,17 @@ export class ProductManagement implements OnInit {
   };
 
   columns: TableColumn[] = [
-    { key: 'code', header: 'Code', type: 'text', width: '8%' },
-    { key: 'product', header: 'Product', type: 'lead', width: '15%' },
-    { key: 'hsn', header: 'HSN', type: 'text', width: '7%' },
-    { key: 'vendor', header: 'Vendor', type: 'text', width: '14%', sortable: false },
-    { key: 'purchase', header: 'Purchase Price', type: 'text', width: '10%' },
-    { key: 'margin', header: 'Margin', type: 'text', width: '7%' },
-    { key: 'selling', header: 'Selling Price', type: 'text', width: '10%' },
+    { key: 'code', header: 'Code', type: 'text', width: '7%' },
+    { key: 'product', header: 'Product', type: 'lead', width: '14%' },
+    { key: 'hsn', header: 'HSN', type: 'text', width: '6%' },
+    { key: 'vendor', header: 'Vendor', type: 'text', width: '12%', sortable: false },
+    { key: 'purchase', header: 'Purchase Price', type: 'text', width: '9%' },
+    { key: 'margin', header: 'Margin', type: 'text', width: '6%' },
+    { key: 'selling', header: 'Selling Price', type: 'text', width: '9%' },
     { key: 'gst', header: 'GST', type: 'text', width: '8%' },
-    { key: 'total', header: 'Total Amount', type: 'text', width: '10%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'total', header: 'Total Amount', type: 'text', width: '9%' },
+    { key: 'status', header: 'Status', type: 'badge', width: '6%' },
+    { key: 'createdAt', header: 'Created At', type: 'text', width: '9%' },
     { key: 'action', header: 'Action', type: 'rowActions', width: '7%', sortable: false },
   ];
 
@@ -248,6 +251,7 @@ export class ProductManagement implements OnInit {
       gst: `${inr(p.gst_amount)} (${Number(p.gst_percent)}%)`,
       total: inr(p.total_amount),
       status: p.status,
+      createdAt: displayDateTime(p.created_at),
     };
   }
 }

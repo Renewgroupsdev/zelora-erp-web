@@ -177,6 +177,7 @@ export interface FlowAppointmentRecord {
   terms_url?: string | null;
   invoice_no: string | null;
   invoiced_at: string | null;
+  created_at?: string | null;
   branch?: { id: number; name: string } | null;
   branch_type?: 'branch' | 'franchise' | null;
   branch_id?: number | null;

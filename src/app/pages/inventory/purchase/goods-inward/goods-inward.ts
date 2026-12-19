@@ -7,6 +7,7 @@ import { CommonFilterCard } from '../../../../shared/components/common-filter-ca
 import { CommonTableCard } from '../../../../shared/components/common-table-card/common-table-card';
 import { DetailCardData, FilterOption, QuickAction, TableColumn, TableRow } from '../../../../shared/models/common-components.model';
 import { displayDate, inr } from '../../../../shared/models/purchase.model';
+import { displayDateTime } from '../../../../shared/utils/format.util';
 import { PurchaseCollection, PurchaseListBase } from '../purchase-list-base';
 import { PurchaseTabs } from '../purchase-tabs/purchase-tabs';
 import { GoodsInwardForm } from './goods-inward-form/goods-inward-form';
@@ -15,17 +16,18 @@ import { PurchaseDocView } from '../purchase-doc-view/purchase-doc-view';
 import { BarcodeLabelDialog, BarcodeLabelData, inwardLabelItems } from '../../../../shared/components/barcode-scanner/barcode-label-dialog';
 
 const GRN_COLUMNS: TableColumn[] = [
-  { key: 'grnNo', header: 'GRN No', width: '10%' },
-  { key: 'poNo', header: 'PO No', width: '10%' },
-  { key: 'vendor', header: 'Vendor', width: '14%' },
-  { key: 'store', header: 'Received Into', type: 'branch', width: '11%' },
-  { key: 'vendorInvoiceNo', header: 'Bill No', width: '8%' },
-  { key: 'batches', header: 'Batches', width: '11%' },
-  { key: 'received', header: 'Received', width: '6%' },
-  { key: 'damaged', header: 'Damaged', width: '6%' },
+  { key: 'grnNo', header: 'GRN No', width: '8%' },
+  { key: 'poNo', header: 'PO No', width: '8%' },
+  { key: 'vendor', header: 'Vendor', width: '11%' },
+  { key: 'store', header: 'Received Into', type: 'branch', width: '10%' },
+  { key: 'vendorInvoiceNo', header: 'Bill No', width: '7%' },
+  { key: 'batches', header: 'Batches', width: '9%' },
+  { key: 'received', header: 'Received', width: '5%' },
+  { key: 'damaged', header: 'Damaged', width: '5%' },
   { key: 'netAmount', header: 'Bill Amount', width: '8%' },
-  { key: 'status', header: 'Receipt', type: 'badge', width: '7%' },
-  { key: 'receivedAt', header: 'Date', width: '8%' },
+  { key: 'status', header: 'Receipt', type: 'badge', width: '6%' },
+  { key: 'receivedAt', header: 'Date', width: '7%' },
+  { key: 'createdAt', header: 'Created At', type: 'text', width: '9%' },
   { key: 'actions', header: 'Action', type: 'quickActions', width: '7%', sortable: false },
 ];
 
@@ -133,6 +135,8 @@ export class GoodsInward extends PurchaseListBase {
         receivedAt: displayDate(g.receivedAt),
         __receivedAt: g.receivedAt,
         __date: g.receivedAt,
+        createdAt: displayDateTime(g.createdAt),
+        __createdAt: g.createdAt,
         searchText: `${g.grnNo} ${g.poNo} ${g.vendorName} ${g.vendorInvoiceNo} ${g.lines.map(l => `${l.productName} ${l.batchNo}`).join(' ')}`,
         actions,
       };

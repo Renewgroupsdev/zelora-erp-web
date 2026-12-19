@@ -239,8 +239,23 @@ export class TopNavbar {
     this.cartMenuOpen.set(false);
   }
 
+  /**
+   * Closes the three-dots menu on a click anywhere outside it. The in-template backdrop alone is not enough: the header
+   * is its containing block (backdrop-filter / stacking context), so it never covers the page below the header.
+   */
+  @HostListener('document:click', ['$event'])
+  onSettingsOutsideClick(event: MouseEvent): void {
+    if (!this.navLayout.settingsMenuOpen()) return;
+    const target = event.target as Node | null;
+    const wrapper = this.host.nativeElement.querySelector('.settings-menu-wrapper');
+    // Clicks inside the button / dropdown handle themselves; nodes already removed by that click are ignored.
+    if (!target || !target.isConnected || wrapper?.contains(target)) return;
+    this.navLayout.closeSettingsMenu();
+  }
+
   @HostListener('document:keydown.escape')
   onEscape(): void {
+    this.navLayout.closeSettingsMenu();
     this.cartMenuOpen.set(false);
     if (this.scopeMenu()) this.closeScopeMenu();
     if (this.navLayout.notificationsOpen()) this.navLayout.closeNotifications();

@@ -20,11 +20,21 @@ export class CommonFilterCard {
   /** Emits which file format the caller should ask the backend to generate. */
   @Output() exportClick = new EventEmitter<ExportFormat>();
 
-  readonly exportOptions: { format: ExportFormat; label: string; icon: string }[] = [
+  /** Formats offered in the Export menu (default: all). A page can narrow it, e.g. [exportFormats]="['xlsx', 'pdf']". */
+  @Input() exportFormats: ExportFormat[] = ['csv', 'xlsx', 'pdf'];
+
+  private readonly allExportOptions: { format: ExportFormat; label: string; icon: string }[] = [
     { format: 'csv', label: 'CSV', icon: 'bi-filetype-csv' },
     { format: 'xlsx', label: 'Excel', icon: 'bi-filetype-xlsx' },
     { format: 'pdf', label: 'PDF', icon: 'bi-filetype-pdf' },
   ];
+
+  get exportOptions(): { format: ExportFormat; label: string; icon: string }[] {
+    return this.allExportOptions.filter(o => this.exportFormats.includes(o.format));
+  }
+
+  /** Today (local yyyy-mm-dd): the latest date the range filter accepts. */
+  readonly today = this.toIsoDate(new Date());
 
   searchValue = '';
   openFilterKey: string | null = null;
@@ -70,12 +80,53 @@ export class CommonFilterCard {
     }
   }
 
+  readonly datePresets: { key: string; label: string }[] = [
+    { key: 'today', label: 'Today' },
+    { key: 'yesterday', label: 'Yesterday' },
+    { key: 'last7', label: 'Last 7 days' },
+    { key: 'last30', label: 'Last 30 days' },
+    { key: 'thisMonth', label: 'This month' },
+    { key: 'lastMonth', label: 'Last month' },
+  ];
+
   setDate(type: 'from' | 'to', value: string): void {
     if (type === 'from') {
       this.draftValues.dateFrom = value || null;
     } else {
       this.draftValues.dateTo = value || null;
     }
+
+    // Both ends picked (and a real year, not "0002" while still typing): load the range and close the menu.
+    const { dateFrom, dateTo } = this.draftValues;
+    if (dateFrom && dateTo && dateFrom >= '1990-01-01' && dateTo >= '1990-01-01') {
+      this.applyFilter();
+    }
+  }
+
+  /** Quick range (Today, This month ...): applies straight away. */
+  setDatePreset(key: string): void {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const d = now.getDate();
+    const ranges: Record<string, [Date, Date]> = {
+      today: [now, now],
+      yesterday: [new Date(y, m, d - 1), new Date(y, m, d - 1)],
+      last7: [new Date(y, m, d - 6), now],
+      last30: [new Date(y, m, d - 29), now],
+      thisMonth: [new Date(y, m, 1), now],
+      lastMonth: [new Date(y, m - 1, 1), new Date(y, m, 0)],
+    };
+    const [from, to] = ranges[key] ?? [now, now];
+    this.draftValues.dateFrom = this.toIsoDate(from);
+    this.draftValues.dateTo = this.toIsoDate(to);
+    this.applyFilter();
+  }
+
+  /** Local yyyy-mm-dd (toISOString would shift the day by the UTC offset). */
+  private toIsoDate(date: Date): string {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   }
 
   applyFilter(): void {
@@ -136,7 +187,8 @@ export class CommonFilterCard {
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     const target = event.target as HTMLElement;
-    if (!target.closest('.filter-card')) {
+    // the shared date calendar lives in <body>, outside this card: clicking a day in it must not close the menu
+    if (!target.closest('.filter-card') && !target.closest('.ndp-pop')) {
       this.openFilterKey = null;
     }
     if (!target.closest('.export-wrapper')) {

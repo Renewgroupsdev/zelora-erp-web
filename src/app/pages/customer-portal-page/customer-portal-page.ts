@@ -32,6 +32,7 @@ import { Bill } from '../../shared/models/accounts.model';
 import { Customer, CustomerSegment, CustomerStats } from './customer.model';
 import { AutoModuleTabs } from '../../shared/components/module-tabs/auto-module-tabs';
 import { liveRefresh } from '../../shared/common-services/live-refresh';
+import { displayDateTime } from '../../shared/utils/format.util';
 
 const QUICK_ACTIONS: QuickAction[] = [
   { key: 'view', icon: 'bi-eye', label: 'View Profile', variant: 'primary', permission: 'view-customer', fixedIcon: true },
@@ -100,6 +101,7 @@ export class CustomerPortalPage implements OnInit {
     { key: 'balanceAmount', header: 'Balance Amount', type: 'text' },
     { key: 'paymentStatus', header: 'Payment Status', type: 'badge', sortable: false },
     { key: 'status', header: 'Status', type: 'badge' },
+    { key: 'created_at', header: 'Created At', type: 'text', width: '10%' },
     { key: 'actions', header: 'Actions', type: 'quickActions', sortable: false, width: '230px' },
   ];
 
@@ -325,6 +327,7 @@ export class CustomerPortalPage implements OnInit {
       balanceAmount: this.formatCurrency(customer.balance_amount),
       paymentStatus: this.paymentStatus(customer),
       status: customer.status,
+      created_at: displayDateTime(customer.created_at),
       actions: customer.converted_appointment_id ? [...QUICK_ACTIONS, RECEIPT_ACTION, INVOICE_ACTION, SITTINGS_ACTION] : QUICK_ACTIONS,
     };
   }

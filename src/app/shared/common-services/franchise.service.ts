@@ -239,6 +239,7 @@ export function franchiseFromApi(r: any): FranchiseRecord {
     photo: r.photo || undefined, themeColor: r.theme_color || undefined, latitude: r.latitude ?? null, longitude: r.longitude ?? null,
     totalSales: r.total_sales, franchiseShareTotal: r.franchise_share_total, renewShareTotal: r.renew_share_total,
     invoicesCount: r.invoices_count, paidCount: r.paid_count,
+    createdAt: r.created_at ?? undefined,
   };
 }
 

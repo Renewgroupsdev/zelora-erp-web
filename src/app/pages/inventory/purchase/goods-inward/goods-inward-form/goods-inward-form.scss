@@ -142,12 +142,10 @@
 
   td.total { font-weight: 800; color: var(--primary-dark, #064e3b); white-space: nowrap; }
 
-  tr.row-invalid td { background: #fff8f7; }
-
   .error-row td {
     padding: 5px 10px;
     border-top: 0;
-    background: #fdecea;
+    background: transparent;
     color: #b42318;
     font-size: 11.5px;
     font-weight: 600;

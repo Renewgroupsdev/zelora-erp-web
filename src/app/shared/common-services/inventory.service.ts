@@ -15,11 +15,16 @@ export interface VendorRecord {
   email: string;
   status: RecordStatus;
   products_count: number;
+  created_at?: string | null;
 }
 
 export type ProductType = 'Consumables' | 'Miscellaneous';
 
 export const PRODUCT_TYPES: ProductType[] = ['Consumables', 'Miscellaneous'];
+
+export type ProductUnit = 'Pcs' | 'Pack' | 'Box';
+
+export const PRODUCT_UNITS: ProductUnit[] = ['Pcs', 'Pack', 'Box'];
 
 export interface ProductRecord {
   /** Encrypted id - use as-is in URLs. */
@@ -29,6 +34,7 @@ export interface ProductRecord {
   description: string | null;
   hsn_code: string | null;
   product_type?: ProductType | null;
+  unit?: ProductUnit | null;
   vendor_id: number | null;
   vendor: { id: number; name: string } | null;
   purchase_price: number | string;
@@ -42,6 +48,7 @@ export interface ProductRecord {
   status: RecordStatus;
   /** Product image (null when none). */
   image_url?: string | null;
+  created_at?: string | null;
 }
 
 export interface ProductPayload {
@@ -49,6 +56,7 @@ export interface ProductPayload {
   description: string;
   hsn_code: string;
   product_type: ProductType;
+  unit: ProductUnit;
   vendor_id: number;
   purchase_price: number;
   margin_percent: number;

@@ -118,7 +118,7 @@
                 <td class="num">{{ product(i)?.gstPercent ?? 0 }}%</td>
                 <td class="num"><strong>₹{{ lineAmount(i) | number:'1.2-2' }}</strong></td>
                 <td>
-                  <button type="button" class="icon-btn" [disabled]="items.length === 1" (click)="removeItem(i)" aria-label="Remove product"><i class="bi bi-trash3"></i></button>
+                  <button type="button" class="icon-btn" (click)="removeItem(i)" aria-label="Remove product"><i class="bi bi-trash3"></i></button>
                 </td>
               </tr>
               }

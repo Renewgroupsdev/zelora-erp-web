@@ -7,6 +7,7 @@ import { CommonFilterCard } from '../../../../shared/components/common-filter-ca
 import { CommonTableCard } from '../../../../shared/components/common-table-card/common-table-card';
 import { DetailCardData, FilterOption, QuickAction, TableColumn, TableRow } from '../../../../shared/models/common-components.model';
 import { displayDate, inr } from '../../../../shared/models/purchase.model';
+import { displayDateTime } from '../../../../shared/utils/format.util';
 import { PurchaseCollection, PurchaseListBase } from '../purchase-list-base';
 import { PurchaseTabs } from '../purchase-tabs/purchase-tabs';
 import { PurchaseReturnForm } from './purchase-return-form/purchase-return-form';
@@ -33,18 +34,19 @@ export class PurchaseReturns extends PurchaseListBase {
   ]);
 
   columns: TableColumn[] = [
-    { key: 'returnNo', header: 'Return No', width: '10%' },
-    { key: 'grnNo', header: 'GRN No', width: '10%' },
-    { key: 'poNo', header: 'PO No', width: '10%' },
-    { key: 'vendor', header: 'Vendor', width: '13%' },
-    { key: 'store', header: 'Returned From', type: 'branch', width: '10%' },
-    { key: 'items', header: 'Product · Batch', width: '13%' },
-    { key: 'qty', header: 'Qty', width: '5%' },
-    { key: 'value', header: 'Value', width: '7%' },
-    { key: 'reason', header: 'Reason', width: '9%' },
-    { key: 'returnType', header: 'Type', type: 'badge', width: '8%' },
-    { key: 'noteNo', header: 'Debit Note', width: '7%' },
-    { key: 'returnedAt', header: 'Date', width: '7%' },
+    { key: 'returnNo', header: 'Return No', width: '9%' },
+    { key: 'grnNo', header: 'GRN No', width: '8%' },
+    { key: 'poNo', header: 'PO No', width: '8%' },
+    { key: 'vendor', header: 'Vendor', width: '11%' },
+    { key: 'store', header: 'Returned From', type: 'branch', width: '9%' },
+    { key: 'items', header: 'Product · Batch', width: '11%' },
+    { key: 'qty', header: 'Qty', width: '4%' },
+    { key: 'value', header: 'Value', width: '6%' },
+    { key: 'reason', header: 'Reason', width: '8%' },
+    { key: 'returnType', header: 'Type', type: 'badge', width: '7%' },
+    { key: 'noteNo', header: 'Debit Note', width: '6%' },
+    { key: 'returnedAt', header: 'Date', width: '6%' },
+    { key: 'createdAt', header: 'Created At', type: 'text', width: '9%' },
     { key: 'status', header: 'Status', type: 'badge', width: '6%' },
     { key: 'actions', header: 'Action', type: 'quickActions', width: '6%', sortable: false },
   ];
@@ -89,6 +91,8 @@ export class PurchaseReturns extends PurchaseListBase {
         returnedAt: displayDate(r.returnedAt),
         __returnedAt: r.returnedAt,
         __date: r.returnedAt,
+        createdAt: displayDateTime(r.createdAt),
+        __createdAt: r.createdAt,
         searchText: `${r.returnNo} ${r.grnNo} ${r.poNo} ${r.vendorName} ${r.remarks} ${r.lines.map(l => `${l.productName} ${l.batchNo}`).join(' ')}`,
       };
     });

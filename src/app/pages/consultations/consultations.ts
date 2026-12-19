@@ -24,6 +24,7 @@ import { TelephonyService } from '../../core/telephony/telephony.service';
 import { FlowAppointmentRecord, inr, statusLabel, treatmentNames } from '../../shared/models/appointment-flow.model';
 import { AppointmentWizard } from '../appointment-page/appointment-wizard/appointment-wizard';
 import { NillCardView } from './nill-card-view/nill-card-view';
+import { displayDateTime } from '../../shared/utils/format.util';
 import { liveRefresh } from '../../shared/common-services/live-refresh';
 
 /** The customer did not take the treatment: only a paid (or free) consultation happened. */
@@ -65,6 +66,7 @@ export class Consultations implements OnInit {
     { key: 'status', header: 'Status', type: 'badge' },
     { key: 'total', header: 'Amount', type: 'text', width: '100px' },
     { key: 'paymentStatus', header: 'Payment', type: 'badge', width: '90px' },
+    { key: 'created_at', header: 'Created At', type: 'text', width: '10%' },
     { key: 'actions', header: 'Actions', type: 'quickActions', sortable: false, width: '170px' },
   ];
 
@@ -261,6 +263,8 @@ export class Consultations implements OnInit {
       total: free ? 'Free' : feeOnly ? inr(a.consultation_fee) : Number(a.total_amount) ? inr(a.total_amount) : '-',
       totalSort: feeOnly ? Number(a.consultation_fee) : Number(a.total_amount),
       paymentStatus: free ? 'Free consultation' : feeOnly ? 'Consultation fee' : a.payment_status ?? 'Pending',
+      created_at: displayDateTime(a.created_at),
+      createdSort: a.created_at ?? '',
       actions,
     };
   }
@@ -269,7 +273,7 @@ export class Consultations implements OnInit {
     const branches = this.filterState.branch;
     const filtered = this.appointments.filter(a => !branches.length || branches.includes(a.branch_name ?? a.branch?.name ?? ''));
     const dir = this.sortDirection === 'desc' ? -1 : 1;
-    const key = this.sortActive === 'schedule' ? 'scheduleSort' : this.sortActive === 'total' ? 'totalSort' : this.sortActive;
+    const key = this.sortActive === 'schedule' ? 'scheduleSort' : this.sortActive === 'total' ? 'totalSort' : this.sortActive === 'created_at' ? 'createdSort' : this.sortActive;
     const value = (row: TableRow) => {
       const v = row[key];
       if (key === 'lead') return String((v as any)?.name ?? '').toLowerCase();

@@ -52,6 +52,7 @@ export interface TreatmentRecord {
   total_amount: number | string;
   default_sittings: number;
   is_active: boolean;
+  created_at?: string | null;
 }
 
 export interface TreatmentPayload {

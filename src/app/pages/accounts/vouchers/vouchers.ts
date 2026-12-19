@@ -9,7 +9,7 @@ import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { DetailCardData, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { CASH_GROUPS, VOUCHER_TYPES, Voucher, VoucherType, voucherAmount } from '../../../shared/models/accounts.model';
 import { downloadExcel, fileStamp } from '../../../shared/utils/export.util';
-import { displayDate, inr } from '../../../shared/utils/format.util';
+import { displayDate, displayDateTime, inr } from '../../../shared/utils/format.util';
 import { AccountsListBase } from '../accounts-list-base';
 import { VoucherForm } from './voucher-form/voucher-form';
 import { VoucherView } from './voucher-view/voucher-view';
@@ -35,14 +35,15 @@ export class Vouchers extends AccountsListBase {
   ];
 
   columns: TableColumn[] = [
-    { key: 'date', header: 'Date', width: '9%' },
-    { key: 'voucherNo', header: 'Voucher No', width: '12%' },
-    { key: 'status', header: 'Type', type: 'badge', width: '9%' },
-    { key: 'particulars', header: 'Particulars', width: '20%' },
-    { key: 'narration', header: 'Narration', width: '20%' },
-    { key: 'mode', header: 'Mode', width: '7%' },
-    { key: 'branch', header: 'Branch', type: 'branch', width: '9%' },
-    { key: 'amount', header: 'Amount', width: '9%' },
+    { key: 'date', header: 'Date', width: '8%' },
+    { key: 'voucherNo', header: 'Voucher No', width: '11%' },
+    { key: 'status', header: 'Type', type: 'badge', width: '8%' },
+    { key: 'particulars', header: 'Particulars', width: '18%' },
+    { key: 'narration', header: 'Narration', width: '18%' },
+    { key: 'mode', header: 'Mode', width: '6%' },
+    { key: 'branch', header: 'Branch', type: 'branch', width: '8%' },
+    { key: 'amount', header: 'Amount', width: '8%' },
+    { key: 'createdAt', header: 'Created At', type: 'text', width: '9%' },
     { key: 'actions', header: 'Action', type: 'quickActions', width: '5%', sortable: false },
   ];
 
@@ -90,7 +91,7 @@ export class Vouchers extends AccountsListBase {
         mode: v.mode ?? '-',
         branch: v.branch,
         amount: inr(amount), __amount: amount,
-        __createdAt: v.createdAt,
+        createdAt: displayDateTime(v.createdAt), __createdAt: v.createdAt,
         actions: [{ key: 'view', icon: 'bi-eye-fill', label: 'View / Print', variant: 'primary' }],
       };
     });

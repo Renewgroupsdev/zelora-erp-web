@@ -166,11 +166,16 @@
             <div class="rv-fields stack">
               <div class="form-field">
                 <label for="rv-file">Revised proforma file <span>*</span></label>
-                <label class="rv-drop" for="rv-file" [class.has-file]="fileName()">
-                  <i class="bi" [class.bi-cloud-arrow-up]="!fileName()" [class.bi-file-earmark-check-fill]="fileName()"></i>
-                  <span><strong>{{ fileName() ? 'Change file' : 'Choose revised proforma' }}</strong><small>{{ fileName() || 'PDF / JPG / PNG / WEBP · max 4 MB' }}</small></span>
-                </label>
-                <input id="rv-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" (change)="onFile($event)" hidden />
+                @if (fileName()) {
+                  <label class="rv-drop has-file" for="rv-file">
+                    <i class="bi bi-file-earmark-check-fill"></i>
+                    <span><strong>Change file</strong><small>{{ fileName() }}</small></span>
+                  </label>
+                  <input id="rv-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" (change)="onFile($event)" hidden />
+                } @else {
+                  <app-file-drop title="Drag & drop the revised proforma" accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                 hint="PDF, JPG, PNG or WEBP · up to 4 MB" (picked)="setFile($event[0])" />
+                }
                 @if (fileName()) {
                   <div class="file-rename"><i class="bi bi-pencil-square"></i><input type="text" maxlength="100" [(ngModel)]="fileBase" aria-label="File name" placeholder="File name" /><span class="ext">{{ fileExt }}</span></div>
                 }

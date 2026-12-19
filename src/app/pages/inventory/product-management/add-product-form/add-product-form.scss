@@ -118,6 +118,11 @@
   gap: 5px;
 }
 
+/* Status / Unit sit in their own grid right under Pricing: keep a gap above them */
+.form-grid.status-row {
+  margin-top: 5px;
+}
+
 .form-field {
   min-width: 0;
 }

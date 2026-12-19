@@ -1,3 +1,4 @@
+import { FileDrop } from '../../../../../shared/components/file-drop/file-drop';
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +16,7 @@ import { PageLoader } from '../../../../../shared/components/page-loader/page-lo
 @Component({
   selector: 'app-purchase-order-revision',
   standalone: true,
-  imports: [PageLoader, CommonModule, FormsModule, MatDialogModule],
+  imports: [PageLoader, CommonModule, FormsModule, MatDialogModule, FileDrop],
   templateUrl: './purchase-order-revision.html',
   styleUrls: ['../../../../../shared/styles/erp-dialog.scss', './purchase-order-revision.scss'],
 })
@@ -82,7 +83,11 @@ export class PurchaseOrderRevision {
   fileExt = '';
 
   onFile(event: Event): void {
-    this.file = (event.target as HTMLInputElement).files?.[0] ?? null;
+    this.setFile((event.target as HTMLInputElement).files?.[0] ?? null);
+  }
+
+  setFile(file: File | null): void {
+    this.file = file;
     this.fileName.set(this.file?.name ?? '');
     const dot = this.file ? this.file.name.lastIndexOf('.') : -1;
     this.fileBase = this.file ? (dot > 0 ? this.file.name.slice(0, dot) : this.file.name) : '';

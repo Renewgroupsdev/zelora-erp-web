@@ -338,17 +338,19 @@ export class PurchaseService {
       items: input.items.map(i => ({ product_id: Number(i.productId), qty: i.qty })),
     });
     if (!res) return null;
-    // Stock the Central Store / a nearby branch already held was sent to the requesting branch (In Transit): refresh and tell the user.
-    const auto = (res.data.auto_transfers ?? []) as { transfer_no: string; from: string; units: number }[];
-    await (auto.length ? this.refresh('requests', 'stock', 'transfers') : this.refresh('requests'));
+    await this.refresh('requests');
     this.notifications.add({ type: 'purchase', title: 'Purchase request sent', message: `${res.data.request_no} was sent to the head office for approval.`, link: '/app/inventory/purchase-requests' });
-    if (auto.length) {
-      Swal.fire({
-        icon: 'success', title: 'Stock already available', confirmButtonColor: '#6C63FF',
-        html: `Part of this request was in stock and is on its way to you:<br><br>${auto.map(t => `<b>${t.transfer_no}</b> - ${t.units} unit(s) from ${t.from}`).join('<br>')}<br><br>Accept it on <b>Stock &amp; Transfer</b>.`,
-      });
-    }
     return toRequest(res.data);
+  }
+
+  /** Approval sends the units the Central Store / nearby branches hold to the requesting branch: tell the approver. */
+  private announceTransfers(raw: unknown): void {
+    const auto = (raw ?? []) as { transfer_no: string; from: string; units: number }[];
+    if (!auto.length) return;
+    Swal.fire({
+      icon: 'success', title: 'Stock sent from store', confirmButtonColor: '#6C63FF',
+      html: `Available stock is on its way to the requesting branch (In Transit):<br><br>${auto.map(t => `<b>${t.transfer_no}</b> - ${t.units} unit(s) from ${t.from}`).join('<br>')}`,
+    });
   }
 
   /** Head-office approval with the chosen vendor quote: raises the PO for that vendor and sends its invoice by e-mail and WhatsApp. */
@@ -358,7 +360,9 @@ export class PurchaseService {
       remarks: remarks || null, expected_at: expectedAt || null,
     });
     if (!res) return null;
-    await this.refresh('requests', 'orders');
+    await this.refresh('requests', 'orders', 'stock', 'transfers');
+    this.announceTransfers(res.data.auto_transfers);
+    if (!res.data.order) return null; // everything was sent from stock - no purchase order
     const order = toOrder(res.data.order);
     this.notifications.add({ type: 'manager', title: 'Purchase order confirmed', message: `${order.poNo} raised to ${order.vendorName}.`, link: '/app/inventory/purchase-orders' });
     this.announceDeliveries(order.poNo, order.vendorName, ((res.data.deliveries ?? []) as any[]).map(toDelivery));
@@ -375,7 +379,8 @@ export class PurchaseService {
       remarks: remarks || null,
     });
     if (!res) return null;
-    await this.refresh('requests', 'orders');
+    await this.refresh('requests', 'orders', 'stock', 'transfers');
+    this.announceTransfers(res.data.auto_transfers);
     const orders = ((res.data.orders ?? (res.data.order ? [res.data.order] : [])) as any[]).map(toOrder);
     const deliveries = (res.data.deliveries ?? []) as any[];
     const sent = orders.map(order => ({ order, list: deliveries.filter(d => !d.po_no || d.po_no === order.poNo).map(toDelivery) }));
@@ -896,7 +901,7 @@ function toRequest(r: any): PurchaseRequest {
     reviewRemarks: r.review_remarks ?? undefined, poId: r.po_id ? str(r.po_id) : undefined,
     items: ((r.items ?? []) as any[]).map(i => ({
       productId: str(i.product_id), productCode: i.product_code, hsnCode: i.hsn_code ?? null, productName: i.product_name, unitPrice: num(i.unit_price),
-      gstPercent: num(i.gst_percent), requestedQty: num(i.qty), receivedQty: 0,
+      gstPercent: num(i.gst_percent), requestedQty: num(i.qty), stockSentQty: num(i.stock_sent_qty), receivedQty: 0,
     })),
   };
 }
@@ -925,7 +930,7 @@ function toRevision(r: any): PriceRevision {
 function toOrder(o: any): PurchaseOrder {
   return {
     id: str(o.id), poNo: o.po_no, invoiceNo: o.invoice_no, requestId: str(o.request_id), requestNo: o.request_no ?? '-',
-    branch: o.branch?.name ?? '-', vendorId: o.vendor_id ?? null, vendorName: o.vendor_name ?? '-', orderedAt: o.ordered_at,
+    branch: o.branch?.name ?? '-', vendorId: o.vendor_id ?? null, vendorName: o.vendor_name ?? '-', orderedAt: o.ordered_at, createdAt: o.created_at,
     approvedBy: o.approved_by ?? '-', expectedAt: o.expected_at ?? null, status: o.status as PurchaseOrderStatus, source: o.source ?? null,
     closeReason: o.close_reason ?? null, closedBy: o.closed_by ?? null, closedAt: o.closed_at ?? null,
     canEdit: !!o.can_edit, canEditQty: !!o.can_edit_qty, canInward: !!o.can_inward, canCancel: !!o.can_cancel, canClose: !!o.can_close,
@@ -952,7 +957,7 @@ function toInwardLine(l: any): InwardLine {
 function toInward(g: any): GoodsInward {
   return {
     id: str(g.id), grnNo: g.grn_no, poId: str(g.po_id), poNo: g.po_no ?? '-', vendorName: g.vendor_name ?? '-',
-    store: g.store ?? CENTRAL_STORE, storeKey: g.store_key ?? CENTRAL_STORE_KEY, receivedBy: g.received_by ?? '-', receivedAt: g.received_at,
+    store: g.store ?? CENTRAL_STORE, storeKey: g.store_key ?? CENTRAL_STORE_KEY, receivedBy: g.received_by ?? '-', receivedAt: g.received_at, createdAt: g.created_at,
     vendorInvoiceNo: g.vendor_invoice_no ?? '', isPartial: !!g.is_partial, noteId: g.note_id ? str(g.note_id) : undefined,
     noteNo: g.note_no ?? undefined, status: (g.status ?? 'Posted') as DocumentStatus, billDate: g.bill_date ?? null,
     freight: num(g.freight), otherCharges: num(g.other_charges), cashDiscount: num(g.cash_discount), roundOff: num(g.round_off),
@@ -966,7 +971,7 @@ function toReturn(r: any): PurchaseReturn {
     id: str(r.id), returnNo: r.return_no, grnId: str(r.grn_id), grnNo: r.grn_no ?? '-', poNo: r.po_no ?? '-',
     vendorName: r.vendor_name ?? '-', store: r.store ?? CENTRAL_STORE, storeKey: r.store_key ?? CENTRAL_STORE_KEY, reason: r.reason,
     returnType: (r.return_type ?? 'Debit Note') as PurchaseReturnType, remarks: r.remarks ?? '', returnedBy: r.returned_by ?? '-',
-    returnedAt: r.returned_at, noteId: r.note_id ? str(r.note_id) : undefined, noteNo: r.note_no ?? undefined,
+    returnedAt: r.returned_at, createdAt: r.created_at, noteId: r.note_id ? str(r.note_id) : undefined, noteNo: r.note_no ?? undefined,
     status: (r.status ?? 'Posted') as DocumentStatus, cancelReason: r.cancel_reason ?? null, canCancel: !!r.can_cancel,
     lines: ((r.lines ?? []) as any[]).map(l => ({ productId: str(l.product_id), productName: l.product_name, batchNo: l.batch_no, qty: num(l.qty), unitPrice: num(l.unit_price) })),
   };

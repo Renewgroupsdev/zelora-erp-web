@@ -9,7 +9,7 @@ import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { DetailCardData, FilterOption, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { Bill, BillKind, billTotals, isProductBill } from '../../../shared/models/accounts.model';
 import { downloadExcel, fileStamp } from '../../../shared/utils/export.util';
-import { displayDate, inr, isoDate } from '../../../shared/utils/format.util';
+import { displayDate, displayDateTime, inr, isoDate } from '../../../shared/utils/format.util';
 import { AccountsListBase } from '../accounts-list-base';
 import { BillForm } from './bill-form/bill-form';
 import { BillView } from './bill-view/bill-view';import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
@@ -31,15 +31,16 @@ export class Bills extends AccountsListBase {
   readonly view = signal<View>('Service');
 
   columns: TableColumn[] = [
-    { key: 'billNo', header: 'Bill No', width: '12%' },
-    { key: 'date', header: 'Date', width: '9%' },
-    { key: 'customer', header: 'Customer', type: 'lead', width: '16%' },
-    { key: 'branch', header: 'Branch', type: 'branch', width: '10%' },
-    { key: 'items', header: 'Services', width: '15%' },
-    { key: 'total', header: 'Bill Amount', width: '10%' },
-    { key: 'received', header: 'Received', width: '9%' },
-    { key: 'balance', header: 'Balance', width: '9%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '8%' },
+    { key: 'billNo', header: 'Bill No', width: '11%' },
+    { key: 'date', header: 'Date', width: '8%' },
+    { key: 'customer', header: 'Customer', type: 'lead', width: '14%' },
+    { key: 'branch', header: 'Branch', type: 'branch', width: '9%' },
+    { key: 'items', header: 'Services', width: '13%' },
+    { key: 'total', header: 'Bill Amount', width: '9%' },
+    { key: 'received', header: 'Received', width: '8%' },
+    { key: 'balance', header: 'Balance', width: '8%' },
+    { key: 'status', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'createdAt', header: 'Created At', type: 'text', width: '9%' },
     { key: 'actions', header: 'Action', type: 'quickActions', width: '6%', sortable: false },
   ];
 
@@ -99,6 +100,7 @@ export class Bills extends AccountsListBase {
       received: b.kind === 'Service' ? inr(b.paidAmount) : converted, __received: b.paidAmount,
       balance: b.kind === 'Service' ? inr(balance) : displayDate(b.dueDate), __balance: b.kind === 'Service' ? balance : b.dueDate ?? '',
       status: b.status,
+      createdAt: displayDateTime(b.createdAt), __createdAt: b.createdAt,
       actions: [{ key: 'view', icon: 'bi-eye-fill', label: 'View / Print', variant: 'primary' }],
     };
   }

@@ -17,9 +17,14 @@
         <div class="filter-menu" (click)="$event.stopPropagation()">
           @if (filter.key === 'date') {
             <div class="filter-menu-title">Date Range</div>
+            <div class="option-list date-presets">
+              @for (p of datePresets; track p.key) {
+                <button type="button" class="option-btn" (click)="setDatePreset(p.key)">{{ p.label }}</button>
+              }
+            </div>
             <div class="date-grid">
-              <label>From Date<input type="date" [ngModel]="draftValues.dateFrom || ''" (ngModelChange)="setDate('from', $event)"></label>
-              <label>To Date<input type="date" [ngModel]="draftValues.dateTo || ''" (ngModelChange)="setDate('to', $event)"></label>
+              <label>From Date<input type="date" data-any-date [max]="draftValues.dateTo || today" [ngModel]="draftValues.dateFrom || ''" (ngModelChange)="setDate('from', $event)"></label>
+              <label>To Date<input type="date" data-any-date [min]="draftValues.dateFrom || ''" [max]="today" [ngModel]="draftValues.dateTo || ''" (ngModelChange)="setDate('to', $event)"></label>
             </div>
           } @else if (filter.key === 'branch') {
             <div class="filter-menu-title">Select Branch</div>

@@ -30,6 +30,7 @@
             <div class="pb-head-title"><span class="pb-head-ic"><i class="bi bi-box-seam"></i></span> In stock at {{ c?.branch || 'branch' }} <small>{{ shown().length }}</small></div>
             <div class="pb-search"><i class="bi bi-search"></i><input type="search" aria-label="Search products by name or code" placeholder="Search product name or code" [ngModel]="search()" (ngModelChange)="search.set($event)" /></div>
           </div>
+          <app-scan-bar class="pb-scan" [handler]="onScan" cameraTitle="Scan product to add to cart" placeholder="Scan product barcode / QR code to add to cart" />
           <div class="pb-grid">
             @for (p of shown(); track p.code) {
               <div class="pb-card" [class.in]="cart.qtyOf(p.code)" (click)="add(p)" (keydown.enter)="add(p)" tabindex="0" role="button" [attr.aria-label]="'Add ' + p.name">

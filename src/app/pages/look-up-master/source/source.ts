@@ -18,6 +18,7 @@ import { ToastService } from '../../../shared/common-services/toast.service';
 import { AddSourceForm } from './add-source-form/add-source-form';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { liveRefresh } from '../../../shared/common-services/live-refresh';
+import { displayDateTime } from '../../../shared/utils/format.util';
 
 @Component({
   selector: 'app-source',
@@ -49,10 +50,10 @@ export class Source implements OnInit {
   };
 
   columns: TableColumn[] = [
-    { key: 'source_name', header: 'Source Name', type: 'text', width: '40%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '25%' },
-    { key: 'created_at', header: 'Created Date', type: 'text', width: '20%' },
-    { key: 'action', header: 'Action', type: 'rowActions', width: '15%', sortable: false },
+    { key: 'source_name', header: 'Source Name', type: 'text', width: '35%' },
+    { key: 'status', header: 'Status', type: 'badge', width: '20%' },
+    { key: 'created_at', header: 'Created At', type: 'text', width: '25%' },
+    { key: 'action', header: 'Action', type: 'rowActions', width: '20%', sortable: false },
   ];
 
   readonly pageSizeOptions = [10, 30, 50, 100];
@@ -105,7 +106,7 @@ export class Source implements OnInit {
     return {
       source_name: source.source_name ?? '',
       status: this.formatStatus(source.status),
-      created_at: this.formatDate(source.created_at),
+      created_at: displayDateTime(source.created_at),
       id: source.id,
     };
   }
@@ -117,17 +118,6 @@ export class Source implements OnInit {
       return status.trim().toLowerCase() === '0' ? 'Active' : 'Inactive';
     }
     return Number(status) === 1 ? 'Active' : 'Inactive';
-  }
-
-  /** ISO timestamp from the API -> "DD-Mon-YYYY" to match the rest of the UI. */
-  private formatDate(value: unknown): string {
-    if (!value) return '';
-    const date = new Date(String(value));
-    if (Number.isNaN(date.getTime())) return String(value);
-
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = date.toLocaleString('en-US', { month: 'short' });
-    return `${day}-${month}-${date.getFullYear()}`;
   }
 
   onSearch(term: string): void {

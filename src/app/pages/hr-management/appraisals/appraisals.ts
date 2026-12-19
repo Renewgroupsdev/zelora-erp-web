@@ -11,7 +11,7 @@ import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { DetailCardData, FilterOption, QuickAction, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { BonusType } from '../../../shared/models/hr.model';
 import { downloadExcel, escapeHtml, fileStamp, printDocument } from '../../../shared/utils/export.util';
-import { displayDate, inr, monthKey, monthLabel } from '../../../shared/utils/format.util';
+import { displayDate, displayDateTime, inr, monthKey, monthLabel } from '../../../shared/utils/format.util';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { reviewPrompt } from '../../../shared/utils/prompt.util';
 import { HrListBase } from '../hr-list-base';
@@ -24,27 +24,29 @@ import { hrSuccess } from '../hr-alert';
 type View = 'appraisals' | 'bonus';
 
 const APPRAISAL_COLUMNS: TableColumn[] = [
-  { key: 'employee', header: 'Employee', width: '15%' },
-  { key: 'designation', header: 'Designation', width: '13%' },
-  { key: 'cycle', header: 'Cycle', width: '9%' },
-  { key: 'rating', header: 'Rating', type: 'rating', width: '9%' },
+  { key: 'employee', header: 'Employee', width: '13%' },
+  { key: 'designation', header: 'Designation', width: '11%' },
+  { key: 'cycle', header: 'Cycle', width: '8%' },
+  { key: 'rating', header: 'Rating', type: 'rating', width: '8%' },
   { key: 'kpi', header: 'KPI', width: '6%' },
-  { key: 'increment', header: 'Increment', width: '8%' },
-  { key: 'gross', header: 'Old → New Gross', width: '15%' },
-  { key: 'effective', header: 'Effective', width: '9%' },
-  { key: 'status', header: 'Status', type: 'badge', width: '8%' },
-  { key: 'actions', header: 'Action', type: 'quickActions', width: '9%', sortable: false },
+  { key: 'increment', header: 'Increment', width: '7%' },
+  { key: 'gross', header: 'Old → New Gross', width: '13%' },
+  { key: 'effective', header: 'Effective', width: '8%' },
+  { key: 'status', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'createdAt', header: 'Created At', width: '10%' },
+  { key: 'actions', header: 'Action', type: 'quickActions', width: '8%', sortable: false },
 ];
 
 const BONUS_COLUMNS: TableColumn[] = [
-  { key: 'employee', header: 'Employee', width: '17%' },
-  { key: 'branch', header: 'Branch', type: 'branch', width: '12%' },
-  { key: 'type', header: 'Bonus Type', width: '12%' },
-  { key: 'reason', header: 'Reason', width: '22%' },
-  { key: 'payMonth', header: 'Paid With Payroll', width: '13%' },
-  { key: 'amount', header: 'Amount', width: '12%' },
-  { key: 'status', header: 'Status', type: 'badge', width: '8%' },
-  { key: 'actions', header: 'Action', type: 'quickActions', width: '10%', sortable: false },
+  { key: 'employee', header: 'Employee', width: '14%' },
+  { key: 'branch', header: 'Branch', type: 'branch', width: '10%' },
+  { key: 'type', header: 'Bonus Type', width: '10%' },
+  { key: 'reason', header: 'Reason', width: '18%' },
+  { key: 'payMonth', header: 'Paid With Payroll', width: '12%' },
+  { key: 'amount', header: 'Amount', width: '10%' },
+  { key: 'status', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'createdAt', header: 'Created At', width: '10%' },
+  { key: 'actions', header: 'Action', type: 'quickActions', width: '9%', sortable: false },
 ];
 
 @Component({
@@ -132,7 +134,7 @@ export class Appraisals extends HrListBase implements OnInit {
         return {
           id: b.id, employee: e?.name || '-', branch: e?.branch || '-', department: e?.department || '-',
           type: b.type, reason: b.reason, payMonth: monthLabel(b.payMonth), __payMonth: b.payMonth,
-          amount: inr(b.amount), __amount: b.amount, status: b.status, actions,
+          amount: inr(b.amount), __amount: b.amount, status: b.status, createdAt: displayDateTime(b.createdAt), __createdAt: b.createdAt ?? '', actions,
         };
       });
     }
@@ -159,6 +161,7 @@ export class Appraisals extends HrListBase implements OnInit {
         gross: `${inr(a.oldMonthlyGross)} → ${inr(a.newMonthlyGross)}`, __gross: a.newMonthlyGross,
         effective: displayDate(a.effectiveFrom), __effective: a.effectiveFrom,
         status: a.status,
+        createdAt: displayDateTime(a.createdAt),
         __createdAt: a.createdAt,
         actions,
       };

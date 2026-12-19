@@ -12,7 +12,7 @@ import { LocalListBase } from '../../../shared/components/local-list-base';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { FilterOption, TableColumn, TableRow } from '../../../shared/models/common-components.model';
-import { displayDate } from '../../../shared/utils/format.util';
+import { displayDate, displayDateTime } from '../../../shared/utils/format.util';
 import { AddDepartmentForm } from './add-department-form/add-department-form';
 import { liveRefresh } from '../../../shared/common-services/live-refresh';
 
@@ -35,9 +35,10 @@ export class Department extends LocalListBase implements OnInit {
   override filters: FilterOption[] = [{ key: 'status', label: 'Status', options: ['Active', 'Inactive'] }];
 
   columns: TableColumn[] = [
-    { key: 'name', header: 'Department', type: 'text', width: '50%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '25%' },
-    { key: 'action', header: 'Action', type: 'rowActions', width: '25%', sortable: false },
+    { key: 'name', header: 'Department', type: 'text', width: '35%' },
+    { key: 'status', header: 'Status', type: 'badge', width: '20%' },
+    { key: 'created_at', header: 'Created At', type: 'text', width: '25%' },
+    { key: 'action', header: 'Action', type: 'rowActions', width: '20%', sortable: false },
   ];
 
   override sortActive = '';
@@ -71,7 +72,7 @@ export class Department extends LocalListBase implements OnInit {
       name: d.name ?? '',
       employees: String(d.employees_count ?? 0), __employees: Number(d.employees_count ?? 0),
       status: Number(d.status) === 1 ? 'Active' : 'Inactive',
-      created_at: d.created_at ? displayDate(String(d.created_at).slice(0, 10)) : '', __created_at: d.created_at ?? '',
+      created_at: displayDateTime(d.created_at), __created_at: d.created_at ?? '',
     }));
   }
 

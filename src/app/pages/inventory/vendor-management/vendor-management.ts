@@ -20,6 +20,7 @@ import { VendorView } from './vendor-view/vendor-view';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { liveRefresh } from '../../../shared/common-services/live-refresh';
+import { displayDateTime } from '../../../shared/utils/format.util';
 
 /** Table column key -> vendors API `sort_by` value. */
 const SORT_FIELDS: Record<string, string> = {
@@ -27,6 +28,7 @@ const SORT_FIELDS: Record<string, string> = {
   vendor: 'name',
   gstNo: 'gst_no',
   status: 'status',
+  createdAt: 'created_at',
 };
 
 @Component({
@@ -61,11 +63,12 @@ export class VendorManagement implements OnInit {
 
   columns: TableColumn[] = [
     { key: 'code', header: 'Code', type: 'text', width: '8%' },
-    { key: 'vendor', header: 'Vendor Name', type: 'lead', width: '22%' },
-    { key: 'phone', header: 'Phone', type: 'text', width: '10%', sortable: false },
-    { key: 'email', header: 'Email', type: 'text', width: '22%', sortable: false },
-    { key: 'gstNo', header: 'GST No', type: 'text', width: '16%' },
+    { key: 'vendor', header: 'Vendor Name', type: 'lead', width: '19%' },
+    { key: 'phone', header: 'Phone', type: 'text', width: '9%', sortable: false },
+    { key: 'email', header: 'Email', type: 'text', width: '19%', sortable: false },
+    { key: 'gstNo', header: 'GST No', type: 'text', width: '14%' },
     { key: 'status', header: 'Status', type: 'badge', width: '8%' },
+    { key: 'createdAt', header: 'Created At', type: 'text', width: '10%' },
     { key: 'action', header: 'Action', type: 'rowActions', width: '8%', sortable: false },
   ];
 
@@ -222,6 +225,7 @@ export class VendorManagement implements OnInit {
       email: v.email || '-',
       gstNo: v.gst_no || '-',
       status: v.status,
+      createdAt: displayDateTime(v.created_at),
     };
   }
 }

@@ -448,7 +448,7 @@ export class HrService {
         basic: Number(s.basic ?? 0), hra: Number(s.hra ?? 0), conveyance: Number(s.conveyance ?? 0), special: Number(s.special ?? 0),
         pfPercent: Number(s.pf_percent ?? 12), esiApplicable: !!s.esi_applicable, professionalTax: Number(s.professional_tax ?? 0),
       },
-      status: r.status,
+      status: r.status, createdAt: r.created_at ?? '',
     };
   }
 
@@ -884,7 +884,7 @@ export class HrService {
       id: String(r.id), vacancyId: String(r.vacancy_id), name: r.name ?? '', email: r.email ?? '', phone: r.phone ?? '', source: r.source,
       profileUrl: r.profile_url ?? '', location: r.location ?? '', experienceYears: n(r.experience_years), currentCompany: r.current_company ?? '',
       currentCtc: n(r.current_ctc), expectedCtc: n(r.expected_ctc), noticeDays: n(r.notice_days), skills: r.skills ?? '', education: r.education ?? '',
-      appliedAt: r.applied_at ?? '', stage: r.stage, rating: n(r.rating), notes: r.notes ?? undefined, resumeFile: r.resume_file ?? '', photoUrl: r.photo_url ?? prev?.photoUrl, hasOriginalResume: r.has_original_resume ?? prev?.hasOriginalResume,
+      appliedAt: r.applied_at ?? '', createdAt: r.created_at ?? '', stage: r.stage, rating: n(r.rating), notes: r.notes ?? undefined, resumeFile: r.resume_file ?? '', photoUrl: r.photo_url ?? prev?.photoUrl, hasOriginalResume: r.has_original_resume ?? prev?.hasOriginalResume,
       interviewAt: iv?.scheduled_at ?? null,
       shortlistedAt: r.shortlisted_at ?? undefined, shortlistedBy: r.shortlisted_at ? by(/^Shortlisted/) : undefined,
       interview: iv ? {
@@ -1070,7 +1070,7 @@ export class HrService {
       earnings: { basic: n(e.basic), hra: n(e.hra), conveyance: n(e.conveyance), special: n(e.special), bonus: n(e.bonus) },
       deductions: { pf: n(d.pf), esi: n(d.esi), professionalTax: n(d.professional_tax), lop: n(d.lop), advance: n(d.advance) },
       gross: n(r.gross), totalDeductions: n(r.total_deductions), net: n(r.net),
-      status: r.status === 'Paid' ? 'Paid' : 'Processed', paidAt: r.paid_at ?? undefined,
+      status: r.status === 'Paid' ? 'Paid' : 'Processed', paidAt: r.paid_at ?? undefined, createdAt: r.created_at ?? '',
       employee: r.employee ? {
         code: r.employee.emp_code ?? '', name: r.employee.name ?? '', branch: r.employee.branch ?? '',
         department: r.employee.department ?? '', designation: r.employee.designation ?? '',
@@ -1137,7 +1137,7 @@ export class HrService {
     const e = r.employee;
     return {
       id: String(r.id), empId: String(r.employee_id), type: r.type, amount: Number(r.amount) || 0, payMonth: r.pay_month,
-      reason: r.reason ?? '', status: (['Pending', 'Approved', 'Rejected', 'Released', 'Paid'].includes(r.status) ? r.status : 'Pending') as BonusRecord['status'], reviewRemarks: r.review_remarks ?? undefined, appraisalId: r.appraisal_id ? String(r.appraisal_id) : undefined,
+      reason: r.reason ?? '', status: (['Pending', 'Approved', 'Rejected', 'Released', 'Paid'].includes(r.status) ? r.status : 'Pending') as BonusRecord['status'], reviewRemarks: r.review_remarks ?? undefined, appraisalId: r.appraisal_id ? String(r.appraisal_id) : undefined, createdAt: r.created_at ?? '',
       employee: e ? { code: e.emp_code ?? '', name: e.name ?? '', department: e.department ?? '', branch: e.branch ?? '' } : undefined,
     };
   }

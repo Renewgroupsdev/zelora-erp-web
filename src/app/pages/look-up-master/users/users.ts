@@ -21,6 +21,7 @@ import { ToastService } from '../../../shared/common-services/toast.service';
 import { AddUserForm } from './add-user-form/add-user-form';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { liveRefresh } from '../../../shared/common-services/live-refresh';
+import { displayDateTime } from '../../../shared/utils/format.util';
 
 @Component({
   selector: 'app-users',
@@ -57,17 +58,18 @@ export class Users implements OnInit {
   };
 
   columns: TableColumn[] = [
-    { key: 'name', header: 'Name', type: 'text', width: '14%' },
-    { key: 'email', header: 'Email', type: 'text', width: '14%' },
-    { key: 'phone_no', header: 'Phone', type: 'text', width: '9%' },
+    { key: 'name', header: 'Name', type: 'text', width: '12%' },
+    { key: 'email', header: 'Email', type: 'text', width: '13%' },
+    { key: 'phone_no', header: 'Phone', type: 'text', width: '8%' },
     { key: 'extension', header: 'Extension', type: 'text', width: '7%' },
     { key: 'user_type', header: 'Type', type: 'text', width: '8%' },
-    { key: 'role', header: 'Role', type: 'text', width: '11%' },
-    { key: 'branch', header: 'Branch / Franchise', type: 'text', width: '11%' },
+    { key: 'role', header: 'Role', type: 'text', width: '9%' },
+    { key: 'branch', header: 'Branch / Franchise', type: 'text', width: '10%' },
     // users.device_name / device_type: the device of the user's last login (web, or mobile + Android / iOS)
     { key: 'device', header: 'Device', type: 'text', width: '6%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '9%' },
-    { key: 'action', header: 'Action', type: 'rowActions', width: '11%', sortable: false },
+    { key: 'status', header: 'Status', type: 'badge', width: '8%' },
+    { key: 'created_at', header: 'Created At', type: 'text', width: '10%' },
+    { key: 'action', header: 'Action', type: 'rowActions', width: '10%', sortable: false },
   ];
 
   readonly pageSizeOptions = [10, 30, 50, 100];
@@ -144,6 +146,7 @@ export class Users implements OnInit {
       branch: this.unitNames(user).join(', ') || '-',
       device: [user.device_name, user.device_type].filter(Boolean).join(' · ') || '-',
       status: this.formatStatus(user.status),
+      created_at: displayDateTime(user.created_at),
       // Staff logins belong to an HR employee: view-only here, edited from HR > Employees.
       readOnly: user.user_type === 'staff' ? 1 : 0,
       id: user.id,

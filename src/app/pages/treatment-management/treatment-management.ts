@@ -22,6 +22,7 @@ import { ToastService } from '../../shared/common-services/toast.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { CanActionDirective } from '../../shared/directives/can-action.directive';
 import { AutoModuleTabs } from '../../shared/components/module-tabs/auto-module-tabs';
+import { displayDateTime } from '../../shared/utils/format.util';
 
 const QUICK_ACTIONS: QuickAction[] = [
   { key: 'view', icon: 'bi-eye', label: 'View', variant: 'default', permission: 'view-treatment' },
@@ -35,6 +36,7 @@ const SORT_FIELDS: Record<string, string> = {
   pricing: 'total_amount',
   sessions: 'default_sittings',
   status: 'is_active',
+  created_at: 'created_at',
 };
 
 @Component({
@@ -91,6 +93,7 @@ export class TreatmentManagement implements OnInit {
     { key: 'pricing', header: 'Price (incl. GST)', type: 'text' },
     { key: 'sessions', header: 'Sittings', type: 'text' },
     { key: 'status', header: 'Status', type: 'badge' },
+    { key: 'created_at', header: 'Created At', type: 'text', width: '10%' },
     { key: 'actions', header: 'Actions', type: 'quickActions', sortable: false },
   ];
 
@@ -232,6 +235,7 @@ export class TreatmentManagement implements OnInit {
       pricing: `₹${this.formatCurrency(Number(item.total_amount))}`,
       sessions: `${item.default_sittings} ${item.default_sittings === 1 ? 'sitting' : 'sittings'}`,
       status: item.is_active ? 'Active' : 'Inactive',
+      created_at: displayDateTime(item.created_at),
       actions: QUICK_ACTIONS,
     };
   }

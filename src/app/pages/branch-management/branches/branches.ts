@@ -15,7 +15,7 @@ import { LocalListBase } from '../../../shared/components/local-list-base';
 import { DetailCardData, ExportFormat, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { inrShort } from '../../../shared/models/branch-franchise.model';
 import { saveBlob } from '../../../shared/utils/export.util';
-import { displayDate, initials } from '../../../shared/utils/format.util';
+import { displayDate, displayDateTime, initials } from '../../../shared/utils/format.util';
 import { BranchForm } from '../branch-form/branch-form';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { liveRefresh } from '../../../shared/common-services/live-refresh';
@@ -66,14 +66,15 @@ export class Branches extends LocalListBase implements OnInit {
   }
 
   columns: TableColumn[] = [
-    { key: 'code', header: 'Code', width: '7%' },
-    { key: 'branchName', header: 'Branch Name', type: 'lead', width: '16%' },
-    { key: 'head', header: 'Branch Head', width: '13%' },
-    { key: 'city', header: 'City', width: '10%' },
-    { key: 'state', header: 'State', width: '10%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '8%' },
-    { key: 'customers', header: 'Total Customers', width: '11%' },
-    { key: 'sales', header: 'Monthly Sales', width: '12%' },
+    { key: 'code', header: 'Code', width: '6%' },
+    { key: 'branchName', header: 'Branch Name', type: 'lead', width: '15%' },
+    { key: 'head', header: 'Branch Head', width: '12%' },
+    { key: 'city', header: 'City', width: '9%' },
+    { key: 'state', header: 'State', width: '9%' },
+    { key: 'status', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'customers', header: 'Total Customers', width: '10%' },
+    { key: 'sales', header: 'Monthly Sales', width: '11%' },
+    { key: 'createdAt', header: 'Created At', type: 'text', width: '10%' },
     { key: 'actions', header: 'Actions', type: 'quickActions', width: '8%', sortable: false },
   ];
 
@@ -142,6 +143,7 @@ export class Branches extends LocalListBase implements OnInit {
         status: b.status,
         customers: String(customers), __customers: customers,
         sales: `₹${Math.round(sales).toLocaleString('en-IN')}`, __sales: sales,
+        createdAt: displayDateTime(b.createdAt), __createdAt: b.createdAt ?? '',
         actions: [
           { key: 'edit', icon: 'bi-pencil-square', label: 'Edit branch', variant: 'primary' },
           { key: 'view', icon: 'bi-eye-fill', label: 'View branch details' },

@@ -15,7 +15,7 @@ import { LocalListBase } from '../../../shared/components/local-list-base';
 import { DetailCardData, ExportFormat, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { inrShort } from '../../../shared/models/branch-franchise.model';
 import { saveBlob } from '../../../shared/utils/export.util';
-import { displayDate } from '../../../shared/utils/format.util';
+import { displayDate, displayDateTime } from '../../../shared/utils/format.util';
 import { FranchiseForm } from '../franchise-form/franchise-form';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { liveRefresh } from '../../../shared/common-services/live-refresh';
@@ -66,14 +66,15 @@ export class Franchises extends LocalListBase implements OnInit {
   }
 
   columns: TableColumn[] = [
-    { key: 'code', header: 'Code', width: '7%' },
-    { key: 'franchiseName', header: 'Franchise Name', type: 'lead', width: '15%' },
-    { key: 'owner', header: 'Owner Name', width: '14%' },
-    { key: 'city', header: 'City', width: '9%' },
-    { key: 'state', header: 'State', width: '9%' },
-    { key: 'status', header: 'Status', type: 'badge', width: '8%' },
-    { key: 'sales', header: 'Total Sales', width: '11%' },
-    { key: 'renew', header: 'Renew Share', width: '11%' },
+    { key: 'code', header: 'Code', width: '6%' },
+    { key: 'franchiseName', header: 'Franchise Name', type: 'lead', width: '14%' },
+    { key: 'owner', header: 'Owner Name', width: '13%' },
+    { key: 'city', header: 'City', width: '8%' },
+    { key: 'state', header: 'State', width: '8%' },
+    { key: 'status', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'sales', header: 'Total Sales', width: '10%' },
+    { key: 'renew', header: 'Renew Share', width: '10%' },
+    { key: 'createdAt', header: 'Created At', type: 'text', width: '10%' },
     { key: 'actions', header: 'Actions', type: 'quickActions', width: '8%', sortable: false },
   ];
 
@@ -144,6 +145,7 @@ export class Franchises extends LocalListBase implements OnInit {
         status: f.status,
         sales: `₹${Math.round(total).toLocaleString('en-IN')}`, __sales: total,
         renew: `₹${Math.round(renew).toLocaleString('en-IN')}`, __renew: renew,
+        createdAt: displayDateTime(f.createdAt), __createdAt: f.createdAt ?? '',
         actions: [
           { key: 'edit', icon: 'bi-pencil-square', label: 'Edit franchise', variant: 'primary' },
           { key: 'view', icon: 'bi-eye-fill', label: 'View franchise details' },
