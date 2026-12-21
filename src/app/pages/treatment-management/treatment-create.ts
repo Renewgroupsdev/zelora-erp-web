@@ -122,6 +122,42 @@ export class TreatmentCreate implements OnInit {
     return original > 0 ? Math.round((1 - this.total() / original) * 100) : 0;
   });
 
+  /** Combo: the selling (offer) price before GST = total value - discount. Typing it sets a fixed discount. */
+  readonly offerPrice = computed(() => Math.round(this.subtotal() * 100) / 100);
+  readonly priceValueNumber = computed(() => Number(this.priceValue()) || 0);
+  readonly offerDiscount = computed(() => Math.max(0, (Number(this.priceValue()) || 0) - this.offerPrice()));
+  readonly offerError = signal<string | null>(null);
+  /** The offer price the user typed; kept when the combo's total value changes (rows / sittings edited). */
+  private offerLocked: number | null = null;
+
+  setOfferPrice(raw: string): void {
+    const value = Number(this.form.controls.price.getRawValue()) || 0;
+    const offer = raw === '' ? value : Number(raw);
+    if (!Number.isFinite(offer) || offer < 0) {
+      this.offerError.set('Enter a valid offer price.');
+      return;
+    }
+    this.offerLocked = raw === '' ? null : offer;
+    this.applyOffer(value);
+  }
+
+  /** The discount was edited by hand: the offer price follows it again. */
+  clearOffer(): void {
+    this.offerLocked = null;
+    this.offerError.set(null);
+  }
+
+  private applyOffer(value: number): void {
+    if (this.offerLocked === null) return;
+    if (this.offerLocked > value) {
+      this.offerError.set(`Offer price cannot be more than the total value (₹${value.toFixed(2)}).`);
+      this.form.patchValue({ discountType: 'fixed', discount: 0 });
+      return;
+    }
+    this.offerError.set(null);
+    this.form.patchValue({ discountType: 'fixed', discount: Math.round((value - this.offerLocked) * 100) / 100 });
+  }
+
   get materials(): FormArray { return this.form.controls.materials; }
   get comboTreatments(): FormArray { return this.form.controls.comboTreatments; }
 
@@ -278,6 +314,8 @@ export class TreatmentCreate implements OnInit {
     const total = (this.comboTreatments.getRawValue() as { price: number; sittings: number }[])
       .reduce((sum, item) => sum + (Number(item.sittings) || 0) * (Number(item.price) || 0), 0);
     this.form.controls.price.setValue(total);
+    // A typed offer price stays put: the discount follows the new total value.
+    this.applyOffer(total);
     // The combo's sittings are the sum of its treatments' sittings.
     const sittings = (this.comboTreatments.getRawValue() as { sittings: number }[]).reduce((sum, item) => sum + (Number(item.sittings) || 0), 0);
     this.form.controls.maxSessions.setValue(Math.max(1, sittings));
@@ -392,6 +430,7 @@ export class TreatmentCreate implements OnInit {
   }
 
   reset(): void {
+    this.clearOffer();
     this.form.reset({
       name: '',
       treatment_category_id: null,
