@@ -8,6 +8,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { CommonDetailCard } from '../../../shared/components/common-detail-card/common-detail-card';
 import { CommonFilterCard } from '../../../shared/components/common-filter-card/common-filter-card';
 import { CommonTableCard } from '../../../shared/components/common-table-card/common-table-card';
+import { MonthPicker } from '../../../shared/components/month-picker/month-picker';
 import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { DetailCardData, QuickAction, TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { downloadExcel } from '../../../shared/utils/export.util';
@@ -20,7 +21,7 @@ import { hrSuccess } from '../hr-alert';
 @Component({
   selector: 'app-payroll',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, CommonDetailCard, CommonFilterCard, CommonTableCard, ModuleTabs, CanActionDirective],
+  imports: [CommonModule, FormsModule, MatDialogModule, CommonDetailCard, CommonFilterCard, CommonTableCard, ModuleTabs, MonthPicker, CanActionDirective],
   templateUrl: './payroll.html',
   styleUrl: '../../../shared/styles/erp-page.scss',
 })

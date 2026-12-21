@@ -1,0 +1,29 @@
+<button type="button" class="mp-trigger" [class.is-open]="open()" aria-haspopup="dialog" [attr.aria-expanded]="open()" [attr.aria-label]="ariaLabel + ': ' + label" (click)="toggle()">
+  <i class="bi bi-calendar3" aria-hidden="true"></i>
+  <span class="mp-label">{{ label }}</span>
+  <i class="bi bi-chevron-down mp-caret" aria-hidden="true"></i>
+</button>
+
+@if (open()) {
+  <div class="mp-pop" role="dialog" [attr.aria-label]="'Choose ' + ariaLabel.toLowerCase()">
+    <div class="mp-head">
+      <button type="button" class="mp-nav" aria-label="Previous year" [disabled]="!canPrev" (click)="shiftYear(-1)"><i class="bi bi-chevron-left"></i></button>
+      <span class="mp-year" aria-live="polite">{{ year() }}</span>
+      <button type="button" class="mp-nav" aria-label="Next year" [disabled]="!canNext" (click)="shiftYear(1)"><i class="bi bi-chevron-right"></i></button>
+    </div>
+
+    <div class="mp-grid" role="grid" (keydown)="onGridKey($event)">
+      @for (m of months; track m; let i = $index) {
+        <button type="button" class="mp-month" role="gridcell"
+          [class.is-selected]="selected(i)" [class.is-current]="current(i)"
+          [disabled]="disabled(i)" [attr.tabindex]="focused() === i ? 0 : -1" [attr.aria-selected]="selected(i)"
+          (click)="pick(i)">{{ m }}</button>
+      }
+    </div>
+
+    <div class="mp-foot">
+      <button type="button" class="mp-link" (click)="clear()">Clear</button>
+      <button type="button" class="mp-link mp-link--strong" [disabled]="!!max && thisMonthKey > max" (click)="thisMonth()">This month</button>
+    </div>
+  </div>
+}

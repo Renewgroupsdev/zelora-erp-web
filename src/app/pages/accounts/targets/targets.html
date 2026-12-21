@@ -19,7 +19,7 @@
         <button type="button" role="tab" [class.active]="view() === 'employees'" (click)="view.set('employees')">Employees</button>
         <button type="button" role="tab" [class.active]="view() === 'treatments'" (click)="view.set('treatments')">Treatments</button>
       </div>
-      <input class="date-input" type="month" aria-label="Month" [ngModel]="month()" (ngModelChange)="setMonth($event)" />
+      <app-month-picker ariaLabel="Month" [ngModel]="month()" (ngModelChange)="setMonth($event)"></app-month-picker>
       @if (canEdit) {
         <button type="button" class="ghost-btn" (click)="copyPrevious()"><i class="bi bi-files"></i> Copy last month</button>
       }

@@ -6,7 +6,7 @@
       <p class="page-subtitle">Monthly payroll from salary structure, attendance LOP and bonus. Download payslips as PDF and the bank sheet as Excel.</p>
     </div>
     <div class="header-actions">
-      <input class="date-input" type="month" aria-label="Payroll month" [max]="thisMonth" [ngModel]="month()" (ngModelChange)="setMonth($event)" />
+      <app-month-picker ariaLabel="Payroll month" [max]="thisMonth" [ngModel]="month()" (ngModelChange)="setMonth($event)"></app-month-picker>
       <button *appCan="'export-payroll'" type="button" class="ghost-btn" [disabled]="!slips().length" (click)="exportExcel()"><i class="bi bi-file-earmark-excel"></i> Export Excel</button>
       @if (unpaid().length) {
         <button *appCan="'mark-payslip-paid'" type="button" class="ghost-btn" (click)="markAllPaid()"><i class="bi bi-check2-all"></i> Mark All Paid</button>
@@ -17,7 +17,7 @@
 
   <app-module-tabs [tabs]="tabs()" label="HR Management"></app-module-tabs>
 
-  <section class="payroll-guide">
+  <!-- <section class="payroll-guide">
     <button type="button" class="guide-toggle" (click)="showGuide.set(!showGuide())" [attr.aria-expanded]="showGuide()">
       <i class="bi bi-journal-text"></i> How payroll is calculated - step by step
       <i class="bi" [ngClass]="showGuide() ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
@@ -50,7 +50,7 @@
         </div>
       </div>
     }
-  </section>
+  </section> -->
 
   @if (!slips().length) {
     <div class="alert-banner info">

@@ -6,6 +6,7 @@ import Swal from 'sweetalert2';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AccountsService } from '../../../shared/common-services/accounts.service';
 import { TargetsService } from '../../../shared/common-services/targets.service';
+import { MonthPicker } from '../../../shared/components/month-picker/month-picker';
 import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { BranchPerformance, CATEGORY_ICONS, IncentiveSlab, TREATMENT_CATEGORIES, TreatmentCategory } from '../../../shared/models/targets.model';
 import { downloadExcel } from '../../../shared/utils/export.util';
@@ -17,7 +18,7 @@ import { RecordHistory } from '../../../shared/components/record-history/record-
 @Component({
   selector: 'app-targets',
   standalone: true,
-  imports: [AutoModuleTabs, CommonModule, FormsModule, ModuleTabs, CanActionDirective, RecordHistory],
+  imports: [AutoModuleTabs, CommonModule, FormsModule, ModuleTabs, MonthPicker, CanActionDirective, RecordHistory],
   templateUrl: './targets.html',
   styleUrls: ['../../../shared/styles/erp-page.scss', './targets.scss'],
 })
