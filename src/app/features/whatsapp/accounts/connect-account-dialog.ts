@@ -48,10 +48,6 @@ export class ConnectAccountDialog {
   branchKey = unitKey(this.data.reconnect?.branch_type, this.data.reconnect?.branch_id);
   restrictAccess = this.data.reconnect?.restrict_access ?? false;
   name = '';
-  /** Meta Ad IDs (one per line) of this number's franchise ads; every other ad stays a normal-lead ad. */
-  franchiseAdIds = '';
-  /** Meta lead form IDs (one per line) of franchise forms; every other form stays a normal-lead form. */
-  franchiseFormIds = '';
 
   readonly usable = computed(() => (this.session()?.wabas ?? []).filter(w => !w.error));
   readonly failed = computed(() => (this.session()?.wabas ?? []).filter(w => !!w.error));
@@ -89,21 +85,10 @@ export class ConnectAccountDialog {
       branch_type: unit?.type ?? null,
       branch_id: unit?.id ?? null,
       restrict_access: this.restrictAccess,
-      franchise_ad_ids: this.idList(this.franchiseAdIds),
-      franchise_form_ids: this.idList(this.franchiseFormIds),
     }).subscribe({
       next: res => this.ref.close(res.data),
       error: err => this.fail(err),
     });
-  }
-
-  /** A new account needs its franchise ad IDs and franchise form IDs (a reconnect keeps what it has). */
-  idsMissing(): boolean {
-    return !this.data.reconnect && (!this.idList(this.franchiseAdIds).length || !this.idList(this.franchiseFormIds).length);
-  }
-
-  private idList(text: string): string[] {
-    return [...new Set(text.split(/[\s,;]+/).map(v => v.trim()).filter(Boolean))];
   }
 
   toggle(id: string, on: boolean): void {
@@ -123,8 +108,6 @@ export class ConnectAccountDialog {
       branch_type: unit?.type ?? null,
       branch_id: unit?.id ?? null,
       restrict_access: this.restrictAccess,
-      franchise_ad_ids: this.idList(this.franchiseAdIds),
-      franchise_form_ids: this.idList(this.franchiseFormIds),
     }).subscribe({
       next: res => this.ref.close(res.data),
       error: err => this.fail(err),

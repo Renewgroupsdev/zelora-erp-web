@@ -5,7 +5,7 @@ import { ApiRoutesConstants } from '../../shared/common-services/api-route-const
 import {
   WaAccount,
   WaWebhookCheck,
-  WaMetaAd, WaAdLeadsReport,
+  WaAdLeadsReport,
   WaBillingAccount,
   WaBillingApi,
   WaBillingCapabilities,
@@ -104,11 +104,11 @@ export class WhatsAppApiService {
     return (this.api.POST(this.R.WA_CONNECT_TOKEN, body) as Observable<any>).pipe(map(r => r.data));
   }
 
-  connectFinish(body: { session_id: string; waba_ids: string[]; name?: string | null; branch_type?: string | null; branch_id?: number | null; restrict_access?: boolean; franchise_ad_ids?: string[]; franchise_form_ids?: string[] }): Observable<{ message: string; data: WaAccount[] }> {
+  connectFinish(body: { session_id: string; waba_ids: string[]; name?: string | null; branch_type?: string | null; branch_id?: number | null; restrict_access?: boolean }): Observable<{ message: string; data: WaAccount[] }> {
     return this.api.POST(this.R.WA_CONNECT_FINISH, body) as Observable<any>;
   }
 
-  connectDirect(body: { waba_id: string; phone_number_id: string; access_token: string; name?: string | null; branch_type?: string | null; branch_id?: number | null; restrict_access?: boolean; franchise_ad_ids?: string[]; franchise_form_ids?: string[] }): Observable<{ message: string; data: WaAccount[] }> {
+  connectDirect(body: { waba_id: string; phone_number_id: string; access_token: string; name?: string | null; branch_type?: string | null; branch_id?: number | null; restrict_access?: boolean }): Observable<{ message: string; data: WaAccount[] }> {
     return this.api.POST(this.R.WA_CONNECT_DIRECT, body) as Observable<any>;
   }
 
@@ -246,16 +246,6 @@ export class WhatsAppApiService {
 
   adLeads(params: Record<string, string | number | null | undefined> = {}): Observable<WaAdLeadsReport> {
     return (this.api.GET('whatsapp/ad-leads' + this.qs(params)) as Observable<any>).pipe(map(r => r.data));
-  }
-
-  /** The ads of the account's Meta Ad Account (Marketing API), each with its franchise tag. */
-  accountAds(accountId: number): Observable<{ ad_account_id: string; ads: WaMetaAd[] }> {
-    return (this.api.GET(`${this.R.WA_ACCOUNTS}/${accountId}/ads`) as Observable<any>).pipe(map(r => r.data));
-  }
-
-  /** Tags a Click-to-WhatsApp ad as a franchise ad: its leads load under Franchise Leads in Lead Management. */
-  setAdFranchise(adId: string, isFranchise: boolean, adName?: string | null): Observable<{ ad_id: string; is_franchise: boolean }> {
-    return (this.api.PUT(`whatsapp/ad-leads/ads/${encodeURIComponent(adId)}/franchise`, { is_franchise: isFranchise, ad_name: adName ?? null }) as Observable<any>).pipe(map(r => r.data));
   }
 
   conversationMessages(id: number, params: { before_id?: number; after_id?: number; limit?: number } = {}): Observable<{ messages: WaMessage[]; conversation: WaConversation; simulator: boolean }> {

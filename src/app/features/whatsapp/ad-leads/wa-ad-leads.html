@@ -34,42 +34,6 @@
     </div>
   </div>
 
-  <section class="wa-card panel meta-ads">
-    <h2>Ads on Meta <span class="wa-muted">- tick the franchise ads</span></h2>
-    <p class="wa-muted small">Load the ads of this WhatsApp account's Meta Ad Account. Ticked ads are franchise ads: their leads load under Franchise Leads in Lead Management. Every other ad stays a normal customer lead.</p>
-    <div class="meta-bar">
-      @if (!ctx.account()?.ad_account_id) {
-        <input class="wa-input" [formControl]="adAccountDraft" placeholder="Meta Ad Account ID (act_123…)" />
-      } @else {
-        <span class="wa-mono wa-muted">{{ ctx.account()?.ad_account_id }}</span>
-      }
-      <button type="button" class="wa-btn primary sm" [disabled]="metaLoading() || (!ctx.account()?.ad_account_id && !adAccountDraftValue().trim())" (click)="loadMetaAds()">
-        <i class="bi bi-cloud-download"></i> {{ metaLoading() ? 'Loading…' : 'Load ads' }}
-      </button>
-      @if (metaAds()) {
-        <label class="wa-check"><input type="checkbox" [formControl]="metaWhatsAppOnly" /> <span>WhatsApp ads only</span></label>
-      }
-    </div>
-    @if (metaError()) { <div class="wa-alert">{{ metaError() }}</div> }
-    @if (metaAds()) {
-      <div class="ads">
-        @for (a of shownMetaAds(); track a.ad_id) {
-          <div class="ad">
-            <div class="ad-main">
-              <strong>{{ a.ad_name || 'Ad ' + a.ad_id }}</strong>
-              <span class="wa-muted">{{ a.campaign_name || 'No campaign' }} · {{ a.status }}@if (a.whatsapp) { · WhatsApp ad }</span>
-              <span class="wa-mono wa-muted">ID {{ a.ad_id }}</span>
-              <label class="ad-franchise">
-                <input type="checkbox" [checked]="a.is_franchise" (change)="toggleFranchise(a, $any($event.target).checked)" />
-                <span class="type-pill" [class.franchise]="a.is_franchise">{{ a.is_franchise ? 'Franchise ad' : 'Normal ad' }}</span>
-              </label>
-            </div>
-          </div>
-        } @empty { <p class="wa-muted none">No ads found{{ metaWhatsAppOnlyValue() ? ' for WhatsApp - untick "WhatsApp ads only" to see all' : '' }}.</p> }
-      </div>
-    }
-  </section>
-
   @if (loading() && !report()) {
     <div class="stats">@for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="wa-card stat"><div class="wa-skeleton" style="height: 54px"></div></div> }</div>
   } @else if (report(); as r) {
@@ -139,14 +103,7 @@
             <div class="ad-main">
               <strong>{{ a.ad_name || a.headline || 'Ad ' + (a.ad_id || '') }}</strong>
               <span class="wa-muted">{{ a.campaign_name || 'Campaign not available' }} · <span class="badge" [attr.data-src]="srcKey(a.platform)">{{ label(a.platform) }}</span></span>
-              <span class="wa-mono wa-muted">ID {{ a.ad_id || '—' }}@if (a.phone_numbers) { · via {{ a.phone_numbers }} }</span>
-              @if (a.ad_id) {
-                <label class="ad-franchise" title="Leads from this ad load under Franchise Leads in Lead Management">
-                  <input type="checkbox" [checked]="a.is_franchise" (change)="toggleFranchise(a, $any($event.target).checked)" />
-                  <span class="type-pill" [class.franchise]="a.is_franchise">{{ a.is_franchise ? 'Franchise ad' : 'Normal ad' }}</span>
-                  <small class="wa-muted">tick = franchise ad</small>
-                </label>
-              }
+              <span class="wa-mono wa-muted">ID {{ a.ad_id || '—' }}</span>
             </div>
             <b class="ad-n">{{ a.leads }}</b>
           </div>
@@ -162,7 +119,6 @@
             <span class="av" [style.background]="avatarColor(l.wa_id)">{{ initials(l.name) }}</span>
             <div class="l-main">
               <div class="l-top"><strong>{{ l.name }}</strong> <span class="badge" [attr.data-src]="l.lead_source">{{ label(l.lead_source) }}</span>
-                <span class="type-pill" [class.franchise]="l.is_franchise">{{ l.is_franchise ? 'Franchise lead' : 'Normal lead' }}</span>
                 @if (l.unread_count) { <span class="unread">{{ l.unread_count }} unread</span> }
                 @if (l.converted) { <span class="conv"><i class="bi bi-check-circle-fill"></i> Customer</span> }
               </div>
