@@ -30,6 +30,8 @@ export class Payroll extends HrListBase implements OnInit {
   protected readonly noun = 'payslips';
   readonly month = signal(monthKey(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)));
   readonly thisMonth = monthKey();
+  /** Step-by-step payroll guide shown above the stats (open until the user hides it). */
+  readonly showGuide = signal(true);
   readonly monthLabel = monthLabel;
 
   override filters = [
@@ -45,7 +47,9 @@ export class Payroll extends HrListBase implements OnInit {
     { key: 'days', header: 'Paid / Working', width: '8%' },
     { key: 'gross', header: 'Gross', width: '9%' },
     { key: 'bonus', header: 'Bonus', width: '7%' },
+    { key: 'incentive', header: 'Incentive', width: '7%' },
     { key: 'lop', header: 'LOP', width: '7%' },
+    { key: 'fine', header: 'Fine', width: '6%' },
     { key: 'deductions', header: 'Deductions', width: '8%' },
     { key: 'net', header: 'Net Pay', width: '9%' },
     { key: 'status', header: 'Status', type: 'badge', width: '7%' },
@@ -109,7 +113,10 @@ export class Payroll extends HrListBase implements OnInit {
     return this.slips().map(p => {
       const e = p.employee;
       const actions: QuickAction[] = [{ key: 'view', icon: 'bi-file-earmark-pdf-fill', label: 'View payslip', variant: 'primary' }];
-      if (p.status === 'Processed') actions.push({ key: 'paid', icon: 'bi-check2-circle', label: 'Mark paid' });
+      if (p.status === 'Processed') {
+        actions.push({ key: 'adjust', icon: 'bi-pencil-square', label: 'Incentive / fine' });
+        actions.push({ key: 'paid', icon: 'bi-check2-circle', label: 'Mark paid' });
+      }
       return {
         id: p.id,
         empCode: e?.code || '-', __empCode: Number((e?.code ?? '').replace(/\D/g, '') || 0),
@@ -119,6 +126,8 @@ export class Payroll extends HrListBase implements OnInit {
         days: `${p.paidDays} / ${p.workingDays}`, __days: p.paidDays,
         gross: inr(p.gross), __gross: p.gross,
         bonus: inr(p.earnings.bonus), __bonus: p.earnings.bonus,
+        incentive: p.earnings.incentive ? inr(p.earnings.incentive) : '-', __incentive: p.earnings.incentive,
+        fine: p.deductions.fine ? inr(p.deductions.fine) : '-', __fine: p.deductions.fine,
         lop: p.lopDays ? `${inr(p.deductions.lop)} (${p.lopDays}d)` : '-', __lop: p.deductions.lop,
         deductions: inr(p.totalDeductions), __deductions: p.totalDeductions,
         net: inr(p.net), __net: p.net,
@@ -134,7 +143,7 @@ export class Payroll extends HrListBase implements OnInit {
     const ok = await Swal.fire({
       icon: 'question',
       title: `Run payroll for ${monthLabel(this.month())}?`,
-      text: `Payslips are built from salary structure, attendance (absent / half day), Loss of Pay leave and approved bonus.${paid ? ` ${paid} already-paid slip(s) are kept.` : ''}`,
+      text: `Payslips are built from the monthly gross, attendance (absent / half day), approved Loss of Pay leave and released bonus. Incentive and fine you entered are kept.${paid ? ` ${paid} already-paid slip(s) are kept.` : ''}`,
       showCancelButton: true,
       confirmButtonText: 'Run payroll',
       confirmButtonColor: '#6C63FF',
@@ -152,7 +161,31 @@ export class Payroll extends HrListBase implements OnInit {
   onQuickAction(event: { row: TableRow; action: string }): void {
     const id = String(event.row['id']);
     if (event.action === 'view') this.openDialog(PayslipView, { payslipId: id }, '820px');
+    if (event.action === 'adjust') void this.adjust(id);
     if (event.action === 'paid') this.act(this.hr.markPaid([id], this.month()), () => 'Payslip marked as paid');
+  }
+
+  /** HR types the month's incentive (added to the salary) and fine (deducted); the slip is recalculated on the server. */
+  private async adjust(id: string): Promise<void> {
+    const slip = this.slips().find(p => p.id === id);
+    if (!slip) return;
+    const r = await Swal.fire({
+      title: `Incentive / fine - ${slip.employee?.name ?? ''}`,
+      html: `<div style="text-align:left;font-size:13px"><label for="adj-inc">Incentive (added to net pay)</label>
+        <input id="adj-inc" type="number" min="0" class="swal2-input" style="margin:4px 0 12px;width:100%" value="${slip.earnings.incentive}">
+        <label for="adj-fine">Fine (deducted from net pay)</label>
+        <input id="adj-fine" type="number" min="0" class="swal2-input" style="margin:4px 0 0;width:100%" value="${slip.deductions.fine}"></div>`,
+      showCancelButton: true,
+      confirmButtonText: 'Save',
+      confirmButtonColor: '#0870b8',
+      preConfirm: () => {
+        const inc = Number((document.getElementById('adj-inc') as HTMLInputElement).value || 0);
+        const fine = Number((document.getElementById('adj-fine') as HTMLInputElement).value || 0);
+        if (!(inc >= 0) || !(fine >= 0)) { Swal.showValidationMessage('Enter amounts of 0 or more.'); return false; }
+        return { inc, fine };
+      },
+    });
+    if (r.isConfirmed && r.value) this.act(this.hr.adjustPayslip(id, r.value.inc, r.value.fine, this.month()), () => 'Payslip updated');
   }
 
   /** Payroll register + bank transfer advice, two sheets. */
@@ -161,9 +194,9 @@ export class Payroll extends HrListBase implements OnInit {
     const emp = (id: string) => this.hr.employee(id);
     const register = slips.map(p => ({
       code: p.employee?.code, name: p.employee?.name, branch: p.employee?.branch, department: p.employee?.department,
-      working: p.workingDays, paid: p.paidDays, lopDays: p.lopDays, basic: p.earnings.basic, hra: p.earnings.hra, conveyance: p.earnings.conveyance,
-      special: p.earnings.special, bonus: p.earnings.bonus, gross: p.gross, pf: p.deductions.pf, esi: p.deductions.esi, pt: p.deductions.professionalTax,
-      lop: p.deductions.lop, deductions: p.totalDeductions, net: p.net, status: p.status,
+      working: p.workingDays, paid: p.paidDays, lopDays: p.lopDays, basic: p.earnings.basic, hra: p.earnings.hra, da: p.earnings.da, other: p.earnings.conveyance + p.earnings.special,
+      incentive: p.earnings.incentive, bonus: p.earnings.bonus, gross: p.gross, pf: p.deductions.pf, esi: p.deductions.esi, pt: p.deductions.professionalTax,
+      lop: p.deductions.lop, fine: p.deductions.fine, deductions: p.totalDeductions, net: p.net, status: p.status,
     }));
     const sum = (k: keyof (typeof register)[number]) => register.reduce((s, r) => s + (Number(r[k]) || 0), 0);
     downloadExcel(`payroll-${this.month()}`, [
@@ -172,12 +205,12 @@ export class Payroll extends HrListBase implements OnInit {
         columns: [
           { header: 'Emp Code', key: 'code' }, { header: 'Name', key: 'name' }, { header: 'Branch', key: 'branch' }, { header: 'Department', key: 'department' },
           { header: 'Working Days', key: 'working' }, { header: 'Paid Days', key: 'paid' }, { header: 'LOP Days', key: 'lopDays' }, { header: 'Basic', key: 'basic' },
-          { header: 'HRA', key: 'hra' }, { header: 'Conveyance', key: 'conveyance' }, { header: 'Special', key: 'special' }, { header: 'Bonus', key: 'bonus' },
-          { header: 'Gross', key: 'gross' }, { header: 'PF', key: 'pf' }, { header: 'ESI', key: 'esi' }, { header: 'Prof. Tax', key: 'pt' }, { header: 'LOP', key: 'lop' },
+          { header: 'HRA', key: 'hra' }, { header: 'DA', key: 'da' }, { header: 'Other Allowance', key: 'other' }, { header: 'Incentive', key: 'incentive' }, { header: 'Bonus', key: 'bonus' },
+          { header: 'Gross', key: 'gross' }, { header: 'PF', key: 'pf' }, { header: 'ESI', key: 'esi' }, { header: 'Prof. Tax', key: 'pt' }, { header: 'LOP', key: 'lop' }, { header: 'Fine', key: 'fine' },
           { header: 'Total Deductions', key: 'deductions' }, { header: 'Net Pay', key: 'net' }, { header: 'Status', key: 'status' },
         ],
         rows: register,
-        totals: { code: 'TOTAL', basic: sum('basic'), hra: sum('hra'), conveyance: sum('conveyance'), special: sum('special'), bonus: sum('bonus'), gross: sum('gross'), pf: sum('pf'), esi: sum('esi'), pt: sum('pt'), lop: sum('lop'), deductions: sum('deductions'), net: sum('net') },
+        totals: { code: 'TOTAL', basic: sum('basic'), hra: sum('hra'), da: sum('da'), other: sum('other'), incentive: sum('incentive'), bonus: sum('bonus'), gross: sum('gross'), pf: sum('pf'), esi: sum('esi'), pt: sum('pt'), lop: sum('lop'), fine: sum('fine'), deductions: sum('deductions'), net: sum('net') },
       },
       {
         name: 'Bank Transfer',

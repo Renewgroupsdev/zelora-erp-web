@@ -17,6 +17,41 @@
 
   <app-module-tabs [tabs]="tabs()" label="HR Management"></app-module-tabs>
 
+  <section class="payroll-guide">
+    <button type="button" class="guide-toggle" (click)="showGuide.set(!showGuide())" [attr.aria-expanded]="showGuide()">
+      <i class="bi bi-journal-text"></i> How payroll is calculated - step by step
+      <i class="bi" [ngClass]="showGuide() ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
+    </button>
+    @if (showGuide()) {
+      <div class="guide-body">
+        <div class="guide-grid">
+          <ol class="guide-steps">
+            <li><strong>Salary structure.</strong> Each employee has one monthly <em>Gross</em> (Employees tab). It splits as <b>Basic 60%</b>, <b>HRA 30%</b>, <b>DA 10%</b> of gross.</li>
+            <li><strong>Attendance and LOP.</strong> Total days = calendar days of the month. LOP days = absent days + 0.5 per half day + approved <em>Loss of Pay</em> leave. Present days = total days - LOP days.</li>
+            <li><strong>LOP amount.</strong> Gross / total days x LOP days.</li>
+            <li><strong>Earned gross.</strong> Gross - LOP amount. Earned Basic / HRA / DA = 60% / 30% / 10% of earned gross.</li>
+            <li><strong>Deductions.</strong> <b>ESI</b> = 0.75% of earned gross. <b>PF</b> = 12% of earned basic. Both only for employees marked ESI / PF applicable.</li>
+            <li><strong>Incentive and fine.</strong> Typed in by HR per employee with the <i class="bi bi-pencil-square"></i> action on a row. Incentive is added, fine is deducted. They stay when payroll is re-run.</li>
+            <li><strong>Net salary.</strong> Earned gross - ESI - PF - fine + incentive (+ released bonus). Every amount is rounded up to the next rupee.</li>
+            <li><strong>Pay.</strong> Run Payroll, check the rows, adjust incentive / fine, Export Payroll for the bank sheet, then Mark Paid. Paid slips are locked.</li>
+          </ol>
+          <div class="guide-example">
+            <div class="guide-example-title">Worked example - gross 35,000, 31 days, 2 LOP days, incentive 500, fine 500</div>
+            <table>
+              <tr><td>LOP amount</td><td>35,000 / 31 x 2</td><td class="num">2,259</td></tr>
+              <tr><td>Earned gross</td><td>35,000 - 2,259</td><td class="num">32,741</td></tr>
+              <tr><td>Earned Basic / HRA / DA</td><td>60% / 30% / 10%</td><td class="num">19,645 / 9,823 / 3,275</td></tr>
+              <tr><td>ESI</td><td>0.75% of 32,741</td><td class="num">246</td></tr>
+              <tr><td>PF</td><td>12% of 19,645</td><td class="num">2,358</td></tr>
+              <tr><td>Total deductions</td><td>ESI + PF + fine</td><td class="num">3,104</td></tr>
+              <tr class="net"><td>Net salary</td><td>32,741 - 3,104 + 500</td><td class="num">30,137</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    }
+  </section>
+
   @if (!slips().length) {
     <div class="alert-banner info">
       <i class="bi bi-info-circle-fill"></i>

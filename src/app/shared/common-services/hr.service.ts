@@ -1067,8 +1067,8 @@ export class HrService {
     return {
       id: String(r.id), month: r.month, empId: String(r.employee_id),
       workingDays: n(r.working_days), paidDays: n(r.paid_days), lopDays: n(r.lop_days),
-      earnings: { basic: n(e.basic), hra: n(e.hra), conveyance: n(e.conveyance), special: n(e.special), bonus: n(e.bonus) },
-      deductions: { pf: n(d.pf), esi: n(d.esi), professionalTax: n(d.professional_tax), lop: n(d.lop), advance: n(d.advance) },
+      earnings: { basic: n(e.basic), hra: n(e.hra), da: n(e.da), conveyance: n(e.conveyance), special: n(e.special), bonus: n(e.bonus), incentive: n(e.incentive) },
+      deductions: { pf: n(d.pf), esi: n(d.esi), professionalTax: n(d.professional_tax), lop: n(d.lop), fine: n(d.fine), advance: n(d.advance) },
       gross: n(r.gross), totalDeductions: n(r.total_deductions), net: n(r.net),
       status: r.status === 'Paid' ? 'Paid' : 'Processed', paidAt: r.paid_at ?? undefined, createdAt: r.created_at ?? '',
       employee: r.employee ? {
@@ -1103,6 +1103,13 @@ export class HrService {
   markPaid(ids: string[], month: string): Observable<number> {
     return (this.api.POST(`${ApiRoutesConstants.HR_PAYSLIPS}/mark-paid`, { ids: ids.map(Number) }) as Observable<any>).pipe(
       switchMap(res => this.loadPayslips(month).pipe(map(() => Number(res?.data?.paid) || 0))),
+    );
+  }
+
+  /** Sets a month's incentive (added) and fine (deducted) on an unpaid payslip (PATCH /hr/payslips/{id}/adjust), then reloads the month. */
+  adjustPayslip(id: string, incentive: number, fine: number, month: string): Observable<number> {
+    return (this.api.PATCH(`${ApiRoutesConstants.HR_PAYSLIPS}/${id}/adjust`, { incentive, fine }) as Observable<any>).pipe(
+      switchMap(() => this.loadPayslips(month).pipe(map(() => 1))),
     );
   }
 

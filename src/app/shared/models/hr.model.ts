@@ -407,8 +407,8 @@ export interface Payslip {
   workingDays: number;
   paidDays: number;
   lopDays: number;
-  earnings: { basic: number; hra: number; conveyance: number; special: number; bonus: number };
-  deductions: { pf: number; esi: number; professionalTax: number; lop: number; advance: number };
+  earnings: { basic: number; hra: number; da: number; conveyance: number; special: number; bonus: number; incentive: number };
+  deductions: { pf: number; esi: number; professionalTax: number; lop: number; fine: number; advance: number };
   gross: number;
   totalDeductions: number;
   net: number;

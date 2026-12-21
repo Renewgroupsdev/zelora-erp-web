@@ -51,8 +51,11 @@
           <tbody>
             <tr><td>Basic</td><td class="num">{{ s.earnings.basic | number:'1.2-2' }}</td></tr>
             <tr><td>House Rent Allowance</td><td class="num">{{ s.earnings.hra | number:'1.2-2' }}</td></tr>
-            <tr><td>Conveyance</td><td class="num">{{ s.earnings.conveyance | number:'1.2-2' }}</td></tr>
-            <tr><td>Special Allowance</td><td class="num">{{ s.earnings.special | number:'1.2-2' }}</td></tr>
+            <tr><td>Dearness Allowance</td><td class="num">{{ s.earnings.da | number:'1.2-2' }}</td></tr>
+            @if (s.earnings.conveyance || s.earnings.special) {
+              <tr><td>Conveyance / Special</td><td class="num">{{ s.earnings.conveyance + s.earnings.special | number:'1.2-2' }}</td></tr>
+            }
+            <tr><td>Incentive</td><td class="num">{{ s.earnings.incentive | number:'1.2-2' }}</td></tr>
             <tr><td>Bonus</td><td class="num">{{ s.earnings.bonus | number:'1.2-2' }}</td></tr>
             <tr><td><strong>Gross Earnings</strong></td><td class="num"><strong>{{ s.gross | number:'1.2-2' }}</strong></td></tr>
           </tbody>
@@ -64,7 +67,10 @@
             <tr><td>ESI</td><td class="num">{{ s.deductions.esi | number:'1.2-2' }}</td></tr>
             <tr><td>Professional Tax</td><td class="num">{{ s.deductions.professionalTax | number:'1.2-2' }}</td></tr>
             <tr><td>Loss of Pay</td><td class="num">{{ s.deductions.lop | number:'1.2-2' }}</td></tr>
-            <tr><td>Salary Advance</td><td class="num">{{ s.deductions.advance | number:'1.2-2' }}</td></tr>
+            <tr><td>Fine</td><td class="num">{{ s.deductions.fine | number:'1.2-2' }}</td></tr>
+            @if (s.deductions.advance) {
+              <tr><td>Salary Advance</td><td class="num">{{ s.deductions.advance | number:'1.2-2' }}</td></tr>
+            }
             <tr><td><strong>Total Deductions</strong></td><td class="num"><strong>{{ s.totalDeductions | number:'1.2-2' }}</strong></td></tr>
           </tbody>
         </table>
