@@ -77,13 +77,13 @@
           </div>
 
           <div class="combo-table">
-            <div class="combo-row header"><span>Treatment name</span><span>Sittings</span><span>Price (₹)</span><span></span></div>
+            <div class="combo-row header"><span>Treatment name</span><span>Sittings</span><span>Price (₹) / sitting</span><span></span></div>
             @for (item of comboTreatments.controls; track $index) {
               <div class="combo-row" [formGroupName]="$index">
                 <app-search-select formControlName="name" placeholder="Select saved treatment" searchPlaceholder="Search treatment..." emptyText="No treatments found"
                                    [options]="comboSelectOptions($index)" [invalid]="invalid(item.get('name'))" />
-                <input type="number" min="1" formControlName="sittings" placeholder="1" readonly [class.error]="invalid(item.get('sittings'))" aria-label="Sittings" />
-                <input type="number" min="0" formControlName="price" placeholder="0" readonly [class.error]="invalid(item.get('price'))" aria-label="Price" />
+                <input type="number" min="1" formControlName="sittings" placeholder="1" [readonly]="readOnly" [class.error]="invalid(item.get('sittings'))" aria-label="Sittings" />
+                <input type="number" min="0" formControlName="price" placeholder="0" [readonly]="readOnly" [class.error]="invalid(item.get('price'))" aria-label="Price" />
                 <button *ngIf="!readOnly" type="button" class="remove-btn" (click)="removeComboTreatment($index)" [disabled]="comboTreatments.length === 1"><i class="bi bi-trash3"></i></button>
               </div>
             }

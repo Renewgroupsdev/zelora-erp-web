@@ -1,12 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ToastService } from '../../../shared/common-services/toast.service';
 import { WhatsAppApiService } from '../whatsapp-api.service';
 import { WhatsAppContextService } from '../whatsapp-context.service';
-import { WaAdLeadsReport, WaMetaAd } from '../whatsapp.models';
+import { WaAdLeadsReport } from '../whatsapp.models';
 
 type Preset = 'today' | '7d' | '30d' | 'month' | 'custom';
 
@@ -17,7 +16,7 @@ type Preset = 'today' | '7d' | '30d' | 'month' | 'custom';
 @Component({
   selector: 'app-wa-ad-leads',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './wa-ad-leads.html',
   styleUrl: './wa-ad-leads.scss',
 })
@@ -34,16 +33,6 @@ export class WaAdLeads {
   readonly platform = signal('');
   readonly campaignId = signal('');
   readonly page = signal(1);
-
-  // Ads loaded from the account's Meta Ad Account: tick the franchise ones.
-  readonly metaAds = signal<WaMetaAd[] | null>(null);
-  readonly metaLoading = signal(false);
-  readonly metaError = signal<string | null>(null);
-  readonly metaWhatsAppOnly = new FormControl(true, { nonNullable: true });
-  readonly metaWhatsAppOnlyValue = toSignal(this.metaWhatsAppOnly.valueChanges, { initialValue: this.metaWhatsAppOnly.value });
-  readonly adAccountDraft = new FormControl('', { nonNullable: true });
-  readonly adAccountDraftValue = toSignal(this.adAccountDraft.valueChanges, { initialValue: this.adAccountDraft.value });
-  readonly shownMetaAds = computed(() => (this.metaAds() ?? []).filter(a => !this.metaWhatsAppOnlyValue() || a.whatsapp));
 
   readonly presets: { key: Preset; label: string }[] = [
     { key: 'today', label: 'Today' }, { key: '7d', label: 'Last 7 days' }, { key: '30d', label: 'Last 30 days' }, { key: 'month', label: 'This month' }, { key: 'custom', label: 'Custom' },
@@ -83,41 +72,6 @@ export class WaAdLeads {
     }).subscribe({
       next: r => { this.report.set(r); this.loading.set(false); },
       error: err => { this.loading.set(false); this.toast.error('Could not load ad leads', err?.error?.message); },
-    });
-  }
-
-  /** Loads the ads of the selected account's Meta Ad Account (saves the Ad Account ID first when one was typed). */
-  loadMetaAds(): void {
-    const account = this.ctx.account();
-    if (!account) { this.toast.error('Choose a WhatsApp account first'); return; }
-    const draft = this.adAccountDraft.value.trim();
-    const run = () => {
-      this.metaLoading.set(true);
-      this.metaError.set(null);
-      this.api.accountAds(account.id).subscribe({
-        next: r => { this.metaAds.set(r.ads); this.metaLoading.set(false); },
-        error: err => { this.metaLoading.set(false); this.metaError.set(err?.error?.message ?? 'Could not load the ads.'); },
-      });
-    };
-    if (draft) {
-      this.api.updateAccount(account.id, { settings: { ad_account_id: draft } }).subscribe({
-        next: a => { account.ad_account_id = a.ad_account_id ?? draft; this.adAccountDraft.reset(''); run(); },
-        error: err => this.toast.error('Could not save the Ad Account ID', err?.error?.errors?.['settings.ad_account_id']?.[0] ?? err?.error?.message),
-      });
-      return;
-    }
-    run();
-  }
-
-  /** Franchise ad = same WhatsApp number, but this ad's leads load under Franchise Leads in Lead Management. */
-  toggleFranchise(ad: { ad_id: string | null; ad_name: string | null; is_franchise?: boolean }, checked: boolean): void {
-    if (!ad.ad_id) return;
-    this.api.setAdFranchise(ad.ad_id, checked, ad.ad_name).subscribe({
-      next: () => {
-        ad.is_franchise = checked;
-        this.toast.success(checked ? 'Marked as a franchise ad' : 'Marked as a normal ad');
-      },
-      error: err => this.toast.error('Could not update the ad', err?.error?.message),
     });
   }
 

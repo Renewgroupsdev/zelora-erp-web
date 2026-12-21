@@ -123,8 +123,6 @@ export class LeadManagement implements OnInit {
     { value: 'website_enquiry', label: 'Website Enquiries', icon: 'bi-globe2' },
     { value: 'whatsapp_enquiry', label: 'WhatsApp Enquiries', icon: 'bi-whatsapp' },
     { value: 'meta_enquiry', label: 'Meta Enquiries', icon: 'bi-meta' },
-    // Not a lead_type: loads the franchise leads list (API scope=franchise), which the main list hides.
-    { value: 'franchise', label: 'Franchise Leads', icon: 'bi-shop' },
   ];
   leadType = '';
   private readonly leadTypeLabels: Record<string, string> = {
@@ -254,11 +252,7 @@ export class LeadManagement implements OnInit {
 
     const sourceId = this.filterState.source ? this.sourceIdByName.get(this.filterState.source) : undefined;
     if (sourceId) params.set('source_id', String(sourceId));
-    if (this.leadType === 'franchise') {
-      params.set('scope', 'franchise');
-    } else if (this.leadType) {
-      params.set('lead_type', this.leadType);
-    }
+    if (this.leadType) params.set('lead_type', this.leadType);
 
     // branch_id[] = keys ("branch:9" / "franchise:7"): an id alone is ambiguous.
     this.filterState.branch

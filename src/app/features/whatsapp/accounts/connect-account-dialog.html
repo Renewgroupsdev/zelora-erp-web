@@ -51,28 +51,23 @@
           </div>
         </label>
         @if (!data.reconnect) {
-          <label class="wa-field">
-            <span>Branch / franchise</span>
-            <select class="wa-input" [(ngModel)]="branchKey" name="branch">
-              <option value="">Company-wide (all branches)</option>
-              @for (b of branches.options(); track b.key) { <option [value]="b.key">{{ b.name }}</option> }
-            </select>
-            <small>Staff held to one branch see the accounts of their branch only.</small>
-          </label>
-          <label class="wa-field">
-            <span>Franchise ad IDs <em class="req">(required)</em></span>
-            <textarea class="wa-input" rows="2" [(ngModel)]="franchiseAdIds" name="franchiseAds" required placeholder="One Meta Ad ID per line"></textarea>
-            <small>Ads listed here are franchise ads: their leads load under Franchise Leads in Lead Management. All other ads stay normal customer leads.</small>
-          </label>
-          <label class="wa-field">
-            <span>Franchise form IDs <em class="req">(required)</em></span>
-            <textarea class="wa-input" rows="2" [(ngModel)]="franchiseFormIds" name="franchiseForms" required placeholder="One Meta lead form ID per line"></textarea>
-            <small>Leads from these Meta lead forms load under Franchise Leads in Lead Management. All other forms stay normal customer leads.</small>
-          </label>
+          <div class="grid">
+            <label class="wa-field">
+              <span>Name in the app <em class="wa-muted">(optional)</em></span>
+              <input class="wa-input" [(ngModel)]="name" name="name" maxlength="150" placeholder="Defaults to the account name" />
+            </label>
+            <label class="wa-field">
+              <span>Branch / franchise</span>
+              <select class="wa-input" [(ngModel)]="branchKey" name="branch">
+                <option value="">Company-wide (all branches)</option>
+                @for (b of branches.options(); track b.key) { <option [value]="b.key">{{ b.name }}</option> }
+              </select>
+            </label>
+          </div>
         }
         <div class="direct-foot">
           <small class="wa-muted"><i class="bi bi-shield-lock"></i> Checked with Meta, stored encrypted and never shown again.</small>
-          <button type="submit" class="wa-btn primary" [disabled]="!!busy() || !wabaHint.trim() || !phoneId.trim() || !token.trim() || idsMissing()">
+          <button type="submit" class="wa-btn primary" [disabled]="!!busy() || !wabaHint.trim() || !phoneId.trim() || !token.trim()">
             @if (busy() === 'token') { <span class="spinner"></span> Checking with Meta… } @else { <i class="bi bi-plug"></i> Connect account }
           </button>
         </div>
@@ -121,24 +116,22 @@
         }
       </div>
 
-      <label class="wa-field">
-        <span>Branch / franchise</span>
-        <select class="wa-input" [(ngModel)]="branchKey" name="branch">
-          <option value="">Company-wide (all branches)</option>
-          @for (b of branches.options(); track b.key) { <option [value]="b.key">{{ b.name }}</option> }
-        </select>
-        <small>Staff held to one branch see the accounts of their branch only.</small>
-      </label>
-      <label class="wa-field">
-        <span>Franchise ad IDs <em class="req">(required)</em></span>
-        <textarea class="wa-input" rows="2" [(ngModel)]="franchiseAdIds" name="franchiseAds" required placeholder="One Meta Ad ID per line"></textarea>
-        <small>Ads listed here are franchise ads: their leads load under Franchise Leads in Lead Management. All other ads stay normal customer leads.</small>
-      </label>
-      <label class="wa-field">
-        <span>Franchise form IDs <em class="req">(required)</em></span>
-        <textarea class="wa-input" rows="2" [(ngModel)]="franchiseFormIds" name="franchiseForms" required placeholder="One Meta lead form ID per line"></textarea>
-        <small>Leads from these Meta lead forms load under Franchise Leads in Lead Management. All other forms stay normal customer leads.</small>
-      </label>
+      <div class="grid">
+        @if (chosen().length === 1 && !data.reconnect) {
+          <label class="wa-field">
+            <span>Name in the app <em class="wa-muted">(optional)</em></span>
+            <input class="wa-input" [(ngModel)]="name" name="name" maxlength="150" placeholder="Defaults to the WABA name" />
+          </label>
+        }
+        <label class="wa-field">
+          <span>Branch / franchise</span>
+          <select class="wa-input" [(ngModel)]="branchKey" name="branch">
+            <option value="">Company-wide (all branches)</option>
+            @for (b of branches.options(); track b.key) { <option [value]="b.key">{{ b.name }}</option> }
+          </select>
+          <small>Staff held to one branch see the accounts of their branch only.</small>
+        </label>
+      </div>
       <label class="wa-check">
         <input type="checkbox" [(ngModel)]="restrictAccess" name="restrict" />
         <span><strong>Restrict access</strong> - only people given access on the account card can see it (Super Admin always can).</span>
@@ -149,7 +142,7 @@
   <footer class="dlg-foot">
     @if (step() === 'pick') {
       <button type="button" class="wa-btn" (click)="back()" [disabled]="!!busy()"><i class="bi bi-arrow-left"></i> Back</button>
-      <button type="button" class="wa-btn primary" (click)="finish()" [disabled]="!chosen().length || !!busy() || idsMissing()">
+      <button type="button" class="wa-btn primary" (click)="finish()" [disabled]="!chosen().length || !!busy()">
         @if (busy() === 'finish') { <span class="spinner"></span> Connecting… } @else { <i class="bi bi-plug"></i> Connect {{ chosen().length > 1 ? chosen().length + ' accounts' : 'account' }} }
       </button>
     } @else {
