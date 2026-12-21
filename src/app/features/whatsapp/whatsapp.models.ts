@@ -41,6 +41,7 @@ export interface WaPhoneNumber {
 
 export interface WaAccount {
   id: number;
+  ad_account_id?: string | null;
   name: string;
   waba_id: string;
   waba_name: string | null;
@@ -78,6 +79,7 @@ export interface WaAccountsMeta {
 /** Account / number switcher shown on every WhatsApp page. */
 export interface WaSwitcherAccount {
   id: number;
+  ad_account_id?: string | null;
   name: string;
   status: WaAccountStatus;
   phone_numbers: { id: number; label: string; display_phone_number: string | null; verified_name: string | null; is_default: boolean; quality_rating: string | null; is_test_number?: boolean; not_sendable_reason?: string | null }[];
@@ -387,9 +389,9 @@ export interface WaAdLeadsReport {
   period: { from: string; to: string };
   summary: { total: number; facebook: number; instagram: number; other_ads: number; organic: number; ads_total: number; today: number; this_month: number; unread: number; converted: number; in_crm: number };
   by_campaign: { campaign_id: string | null; campaign_name: string; leads: number; facebook: number; instagram: number }[];
-  by_ad: { ad_id: string | null; ad_name: string | null; headline: string | null; campaign_name: string | null; thumbnail_url: string | null; leads: number; platform: string }[];
+  by_ad: { ad_id: string | null; ad_name: string | null; headline: string | null; campaign_name: string | null; thumbnail_url: string | null; leads: number; platform: string; is_franchise?: boolean; phone_numbers?: string | null }[];
   trend: { day: string; facebook: number; instagram: number; other: number }[];
-  leads: { data: { conversation_id: number; name: string; wa_id: string; lead_source: string; ad: WaAd | null; phone_number: string | null; status: string; unread_count: number; assigned_user: string | null; converted: boolean; lead_id: number | null; created_at: string | null; last_message_at: string | null }[]; current_page: number; last_page: number; total: number };
+  leads: { data: { conversation_id: number; name: string; wa_id: string; lead_source: string; ad: WaAd | null; phone_number: string | null; is_franchise?: boolean; status: string; unread_count: number; assigned_user: string | null; converted: boolean; lead_id: number | null; created_at: string | null; last_message_at: string | null }[]; current_page: number; last_page: number; total: number };
 }
 
 /** Meta Accounts -> Check replies (GET whatsapp/accounts/{id}/webhook-check). */
@@ -485,3 +487,9 @@ export interface WaBillingCharges {
   totals: { rows: number; volume: number; cost: number | null; currency: string | null; rows_without_cost: number; last_synced_at: string | null };
 }
 export interface WaBillingSyncLog { id: number; whatsapp_business_account_id: number; source: string; status: string; rows_saved: number; message: string | null; started_at: string; finished_at: string | null; range_from: string | null; range_to: string | null; }
+
+/** One ad of the account's Meta Ad Account (Ad Leads -> Load ads). */
+export interface WaMetaAd {
+  ad_id: string; ad_name: string | null; status: string | null; campaign_name: string | null; adset_name: string | null;
+  whatsapp: boolean; created_at: string | null; is_franchise: boolean;
+}
