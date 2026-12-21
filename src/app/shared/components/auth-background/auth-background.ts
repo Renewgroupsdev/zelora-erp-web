@@ -25,7 +25,9 @@ export class AuthBackground implements OnDestroy {
     const kx = wide ? window.innerWidth / 1680 : cover;
     // never squashed vertically: in a short window (DevTools docked, small laptop) the layout keeps the proportions of the
     // width scale and the page scrolls instead (see .stage-host in styles.scss)
-    const ky = wide ? Math.max(window.innerHeight / 944, kx) : cover;
+    // Large screens: fit the window height (no scrollbar). Squash is limited to 18% of the width scale so text never
+    // looks flattened; only a window much shorter than that scrolls.
+    const ky = wide ? Math.max(window.innerHeight / 944, kx * 0.82) : cover;
     const kc = wide ? Math.min(kx, ky) : cover;
     root.setProperty('--stage-k', String(kc));
     root.setProperty('--stage-kx', String(kx));
