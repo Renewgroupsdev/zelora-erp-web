@@ -68,6 +68,8 @@ export interface TreatmentPayload {
   materials: { product_id: number; unit?: string; quantity: number }[];
   /** Encrypted ids of the single treatments this combo includes. */
   combo_treatment_ids: string[];
+  combo_sittings?: Record<string, number>;
+  combo_prices?: Record<string, number>;
 }
 
 export interface TreatmentListQuery {

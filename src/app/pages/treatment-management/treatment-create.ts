@@ -274,8 +274,9 @@ export class TreatmentCreate implements OnInit {
 
   private syncComboPrice(): void {
     if (!this.isCombo()) return;
-    const total = (this.comboTreatments.getRawValue() as { price: number }[])
-      .reduce((sum, item) => sum + (Number(item.price) || 0), 0);
+    // Combo price = sum of (sittings x price) of every treatment row.
+    const total = (this.comboTreatments.getRawValue() as { price: number; sittings: number }[])
+      .reduce((sum, item) => sum + (Number(item.sittings) || 0) * (Number(item.price) || 0), 0);
     this.form.controls.price.setValue(total);
     // The combo's sittings are the sum of its treatments' sittings.
     const sittings = (this.comboTreatments.getRawValue() as { sittings: number }[]).reduce((sum, item) => sum + (Number(item.sittings) || 0), 0);
@@ -354,6 +355,12 @@ export class TreatmentCreate implements OnInit {
       combo_treatment_ids: !isCombo ? [] : (raw.comboTreatments ?? [])
         .map((c: any) => String(c.id ?? ''))
         .filter((id: string) => !!id),
+      combo_prices: !isCombo ? undefined : Object.fromEntries(
+        (raw.comboTreatments ?? []).filter((c: any) => !!c.id).map((c: any) => [String(c.id), Math.max(0, Number(c.price) || 0)]),
+      ),
+      combo_sittings: !isCombo ? undefined : Object.fromEntries(
+        (raw.comboTreatments ?? []).filter((c: any) => !!c.id).map((c: any) => [String(c.id), Math.max(1, Number(c.sittings) || 1)]),
+      ),
     };
 
     this.saving.set(true);
