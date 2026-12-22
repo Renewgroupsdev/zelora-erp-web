@@ -123,6 +123,8 @@ export class LeadManagement implements OnInit {
     { value: 'website_enquiry', label: 'Website Enquiries', icon: 'bi-globe2' },
     { value: 'whatsapp_enquiry', label: 'WhatsApp Enquiries', icon: 'bi-whatsapp' },
     { value: 'meta_enquiry', label: 'Meta Enquiries', icon: 'bi-meta' },
+    // Someone asking for a Renew franchise (website / WhatsApp / Meta): kept out of the customer lead tabs.
+    { value: 'franchise_enquiry', label: 'Franchise Enquiries', icon: 'bi-shop' },
   ];
   leadType = '';
   private readonly leadTypeLabels: Record<string, string> = {

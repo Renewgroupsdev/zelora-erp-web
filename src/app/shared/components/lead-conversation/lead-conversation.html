@@ -1,0 +1,99 @@
+<section class="lc" role="region" aria-label="Conversation with the lead, read only">
+  <header class="lc-head">
+    <span class="lc-avatar" aria-hidden="true">{{ initials() }}</span>
+    <div class="lc-who">
+      <b>{{ name() }}</b>
+      <small>{{ phone() }}@if (code()) { · {{ code() }} }@if (source()) { · {{ source() }} }</small>
+    </div>
+    <span class="lc-ro" [title]="live() ? 'The WhatsApp chat of this lead' : 'Enquiries this lead sent'">
+      <i class="bi" [class.bi-whatsapp]="live()" [class.bi-clock-history]="!live()" aria-hidden="true"></i>
+      {{ live() ? 'WhatsApp chat' : 'Enquiry history' }} · Read only
+    </span>
+  </header>
+
+  <div class="lc-body" #body [attr.aria-busy]="loading()">
+    @if (loading()) {
+      <div class="lc-skel in"></div><div class="lc-skel out"></div><div class="lc-skel in short"></div>
+    } @else if (!days().length) {
+      <div class="lc-empty"><i class="bi bi-chat-square-dots" aria-hidden="true"></i>No conversation recorded for this lead yet.</div>
+    } @else {
+      @if (hasMore()) { <div class="lc-note"><span><i class="bi bi-three-dots" aria-hidden="true"></i> Older messages are in the WhatsApp inbox</span></div> }
+      @for (day of days(); track day.key) {
+        <div class="lc-day"><span>{{ day.label }}</span></div>
+        @for (it of day.items; track it.key) {
+          @if (it.side === 'note') {
+            <div class="lc-note">
+              <span><i class="bi" [ngClass]="channelIcon(it.channel)" aria-hidden="true"></i> {{ it.text }}@if (it.at) { · {{ it.at | date: 'h:mm a' }} }</span>
+            </div>
+          } @else {
+            <div class="lc-row" [class.out]="it.side === 'out'">
+              <div class="lc-bubble" [class.media]="it.kind === 'image' || it.kind === 'video' || it.kind === 'sticker'" [class.sticker]="it.kind === 'sticker'">
+                @if (it.sender) { <div class="lc-sender">{{ it.sender }}</div> }
+                @if (it.title) { <div class="lc-title">{{ it.title }}</div> }
+
+                @switch (it.kind) {
+                  @case ('image') {
+                    @if (media()[it.messageId!]; as src) {
+                      <button type="button" class="lc-photo" (click)="open(it)" aria-label="Open photo"><img [src]="src" alt="Photo from the chat" loading="lazy" /></button>
+                    } @else { <div class="lc-ph"><i class="bi bi-image" aria-hidden="true"></i> Photo</div> }
+                  }
+                  @case ('sticker') {
+                    @if (media()[it.messageId!]; as src) { <img class="lc-sticker" [src]="src" alt="Sticker" /> } @else { <div class="lc-ph"><i class="bi bi-emoji-smile" aria-hidden="true"></i> Sticker</div> }
+                  }
+                  @case ('video') {
+                    @if (media()[it.messageId!]; as src) { <video [src]="src" controls preload="metadata"></video> } @else { <div class="lc-ph"><i class="bi bi-play-circle" aria-hidden="true"></i> Video</div> }
+                  }
+                  @case ('audio') {
+                    <div class="lc-audio">
+                      <span class="mic" aria-hidden="true"><i class="bi bi-mic-fill"></i></span>
+                      @if (media()[it.messageId!]; as src) { <audio [src]="src" controls preload="metadata"></audio> } @else { <span class="muted">Voice message</span> }
+                    </div>
+                  }
+                  @case ('document') {
+                    <button type="button" class="lc-file" (click)="download(it)" [attr.aria-label]="'Download ' + (it.file?.name || 'file')">
+                      <i class="bi" [ngClass]="fileIcon(it)" aria-hidden="true"></i>
+                      <span class="fn"><strong>{{ it.file?.name || 'Document' }}</strong><small>{{ size(it.file?.size) }}{{ it.file?.mime ? ' · ' + (it.file?.mime?.split('/')?.[1] || '').toUpperCase() : '' }}</small></span>
+                      <i class="bi bi-download dl" aria-hidden="true"></i>
+                    </button>
+                  }
+                  @case ('location') {
+                    <a class="lc-loc" [href]="'https://maps.google.com/?q=' + it.location?.lat + ',' + it.location?.lng" target="_blank" rel="noopener">
+                      <span class="map" aria-hidden="true"><i class="bi bi-geo-alt-fill"></i></span><span>{{ it.location?.label || it.text || 'Shared location' }}</span>
+                    </a>
+                  }
+                  @case ('contacts') {
+                    <div class="lc-file static"><i class="bi bi-person-vcard-fill" aria-hidden="true"></i><span class="fn"><strong>{{ it.text || 'Contact' }}</strong><small>Contact card</small></span></div>
+                  }
+                  @case ('button') { <div class="lc-tap"><i class="bi bi-reply-fill" aria-hidden="true"></i> {{ it.text }}</div> }
+                  @case ('unsupported') { <p class="muted"><i class="bi bi-question-circle" aria-hidden="true"></i> This message type can't be shown here.</p> }
+                }
+
+                @if (it.text && it.kind !== 'button' && it.kind !== 'contacts' && it.kind !== 'location' && it.kind !== 'unsupported') { <p class="lc-text">{{ it.text }}</p> }
+                @if (it.buttons?.length) {
+                  <div class="lc-btns">@for (b of it.buttons; track $index) { <span>{{ b }}</span> }</div>
+                }
+
+                <span class="lc-meta">
+                  @if (it.side === 'in' && it.channel !== 'whatsapp') { <span class="src" [attr.data-channel]="it.channel"><i class="bi" [ngClass]="channelIcon(it.channel)" aria-hidden="true"></i> {{ it.source }}</span> }
+                  @if (it.at) { <time [attr.datetime]="it.at.toISOString()" [title]="it.at | date: 'dd MMM yyyy, h:mm:ss a'">{{ it.at | date: 'h:mm a' }}</time> }
+                  @if (ticks(it.status); as t) { <i class="bi tick" [ngClass]="[t.icon, t.cls]" [attr.aria-label]="t.label" [title]="t.label"></i> }
+                </span>
+              </div>
+            </div>
+          }
+        }
+      }
+    }
+  </div>
+</section>
+
+@if (viewer(); as v) {
+  <div class="lc-viewer" role="dialog" aria-label="Photo" (click)="viewer.set(null)" (keydown.escape)="viewer.set(null)" tabindex="-1">
+    <button type="button" class="close" aria-label="Close" (click)="viewer.set(null)"><i class="bi bi-x-lg"></i></button>
+    <img [src]="media()[v.messageId!]" alt="Photo from the chat" (click)="$event.stopPropagation()" />
+    <div class="bar" (click)="$event.stopPropagation()">
+      @if (v.text) { <p>{{ v.text }}</p> }
+      <button type="button" (click)="download(v)"><i class="bi bi-download"></i> Download</button>
+    </div>
+  </div>
+}

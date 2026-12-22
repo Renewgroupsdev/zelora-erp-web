@@ -1778,3 +1778,6 @@ select:disabled {
 .eq-src[data-channel='website'] { color: #6b4fd8; }
 .eq-empty { margin-top: 6px; padding: 12px; border-radius: 12px; background: #f4f6f8; color: #667781; font-size: 13px; display: flex; gap: 8px; align-items: center; }
 @media (max-width: 600px) { .eq-bubble { max-width: 94%; } .eq-body { max-height: 240px; } .eq-ro { order: 3; } }
+
+// WhatsApp-style conversation (shared/components/lead-conversation)
+.lp-conversation { display: block; margin-top: 8px; }

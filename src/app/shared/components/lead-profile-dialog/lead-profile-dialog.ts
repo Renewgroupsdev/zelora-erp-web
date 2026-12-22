@@ -18,6 +18,7 @@ import { ApiRoutesConstants } from '../../common-services/api-route-constants';
 import { ToastService } from '../../common-services/toast.service';
 import { to12Hour } from '../../utils/format.util';
 import { EnquiryChatDay, groupByDay, parseEnquiryChat } from '../../utils/enquiry-chat.util';
+import { LeadConversation } from '../lead-conversation/lead-conversation';
 import { offerWhatsAppLink } from '../../utils/whatsapp-link.util';
 import {
   BaldnessType,
@@ -103,7 +104,7 @@ export interface LeadProfileDialogResult {
 @Component({
   selector: 'app-lead-profile-dialog',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatDialogModule, TimePickerDirective, TimeSelect],
+  imports: [LeadConversation, CommonModule, ReactiveFormsModule, MatDialogModule, TimePickerDirective, TimeSelect],
   templateUrl: './lead-profile-dialog.html',
   styleUrl: './lead-profile-dialog.scss',
 })
