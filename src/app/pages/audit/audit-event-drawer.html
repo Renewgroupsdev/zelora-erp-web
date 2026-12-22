@@ -2,7 +2,7 @@
   <div #panel class="au-drawer" role="dialog" aria-modal="true" aria-labelledby="au-drawer-title" (click)="$event.stopPropagation()">
     <header>
       <div>
-        <h2 id="au-drawer-title">Audit event details</h2>
+        <h2 id="au-drawer-title">Activity details</h2>
         @if (event(); as e) {
           <div class="sub">{{ e.occurred_at_exact || e.occurred_at_display }} ({{ e.timezone }}) · {{ e.relative }}</div>
         }
@@ -39,13 +39,20 @@
         } @else if (historyError()) {
           <div class="au-note" role="alert">{{ historyError() }}</div>
         } @else {
-          <p class="sub" style="margin: 0; font-size: .76rem; color: var(--au-muted)">Every recorded change to {{ recordText(event()!) }}, newest first (child rows such as items or lines included).</p>
+          <p class="sub" style="margin: 0; font-size: .76rem; color: var(--au-muted)">Every change made to {{ recordText(event()!) }}, newest first.</p>
           <div class="au-vline">
             @for (h of history(); track h.id) {
               <div class="it" [class.current]="h.id === event()!.id">
-                <div class="t">{{ h.occurred_at_display }} · {{ h.relative }}</div>
-                <div class="d"><span class="au-badge" [ngClass]="meta(h.event).tone">{{ h.event_label }}</span> <strong>{{ h.actor.name || 'Unknown' }}</strong>@if (h.actor.role) { <span class="au-empty-val"> ({{ h.actor.role }})</span> }</div>
-                <div class="d">{{ h.description }}</div>
+                <div class="t" [title]="h.occurred_at_exact || ''">{{ h.occurred_at_display }} · {{ h.relative }}</div>
+                <div class="d"><span class="au-badge" [ngClass]="meta(h.event).tone">{{ h.event_label }}</span> <strong>{{ h.title || h.description }}</strong></div>
+                @if (h.changes_preview?.length) {
+                  <ul class="au-changes compact">
+                    @for (c of h.changes_preview; track $index) {
+                      <li><span class="f">{{ c.label }}</span>@if (c.masked) { <span class="v hidden">Changed</span> } @else { <span class="v"><span class="old" [class.empty]="!c.old">{{ c.old || 'Empty' }}</span> <i class="bi bi-arrow-right" aria-hidden="true"></i> <span class="new" [class.empty]="!c.new">{{ c.new || 'Empty' }}</span></span> }</li>
+                    }
+                  </ul>
+                  @if (h.changed_fields > h.changes_preview!.length) { <div class="d au-empty-val">and {{ h.changed_fields - h.changes_preview!.length }} more</div> }
+                }
                 @if (h.id !== event()!.id) { <button type="button" class="au-link" style="font-size: .74rem" (click)="openHistoryEvent(h)">Open this event</button> }
               </div>
             }
@@ -63,97 +70,85 @@
           <app-audit-call-cards [calls]="calls()!" (opened)="openCall($event)" />
         }
       } @else if (event(); as e) {
-        <section class="au-hero" aria-label="Overview">
+        <!-- 1. What happened, in one sentence -->
+        <section class="au-story" aria-label="What happened">
           <span class="dot" [ngClass]="meta(e.event).tone" aria-hidden="true"><i class="bi" [ngClass]="meta(e.event).icon"></i></span>
           <div style="min-width: 0">
-            <div class="badges">
+            <p class="headline">{{ e.title || e.description }}</p>
+            <div class="chips">
               <span class="au-badge" [ngClass]="meta(e.event).tone">{{ e.event_label }}</span>
-              <span class="au-badge" [ngClass]="outcomeTone[e.outcome]">{{ outcomeLabel[e.outcome] }}</span>
-              <span class="au-badge" [ngClass]="severityTone[e.severity]">Severity: {{ severityLabel[e.severity] }}</span>
-            </div>
-            <p>{{ e.description }}</p>
-          </div>
-        </section>
-
-        <section aria-label="Who">
-          <h3>Who</h3>
-          <div class="au-who">
-            <span class="av" aria-hidden="true">{{ initials(e.actor.name) }}</span>
-            <div>
-              <div class="nm">{{ e.actor.name || 'Unknown' }}</div>
-              <div class="rl">{{ e.actor.role || e.actor.type }}@if (e.actor.code) { · {{ e.actor.code }} }@if (e.actor.branch) { · {{ e.actor.branch }} }</div>
+              <span class="au-badge" [ngClass]="outcomeTone[e.outcome]"><i class="bi" [ngClass]="e.outcome === 'success' ? 'bi-check-circle' : 'bi-x-circle'" aria-hidden="true"></i> {{ outcomeLabel[e.outcome] }}</span>
+              @if (e.module.name) { <span class="chip"><i class="bi bi-grid" aria-hidden="true"></i> {{ moduleText(e) }}</span> }
+              <span class="chip" [title]="e.occurred_at_exact || ''"><i class="bi bi-clock" aria-hidden="true"></i> {{ e.occurred_at_display }} · {{ e.relative }}</span>
             </div>
           </div>
         </section>
 
-        <section aria-label="What">
-          <h3>What</h3>
+        <!-- 2. What changed -->
+        @if (e.changes && e.changes.length) {
+          <section aria-label="What changed">
+            <h3>What changed</h3>
+            <ul class="au-changes">
+              @for (c of e.changes; track c.field) {
+                <li>
+                  <span class="f">{{ c.label }}</span>
+                  @if (c.masked) {
+                    <span class="v hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> Changed (value kept private)</span>
+                  } @else {
+                    <span class="v">
+                      <span class="old" [class.empty]="c.old === null || c.old === ''" [class.long]="isLong(c.old)">{{ c.old === null || c.old === '' ? 'Empty' : c.old }}</span>
+                      <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                      <span class="new" [class.empty]="c.new === null || c.new === ''" [class.long]="isLong(c.new)">{{ c.new === null || c.new === '' ? 'Empty' : c.new }}</span>
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        } @else if (e.has_changes && !canSeeChanges()) {
+          <div class="au-note">Fields changed: {{ e.changed_field_labels.join(', ') }}. Your role cannot see the values.</div>
+        }
+
+        <!-- 3. Who / which record / from where -->
+        <section aria-label="Details">
+          <div class="au-facts-grid">
+            <div class="fact">
+              <span class="k">Done by</span>
+              <span class="au-who"><span class="av" aria-hidden="true">{{ initials(e.actor.name) }}</span>
+                <span><span class="nm">{{ e.actor.name || 'Unknown' }}</span><span class="rl" style="display:block">{{ e.actor.role || e.actor.type }}@if (e.actor.branch) { · {{ e.actor.branch }} }</span></span></span>
+            </div>
+            @if (e.record.label || e.record.type_label) {
+              <div class="fact"><span class="k">Record</span><span class="v">{{ recordText(e) }}</span></div>
+            }
+            <div class="fact"><span class="k">From</span><span class="v">{{ sourceLabel(e.source) }}@if (e.network?.device) { · {{ e.network!.device }} }</span></div>
+            @if (e.network?.ip) { <div class="fact"><span class="k">IP address</span><span class="v">{{ e.network!.ip }}</span></div> }
+          </div>
+        </section>
+
+        <!-- 4. For support / developers only -->
+        <details class="au-tech">
+          <summary><i class="bi bi-gear" aria-hidden="true"></i> Technical details</summary>
           <dl class="au-dl">
+            <dt>Full description</dt><dd>{{ e.description }}</dd>
             <dt>Event ID</dt>
             <dd>{{ e.id }} <button type="button" class="au-link" (click)="copyId()" aria-label="Copy event ID"><i class="bi bi-clipboard" aria-hidden="true"></i> {{ copied() ? 'Copied' : 'Copy' }}</button></dd>
-            <dt>Module</dt><dd>{{ moduleText(e) }}</dd>
-            <dt>Record</dt><dd>{{ recordText(e) }}@if (e.record.id) { <span class="au-empty-val"> (ID {{ e.record.id }})</span> }</dd>
-            <dt>Source</dt><dd>{{ sourceLabel(e.source) }}</dd>
+            <dt>Severity</dt><dd>{{ severityLabel[e.severity] }}</dd>
+            <dt>Exact time</dt><dd>{{ e.occurred_at_exact || e.occurred_at_display }} ({{ e.timezone }})</dd>
+            @if (e.record.id) { <dt>Record ID</dt><dd>{{ e.record.type }} #{{ e.record.id }}</dd> }
             @if (e.request_id) {
-              <dt>Request / correlation ID</dt>
+              <dt>Request ID</dt>
               <dd>{{ e.request_id }} <button type="button" class="au-link" (click)="showRequest.emit(e.request_id!)">Show events of this request</button></dd>
             }
-          </dl>
-        </section>
-
-        @if (e.network) {
-          <section aria-label="Network details">
-            <h3>Where</h3>
-            <dl class="au-dl">
-              <dt>IP address</dt><dd>{{ e.network.ip || '-' }}</dd>
-              <dt>Device</dt><dd>{{ e.network.device || '-' }}</dd>
+            @if (e.network) {
               @if (e.network.method || e.network.route) { <dt>Route</dt><dd>{{ e.network.method }} {{ e.network.route || '' }}</dd> }
               @if (e.network.url) { <dt>URL</dt><dd>{{ e.network.url }}</dd> }
-              @if (e.network.user_agent) { <dt>User agent</dt><dd>{{ e.network.user_agent }}</dd> }
-            </dl>
-          </section>
-        }
-
-        <section aria-label="Field changes">
-          <h3>Field changes</h3>
-          @if (e.changes && e.changes.length) {
-            <table class="au-diff">
-              <caption class="sr-only">Previous and new value of each changed field</caption>
-              <thead><tr><th scope="col">Field</th><th scope="col">Previous value</th><th scope="col">New value</th></tr></thead>
-              <tbody>
-                @for (c of e.changes; track c.field) {
-                  <tr>
-                    <th scope="row" style="font-weight:600; text-transform:none; color:inherit">{{ c.label }}</th>
-                    @if (c.masked) {
-                      <td class="old" colspan="2"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden: sensitive field (change recorded, value not stored)</td>
-                    } @else {
-                      <td class="old">@if (c.old === null || c.old === '') { <span class="au-empty-val">Empty</span> } @else { <span [class.long]="isLong(c.old)">{{ c.old }}</span> }</td>
-                      <td class="new">@if (c.new === null || c.new === '') { <span class="au-empty-val">Empty</span> } @else { <span [class.long]="isLong(c.new)">{{ c.new }}</span> }</td>
-                    }
-                  </tr>
-                }
-              </tbody>
-            </table>
-          } @else if (e.has_changes && !canSeeChanges()) {
-            <div class="au-note">
-              Field values are hidden: your role does not include "View Field-level Changes".
-              @if (e.changed_field_labels.length) { Fields changed: {{ e.changed_field_labels.join(', ') }}. }
-            </div>
-          } @else {
-            <div class="au-empty-val" style="font-size:.8rem">
-              No field-level changes were recorded for this event, because it is an action such as {{ e.event_label.toLowerCase() }} that does not edit a record's fields.
-            </div>
-          }
-        </section>
-
-        @if (e.extra && extraEntries(e).length) {
-          <section aria-label="Additional context">
-            <h3>Additional context</h3>
-            <dl class="au-dl">
+              @if (e.network.user_agent) { <dt>Browser</dt><dd>{{ e.network.user_agent }}</dd> }
+            }
+            @if (e.extra) {
               @for (x of extraEntries(e); track x.key) { <dt>{{ x.key }}</dt><dd>{{ x.value }}</dd> }
-            </dl>
-          </section>
-        }
+            }
+          </dl>
+        </details>
       }
     </div>
   </div>

@@ -347,3 +347,41 @@ table.au-diff { width: 100%; border-collapse: separate; border-spacing: 0 6px; f
   .tx { min-width: 0; .au-link { white-space: normal; text-align: left; font-weight: 600; color: var(--au-text); &:hover { color: var(--au-blue); } } }
   .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 3px; font-size: .72rem; color: var(--au-muted); }
 }
+
+// ---- person header facts (User Activity)
+.au-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 4px; font-size: .74rem; color: var(--au-muted);
+  > span { display: inline-flex; align-items: center; gap: 4px; } }
+.au-userlist .last { display: inline-flex; align-items: center; gap: 3px; }
+
+// ---- activity details drawer: plain-language layout
+.au-story { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 14px; border: 1px solid var(--au-border); background: linear-gradient(120deg, var(--au-soft), var(--au-surface));
+  .dot { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 1.25rem; flex: none; background: var(--au-blue-bg); color: var(--au-blue);
+    &.green { background: var(--au-green-bg); color: var(--au-green); } &.red { background: var(--au-red-bg); color: var(--au-red); } &.orange { background: var(--au-orange-bg); color: var(--au-orange); }
+    &.purple { background: var(--au-purple-bg); color: var(--au-purple); } &.teal { background: var(--au-teal-bg); color: var(--au-teal); } &.gray { background: var(--au-gray-bg); color: var(--au-gray); } }
+  .headline { margin: 0 0 8px; font-size: 1.02rem; font-weight: 700; line-height: 1.35; color: var(--au-text); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; color: var(--au-muted); padding: 2px 8px; border-radius: 999px; background: var(--au-surface); border: 1px solid var(--au-border); }
+}
+.au-changes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;
+  li { display: grid; grid-template-columns: minmax(110px, 30%) 1fr; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--au-soft); border: 1px solid var(--au-border); }
+  .f { font-weight: 700; font-size: .8rem; }
+  .v { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .8rem; min-width: 0; > .bi { color: var(--au-muted); }
+    &.hidden { color: var(--au-muted); font-style: italic; } }
+  .old { color: var(--au-red); background: var(--au-red-bg); border-radius: 6px; padding: 1px 7px; text-decoration: line-through; text-decoration-thickness: 1px; word-break: break-word; }
+  .new { color: var(--au-green); background: var(--au-green-bg); border-radius: 6px; padding: 1px 7px; font-weight: 600; word-break: break-word; }
+  .empty { text-decoration: none; font-style: italic; font-weight: 400; color: var(--au-muted); background: var(--au-gray-bg); }
+  .long { max-height: 6em; overflow: auto; display: inline-block; }
+  &.compact { margin-top: 4px; li { padding: 4px 8px; grid-template-columns: minmax(90px, 30%) 1fr; } .f, .v { font-size: .74rem; } }
+  @media (max-width: 560px) { li { grid-template-columns: 1fr; } }
+}
+.au-facts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px;
+  .fact { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--au-border); background: var(--au-surface); min-width: 0;
+    .k { font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: var(--au-muted); }
+    .v { font-size: .82rem; word-break: break-word; } }
+}
+.au-tech { margin-top: 12px; border: 1px dashed var(--au-border); border-radius: 10px; padding: 8px 12px;
+  summary { cursor: pointer; font-size: .78rem; font-weight: 700; color: var(--au-muted); display: flex; align-items: center; gap: 6px; list-style: none;
+    &::-webkit-details-marker { display: none; } &::after { content: '▾'; margin-left: auto; } }
+  &[open] summary::after { content: '▴'; }
+  .au-dl { margin-top: 8px; font-size: .76rem; }
+}

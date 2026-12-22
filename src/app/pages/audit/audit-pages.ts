@@ -142,6 +142,7 @@ export class AuditUserActivity {
 
   private readonly page$ = new BehaviorSubject(1);
   private readonly search$ = new BehaviorSubject('');
+  private readonly refresh$ = new BehaviorSubject(0);
 
   constructor() {
     if (!this.allowed) return;
@@ -157,7 +158,12 @@ export class AuditUserActivity {
       return type && Number(id) ? this.audit.user(type, Number(id), { from: k.from, to: k.to }).pipe(catchError(err => { this.profileError.set(auditError(err).message); return of(null); })) : of(null);
     }), takeUntilDestroyed(this.destroyRef)).subscribe(p => this.profile.set(p));
 
-    combineLatest([this.page$, this.search$.pipe(debounceTime(350), distinctUntilChanged())]).pipe(
+    // The list re-orders itself: every minute (while the tab is visible) it is fetched again, so whoever acted last
+    // moves to the top without a page reload.
+    const tick = setInterval(() => { if (document.visibilityState === 'visible') this.refresh$.next(Date.now()); }, 60_000);
+    this.destroyRef.onDestroy(() => clearInterval(tick));
+
+    combineLatest([this.page$, this.search$.pipe(debounceTime(350), distinctUntilChanged()), this.refresh$]).pipe(
       tap(() => { this.loadingUsers.set(true); this.usersError.set(null); }),
       switchMap(([page, search]) => this.audit.users({ page, per_page: 20, search, sort_by: 'last_at', sort_direction: 'desc' }).pipe(
         catchError(err => { this.usersError.set(auditError(err).message); return of(null); }),
@@ -173,10 +179,11 @@ export class AuditUserActivity {
   /** "5 min ago" / "2 h ago" / "3 d ago" for the person's latest recorded activity. */
   protected lastActive(iso: string): string {
     const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-    if (mins < 1) return 'Active just now';
-    if (mins < 60) return `Active ${mins} min ago`;
-    if (mins < 1440) return `Active ${Math.floor(mins / 60)} h ago`;
-    return `Active ${Math.floor(mins / 1440)} d ago`;
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins} min ago`;
+    if (mins < 1440) return `${Math.floor(mins / 60)} h ago`;
+    if (mins < 2880) return 'yesterday';
+    return `${Math.floor(mins / 1440)} days ago`;
   }
 
   protected onSearch(value: string): void {
