@@ -6,7 +6,7 @@ import { BehaviorSubject, catchError, combineLatest, debounceTime, distinctUntil
 import { AuthService } from '../../core/auth/auth.service';
 import { AuditService } from '../../shared/common-services/audit.service';
 import { AuditEvent, AuditPagination, AuditQuery, AuditSummary, AuditUserProfile, AuditUserRow } from '../../shared/models/audit.model';
-import { AuditActivityCharts, AuditSignIns } from './audit-activity-parts';
+import { AuditActivityCharts, AuditPersonSessions, AuditSessionsPanel, AuditSignIns } from './audit-activity-parts';
 import { AuditChart } from './audit-chart';
 import { AuditEventList } from './audit-event-list';
 import { OUTCOME_LABEL, OUTCOME_TONE, RANGES, RangeKey, SEVERITY_LABEL, SEVERITY_TONE, actorInitials, auditError, eventMeta, moduleText, rangeDates, recordText } from './audit-meta';
@@ -105,7 +105,7 @@ export class AuditSecurity {
 @Component({
   selector: 'app-audit-user-activity',
   standalone: true,
-  imports: [CommonModule, RouterLink, AuditEventList, AuditDenied, AuditActivityCharts, AuditSignIns],
+  imports: [CommonModule, RouterLink, AuditEventList, AuditDenied, AuditActivityCharts, AuditSignIns, AuditPersonSessions],
   styleUrls: ['./audit.scss'],
   templateUrl: './audit-user-activity.html',
 })
@@ -130,13 +130,14 @@ export class AuditUserActivity {
     const s = this.selected();
     return s ? { person: `${s.type}:${s.id}` } : {};
   });
-  protected readonly tabs: { key: 'overview' | 'timeline' | 'modules' | 'signins'; label: string; icon: string }[] = [
+  protected readonly tabs: { key: 'overview' | 'timeline' | 'modules' | 'signins' | 'sessions'; label: string; icon: string }[] = [
     { key: 'overview', label: 'Overview', icon: 'bi-speedometer2' },
     { key: 'timeline', label: 'Timeline', icon: 'bi-list-columns-reverse' },
     { key: 'modules', label: 'Modules', icon: 'bi-grid-1x2' },
+    { key: 'sessions', label: 'Sessions', icon: 'bi-person-badge' },
     { key: 'signins', label: 'Sign-ins', icon: 'bi-box-arrow-in-right' },
   ];
-  protected readonly tab = toSignal(this.route.queryParamMap.pipe(map(p => (['timeline', 'modules', 'signins'].includes(p.get('tab') ?? '') ? p.get('tab')! : 'overview') as 'overview' | 'timeline' | 'modules' | 'signins')), { initialValue: 'overview' as const });
+  protected readonly tab = toSignal(this.route.queryParamMap.pipe(map(p => (['timeline', 'modules', 'signins', 'sessions'].includes(p.get('tab') ?? '') ? p.get('tab')! : 'overview') as 'overview' | 'timeline' | 'modules' | 'signins' | 'sessions')), { initialValue: 'overview' as const });
   protected readonly canSeeModules = inject(AuthService).hasActionAccess('view-module-activity');
 
   private readonly page$ = new BehaviorSubject(1);
@@ -158,7 +159,7 @@ export class AuditUserActivity {
 
     combineLatest([this.page$, this.search$.pipe(debounceTime(350), distinctUntilChanged())]).pipe(
       tap(() => { this.loadingUsers.set(true); this.usersError.set(null); }),
-      switchMap(([page, search]) => this.audit.users({ page, per_page: 20, search }).pipe(
+      switchMap(([page, search]) => this.audit.users({ page, per_page: 20, search, sort_by: 'last_at', sort_direction: 'desc' }).pipe(
         catchError(err => { this.usersError.set(auditError(err).message); return of(null); }),
         finalize(() => this.loadingUsers.set(false)),
       )),
@@ -167,6 +168,15 @@ export class AuditUserActivity {
       this.users.set(res?.data ?? []);
       this.pagination.set(res?.pagination ?? null);
     });
+  }
+
+  /** "5 min ago" / "2 h ago" / "3 d ago" for the person's latest recorded activity. */
+  protected lastActive(iso: string): string {
+    const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    if (mins < 1) return 'Active just now';
+    if (mins < 60) return `Active ${mins} min ago`;
+    if (mins < 1440) return `Active ${Math.floor(mins / 60)} h ago`;
+    return `Active ${Math.floor(mins / 1440)} d ago`;
   }
 
   protected onSearch(value: string): void {
@@ -205,7 +215,7 @@ export class AuditUserActivity {
 @Component({
   selector: 'app-audit-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, AuditChart, AuditDenied],
+  imports: [CommonModule, RouterLink, AuditChart, AuditDenied, AuditSessionsPanel],
   styleUrls: ['./audit.scss'],
   templateUrl: './audit-dashboard.html',
 })
@@ -234,6 +244,11 @@ export class AuditDashboard {
   protected readonly initials = actorInitials;
   protected readonly recordText = recordText;
   protected readonly moduleText = moduleText;
+  /** Topic open in the "At a glance" panel (first topic until one is picked). */
+  protected readonly watch = signal<string | null>(null);
+  protected watchTopic<T extends { key: string }>(topics: T[]): T | undefined {
+    return topics.find(t => t.key === this.watch()) ?? topics[0];
+  }
 
   protected readonly dayLabels = computed(() => (this.summary()?.by_day ?? []).map(d => d.day.slice(5).replace('-', '/')));
   protected readonly activityDatasets = computed(() => {

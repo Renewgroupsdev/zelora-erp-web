@@ -21,7 +21,7 @@
           @for (u of users(); track u.type + u.id) {
             <button type="button" class="u" [class.on]="isSelected(u)" [attr.aria-pressed]="isSelected(u)" (click)="pick(u)">
               <span class="au-who"><span class="av" aria-hidden="true">{{ initials(u.name) }}</span></span>
-              <span><span class="n">{{ u.name }}</span><br /><span class="m">{{ u.role || typeLabel(u.type) }}@if (u.branch) { · {{ u.branch }} }</span></span>
+              <span><span class="n">{{ u.name }}</span><br /><span class="m">{{ u.role || typeLabel(u.type) }}@if (u.branch) { · {{ u.branch }} }</span><br /><span class="m last"><i class="bi bi-clock-history" aria-hidden="true"></i> {{ lastActive(u.last_at) }}</span></span>
               <span class="c">{{ u.total }} events@if (u.failed) { <br /><span style="color: var(--au-red)">{{ u.failed }} failed</span> }</span>
             </button>
           }
@@ -105,6 +105,12 @@
                       </table>
                     </div>
                   }
+                </section>
+              }
+              @case ('sessions') {
+                <section class="au-panel" aria-label="Sessions">
+                  <h2>Sessions</h2><div class="sub">Every time this person signed in during the period, and how each session ended</div>
+                  <app-audit-person-sessions [detail]="p.sessions" />
                 </section>
               }
               @case ('signins') {

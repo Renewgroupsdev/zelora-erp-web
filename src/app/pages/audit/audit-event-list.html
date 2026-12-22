@@ -162,7 +162,7 @@
                 </span>
               </span>
               <span class="side">
-                <strong style="color: var(--au-text)">{{ clock(e.occurred_at_display) }}</strong>
+                <strong style="color: var(--au-text)" [title]="e.occurred_at_exact || ''">{{ clock(e.occurred_at_display) }}</strong>
                 <span>{{ e.relative }}</span>
                 <span class="au-badge" [ngClass]="outcomeTone[e.outcome]">{{ outcomeLabel[e.outcome] }}</span>
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
@@ -194,7 +194,7 @@
           <tbody>
             @for (e of rows(); track e.id) {
               <tr class="au-row" tabindex="0" (click)="open(e)" (keydown.enter)="open(e)" [attr.aria-label]="'Open event: ' + e.description">
-                <td class="when">{{ e.occurred_at_display }}<span class="rel">{{ e.relative }}</span></td>
+                <td class="when" [title]="e.occurred_at_exact || ''">{{ e.occurred_at_display }}<span class="rel">{{ e.relative }}</span></td>
                 <td>
                   <div class="au-who"><span class="av" aria-hidden="true">{{ initials(e.actor.name) }}</span>
                     <div style="min-width: 0"><div class="nm nowrap" [title]="e.actor.name ?? ''">{{ e.actor.name || 'Unknown' }}</div><div class="rl nowrap">{{ e.actor.role || e.actor.type }}@if (e.actor.branch) { · {{ e.actor.branch }} }</div></div>

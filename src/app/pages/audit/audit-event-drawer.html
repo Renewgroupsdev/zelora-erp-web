@@ -4,7 +4,7 @@
       <div>
         <h2 id="au-drawer-title">Audit event details</h2>
         @if (event(); as e) {
-          <div class="sub">{{ e.occurred_at_display }} ({{ e.timezone }}) · {{ e.relative }}</div>
+          <div class="sub">{{ e.occurred_at_exact || e.occurred_at_display }} ({{ e.timezone }}) · {{ e.relative }}</div>
         }
       </div>
       <button #closeBtn type="button" class="au-btn sm" (click)="close()" aria-label="Close details"><i class="bi bi-x-lg" aria-hidden="true"></i></button>

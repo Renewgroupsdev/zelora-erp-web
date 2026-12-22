@@ -51,6 +51,47 @@
         <div class="au-panel"><div class="au-state"><i class="bi bi-inbox" aria-hidden="true"></i><strong>No activity in this period</strong>Try a wider date range.</div></div>
       } @else {
         <div class="au-grid">
+          @if (s.owner_watch?.length) {
+            @let topics = s.owner_watch!;
+            @let current = watchTopic(topics);
+            <section class="au-panel au-col-12 au-watch" aria-label="What needs your attention">
+              <div class="au-watch-head">
+                <div><h2><i class="bi bi-binoculars" aria-hidden="true"></i> At a glance</h2><div class="sub">Who signed in, changed passwords or permissions, and edited or deleted records in this period</div></div>
+              </div>
+              <div class="au-watch-tiles" role="tablist" aria-label="Topics">
+                @for (t of topics; track t.key) {
+                  <button type="button" role="tab" class="wt" [ngClass]="t.tone" [class.on]="current?.key === t.key" [attr.aria-selected]="current?.key === t.key" (click)="watch.set(t.key)">
+                    <span class="ic"><i class="bi" [ngClass]="t.icon" aria-hidden="true"></i></span>
+                    <span class="n">{{ t.total.toLocaleString() }}</span>
+                    <span class="l">{{ t.label }}</span>
+                  </button>
+                }
+              </div>
+              @if (current) {
+                @if (!current.rows.length) {
+                  <div class="au-state"><i class="bi bi-check2-circle" aria-hidden="true"></i><strong>Nothing here</strong>No {{ current.label.toLowerCase() }} in this period.</div>
+                } @else {
+                  <ul class="au-feed">
+                    @for (e of current.rows; track e.id) {
+                      <li>
+                        <span class="av" aria-hidden="true">{{ initials(e.actor.name || '?') }}</span>
+                        <div class="tx">
+                          <button type="button" class="au-link" (click)="openEvent(e)">{{ e.description }}</button>
+                          <div class="meta">
+                            <span class="au-badge" [ngClass]="meta(e.event).tone">{{ e.event_label }}</span>
+                            <span [title]="e.occurred_at_exact || ''">{{ e.occurred_at_display }}</span>
+                            @if (e.module.name) { <span>· {{ e.module.name }}</span> }
+                            @if (e.outcome !== 'success') { <span class="au-badge" [ngClass]="outcomeTone[e.outcome]">{{ outcomeLabel[e.outcome] }}</span> }
+                          </div>
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                  @if (canEvents && current.total > current.rows.length) { <a class="au-link" routerLink="/app/audit/logs">See all {{ current.total }} in All Activity Logs →</a> }
+                }
+              }
+            </section>
+          }
           <section class="au-panel au-col-8" aria-label="Activity over time">
             <h2>Activity over time</h2><div class="sub">Events per day, successful vs failed or denied</div>
             <app-audit-chart type="bar" [stacked]="true" [labels]="dayLabels()" [datasets]="activityDatasets()" label="Events per day, successful versus failed or denied" />
@@ -67,6 +108,10 @@
             <h2>Actions by type</h2><div class="sub">What kind of events were recorded</div>
             <app-audit-chart type="doughnut" [labels]="eventLabels()" [datasets]="eventDatasets()" label="Events by action type" />
           </section>
+
+          @if (s.sessions) {
+            <div class="au-col-12"><app-audit-sessions [data]="s.sessions" /></div>
+          }
 
           @if (s.top_users) {
             <section class="au-panel au-col-4" aria-label="Most active users">
@@ -110,7 +155,7 @@
                   <tbody>
                     @for (e of s.recent; track e.id) {
                       <tr class="au-row" tabindex="0" (click)="openEvent(e)" (keydown.enter)="openEvent(e)" [attr.aria-label]="'Open event: ' + e.description">
-                        <td class="when">{{ e.occurred_at_display }}<span class="rel">{{ e.relative }}</span></td>
+                        <td class="when" [title]="e.occurred_at_exact || ''">{{ e.occurred_at_display }}<span class="rel">{{ e.relative }}</span></td>
                         <td>{{ e.actor.name || 'Unknown' }}<div class="rl" style="font-size:.7rem;color:var(--au-muted)">{{ e.actor.role || e.actor.type }}</div></td>
                         <td><span class="au-badge" [ngClass]="meta(e.event).tone">{{ e.event_label }}</span></td>
                         <td>{{ moduleText(e) }}</td>

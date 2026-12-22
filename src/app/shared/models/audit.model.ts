@@ -22,6 +22,8 @@ export interface AuditEvent {
   id: string;
   occurred_at: string;
   occurred_at_display: string;
+  /** Exact time with seconds, for hover / details ("22 Dec 2026, 03:45:12 PM"). */
+  occurred_at_exact?: string;
   timezone: string;
   relative: string;
   event: string;
@@ -93,6 +95,52 @@ export interface AuditFilterOptions {
   users?: { type: AuditActorType; id: number; name: string; role: string | null }[];
 }
 
+export type AuditSessionStatus = 'online' | 'idle' | 'offline';
+
+export interface AuditSessionRow {
+  login_at: string | null;
+  logout_at: string | null;
+  ended_by: 'logout' | 'timed_out' | 'active';
+  minutes: number | null;
+  device: string | null;
+  ip: string | null;
+}
+
+/** One person's sign-in tracking: one row per person, however many times they signed in. */
+export interface AuditSessionUser {
+  id: number;
+  name: string;
+  email: string | null;
+  role: string | null;
+  status: AuditSessionStatus;
+  login_count: number;
+  logout_count: number;
+  timed_out_count: number;
+  last_login_at: string | null;
+  last_seen_at: string | null;
+}
+
+export interface AuditSessionDay {
+  day: string;
+  sign_ins: number;
+  sign_outs: number;
+  users: number;
+  people: { id: number; name: string; sign_ins: number }[];
+}
+
+export interface AuditSessions {
+  today: AuditSessionDay;
+  yesterday: AuditSessionDay;
+  daily: AuditSessionDay[];
+  kpis: { online: number; idle: number; offline: number; sign_ins: number; users_signed_in: number; timed_out: number; online_window_minutes: number };
+  users: AuditSessionUser[];
+  recent_sessions: (AuditSessionRow & { user_id: number; name: string; role: string | null })[];
+}
+
+export interface AuditSessionDetail extends Omit<AuditSessionUser, 'id' | 'name' | 'email' | 'role'> {
+  sessions: AuditSessionRow[];
+}
+
 export interface AuditSummary {
   period: { from: string | null; to: string | null; timezone: string };
   kpis: { total: number; successful: number; failed_or_denied: number; high_severity: number; active_users: number };
@@ -100,6 +148,9 @@ export interface AuditSummary {
   by_module: { name: string; total: number }[];
   by_event: { event: string; label: string; total: number }[];
   by_outcome: { outcome: AuditOutcome; total: number }[];
+  sessions?: AuditSessions;
+  /** What the owner should look at: per topic the count in the period and the latest rows (only topics the role may open). */
+  owner_watch?: { key: string; label: string; icon: string; tone: string; total: number; rows: AuditEvent[] }[];
   top_users?: { type: AuditActorType; id: number; name: string; role: string | null; total: number }[];
   recent?: AuditEvent[];
   high_priority?: AuditEvent[];
@@ -130,6 +181,7 @@ export interface AuditUserProfile extends Partial<AuditActivityReport> {
   period?: AuditPeriod;
   period_total?: number;
   recent_sign_ins?: AuditSignIn[];
+  sessions?: AuditSessionDetail | null;
 }
 
 export interface AuditTime {
@@ -244,6 +296,8 @@ export interface AuditSignIn {
   id: string;
   occurred_at: string;
   occurred_at_display: string;
+  /** Exact time with seconds, for hover / details ("22 Dec 2026, 03:45:12 PM"). */
+  occurred_at_exact?: string;
   relative: string;
   outcome: AuditOutcome;
   source: string;

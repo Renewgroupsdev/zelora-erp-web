@@ -149,7 +149,8 @@ export function dayHeading(iso: string): { key: string; label: string } {
 
 /** Clock part of "28 Oct 2026, 12:59:08 PM" -> "12:59 PM". */
 export function clock(display: string): string {
-  const m = display.match(/(\d{1,2}:\d{2}):\d{2}\s*([AP]M)/i);
+  // "22 Dec 2026, 03:45:12 PM" (older rows) or "Today, 03:45 PM" -> "03:45 PM"
+  const m = display.match(/(\d{1,2}:\d{2})(?::\d{2})?\s*([AP]M)/i);
   return m ? `${m[1]} ${m[2].toUpperCase()}` : display;
 }
 
