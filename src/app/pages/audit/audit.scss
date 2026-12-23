@@ -385,3 +385,7 @@ table.au-diff { width: 100%; border-collapse: separate; border-spacing: 0 6px; f
   &[open] summary::after { content: '▴'; }
   .au-dl { margin-top: 8px; font-size: .76rem; }
 }
+
+// hidden field (password / OTP): what happened instead of a value
+.au-changes .v.secret { color: var(--au-purple); font-weight: 600; gap: 6px;
+  small { flex-basis: 100%; font-weight: 400; font-size: .68rem; color: var(--au-muted); } }

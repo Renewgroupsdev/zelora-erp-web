@@ -48,7 +48,7 @@
                 @if (h.changes_preview?.length) {
                   <ul class="au-changes compact">
                     @for (c of h.changes_preview; track $index) {
-                      <li><span class="f">{{ c.label }}</span>@if (c.masked) { <span class="v hidden">Changed</span> } @else { <span class="v"><span class="old" [class.empty]="!c.old">{{ c.old || 'Empty' }}</span> <i class="bi bi-arrow-right" aria-hidden="true"></i> <span class="new" [class.empty]="!c.new">{{ c.new || 'Empty' }}</span></span> }</li>
+                      <li><span class="f">{{ c.label }}</span>@if (c.masked) { <span class="v secret"><i class="bi bi-shield-lock" aria-hidden="true"></i> {{ c.note || 'Changed' }}</span> } @else { <span class="v"><span class="old" [class.empty]="!c.old">{{ c.old || 'Empty' }}</span> <i class="bi bi-arrow-right" aria-hidden="true"></i> <span class="new" [class.empty]="!c.new">{{ c.new || 'Empty' }}</span></span> }</li>
                     }
                   </ul>
                   @if (h.changed_fields > h.changes_preview!.length) { <div class="d au-empty-val">and {{ h.changed_fields - h.changes_preview!.length }} more</div> }
@@ -93,7 +93,7 @@
                 <li>
                   <span class="f">{{ c.label }}</span>
                   @if (c.masked) {
-                    <span class="v hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> Changed (value kept private)</span>
+                    <span class="v secret"><i class="bi bi-shield-lock" aria-hidden="true"></i> {{ c.note || 'Changed' }}<small>The value itself is never stored</small></span>
                   } @else {
                     <span class="v">
                       <span class="old" [class.empty]="c.old === null || c.old === ''" [class.long]="isLong(c.old)">{{ c.old === null || c.old === '' ? 'Empty' : c.old }}</span>

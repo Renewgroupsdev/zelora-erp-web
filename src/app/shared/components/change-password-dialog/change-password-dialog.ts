@@ -45,6 +45,26 @@ export class ChangePasswordDialog implements OnInit, OnDestroy {
   confirm = '';
   showPassword = false;
   error = '';
+  private generated = '';
+  /** The temporary password just saved, shown this one time. */
+  readonly issued = signal('');
+
+  /** Random, without look-alike characters (0/O, 1/l/I). */
+  generate(): void {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    this.generated = Array.from(crypto.getRandomValues(new Uint32Array(12)), n => chars[n % chars.length]).join('');
+    this.password = this.confirm = this.generated;
+    this.showPassword = true;
+    this.error = '';
+  }
+
+  copy(): void {
+    navigator.clipboard.writeText(this.issued()).then(() => this.toast.success('Password copied'));
+  }
+
+  done(): void {
+    this.dialogRef.close(true);
+  }
 
   ngOnInit(): void {
     this.api.GetAllPages(ApiRoutesConstants.USER_LIST).subscribe({
@@ -140,14 +160,17 @@ export class ChangePasswordDialog implements OnInit, OnDestroy {
     if (this.password !== this.confirm) { this.error = 'Passwords do not match.'; return; }
 
     this.error = '';
+    const temporary = this.password === this.generated;
     this.saving.set(true);
     this.api.POST(`${ApiRoutesConstants.USER_ADD}/${target.id}/change-password`, {
       password: this.password,
       password_confirmation: this.confirm,
+      must_change_password: temporary,
     }).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (res: any) => {
         if (res?.success === false) { this.error = res?.message || 'Failed to change password.'; return; }
         this.toast.success(res?.message || 'Password changed');
+        if (temporary) { this.issued.set(this.password); return; }
         this.dialogRef.close(true);
       },
       error: (err: any) => {

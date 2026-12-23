@@ -147,6 +147,13 @@ export class AuthService {
     return actionLabel(this.permissions(), actionSlug) || fallback;
   }
 
+  /** The temporary password was replaced. */
+  passwordChanged(): void {
+    const user = { ...this.currentUser(), must_change_password: false } as AuthUser;
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+    this.currentUser.set(user);
+  }
+
   hasActionAccess(actionSlug: string): boolean {
     return flattenActionSlugs(this.permissions()).has(actionSlug);
   }

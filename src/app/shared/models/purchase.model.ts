@@ -125,8 +125,8 @@ export interface InwardLine {
   productId: string;
   productName: string;
   productCode?: string | null;
-  /** Consumables need MFG + expiry dates on receipt; Miscellaneous items do not. */
-  productType?: 'Consumables' | 'Miscellaneous';
+  /** Consumables need MFG + expiry dates on receipt; Retail items do not. */
+  productType?: 'Consumables' | 'Retail';
   batchNo: string;
   mfgDate: string | null;
   expiryDate: string | null;

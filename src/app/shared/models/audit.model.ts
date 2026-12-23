@@ -6,6 +6,8 @@ export interface AuditChange {
   field: string;
   label: string;
   masked: boolean;
+  /** For a hidden field: what happened and who did it ("Reset by Sathya"); the value is never sent. */
+  note?: string | null;
   old: string | null;
   new: string | null;
 }
@@ -13,6 +15,7 @@ export interface AuditChange {
 export interface AuditChangePreview {
   label: string;
   masked: boolean;
+  note?: string | null;
   old: string | null;
   new: string | null;
 }
