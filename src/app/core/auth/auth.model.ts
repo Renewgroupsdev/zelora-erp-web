@@ -10,6 +10,8 @@ export interface AuthUserRole {
 
 export interface AuthUser {
   id: number;
+  /** An admin issued a temporary password: it must be replaced before going on. */
+  must_change_password?: boolean;
   name: string;
   email: string;
   /** Which table the profile came from: users, employees (hr_employees) or customers. */

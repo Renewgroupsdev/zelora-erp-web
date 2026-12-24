@@ -18,13 +18,13 @@ export interface VendorRecord {
   created_at?: string | null;
 }
 
-export type ProductType = 'Consumables' | 'Miscellaneous';
+export type ProductType = 'Consumables' | 'Retail';
 
-export const PRODUCT_TYPES: ProductType[] = ['Consumables', 'Miscellaneous'];
+export const PRODUCT_TYPES: ProductType[] = ['Consumables', 'Retail'];
 
-export type ProductUnit = 'Pcs' | 'Pack' | 'Box';
+export type ProductUnit = 'PCS' | 'PACK' | 'BOX';
 
-export const PRODUCT_UNITS: ProductUnit[] = ['Pcs', 'Pack', 'Box'];
+export const PRODUCT_UNITS: ProductUnit[] = ['PCS', 'PACK', 'BOX'];
 
 export interface ProductRecord {
   /** Encrypted id - use as-is in URLs. */

@@ -6,6 +6,8 @@ export interface AuditChange {
   field: string;
   label: string;
   masked: boolean;
+  /** For a hidden field: what happened and who did it ("Reset by Sathya"); the value is never sent. */
+  note?: string | null;
   old: string | null;
   new: string | null;
 }
@@ -13,6 +15,7 @@ export interface AuditChange {
 export interface AuditChangePreview {
   label: string;
   masked: boolean;
+  note?: string | null;
   old: string | null;
   new: string | null;
 }
@@ -28,6 +31,8 @@ export interface AuditEvent {
   relative: string;
   event: string;
   event_label: string;
+  /** One plain sentence: "Sathya updated the user “Dinesh”". */
+  title?: string;
   outcome: AuditOutcome;
   severity: AuditSeverity;
   source: string;
@@ -176,6 +181,11 @@ export interface AuditUserProfile extends Partial<AuditActivityReport> {
   code: string | null;
   branch: string | null;
   account_status: string | null;
+  email?: string | null;
+  department?: string | null;
+  /** Other names this person's events were recorded under (renamed account, linked employee record). */
+  also_recorded_as?: string[];
+  last_active_at?: string;
   stats: { total: number; changes: number; failed_or_denied: number; sign_ins: number; first_seen: string | null; last_seen: string | null };
   linked_identities?: AuditIdentity[];
   period?: AuditPeriod;

@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { finalize } from 'rxjs';
 import { ApiDataService } from '../../../core/http/api.service';
 import { ApiRoutesConstants } from '../../common-services/api-route-constants';
 import { ToastService } from '../../common-services/toast.service';
+import { AuthService } from '../../../core/auth/auth.service';
 
 /** Every signed-in user / employee changes their own password: current password, then the new one twice. */
 @Component({
@@ -19,6 +20,10 @@ export class MyPasswordDialog {
   private readonly api = inject(ApiDataService);
   private readonly toast = inject(ToastService);
   private readonly dialogRef = inject(MatDialogRef<MyPasswordDialog, boolean>);
+
+  /** True after an admin issued a temporary password: the dialog can only be left by changing it or logging out. */
+  readonly forced = !!inject<{ forced?: boolean } | null>(MAT_DIALOG_DATA, { optional: true })?.forced;
+  private readonly auth = inject(AuthService);
 
   readonly saving = signal(false);
   current = '';
@@ -56,13 +61,20 @@ export class MyPasswordDialog {
     });
   }
 
+  logout(): void {
+    this.dialogRef.close(false);
+    this.auth.signOut().subscribe();
+  }
+
   close(): void {
     this.dialogRef.close(false);
   }
 }
 
-export function openMyPassword(dialog: MatDialog): MatDialogRef<MyPasswordDialog, boolean> {
+export function openMyPassword(dialog: MatDialog, forced = false): MatDialogRef<MyPasswordDialog, boolean> {
   return dialog.open(MyPasswordDialog, {
+    data: { forced },
+    closeOnNavigation: !forced,
     width: '440px',
     maxWidth: 'calc(100vw - 24px)',
     maxHeight: '92vh',

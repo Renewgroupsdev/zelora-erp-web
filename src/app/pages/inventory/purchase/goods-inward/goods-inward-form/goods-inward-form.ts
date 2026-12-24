@@ -201,7 +201,7 @@ export class GoodsInwardForm {
     if ((damaged || short) && !this.raiseNote) this.raiseNote = true;
   }
 
-  /** Consumables need MFG + expiry dates on receipt. Miscellaneous items: MFG date only, no expiry. */
+  /** Consumables need MFG + expiry dates on receipt. Retail items: MFG date only, no expiry. */
   needsDates(line: InwardLine): boolean {
     return (line.productType ?? 'Consumables') === 'Consumables';
   }
@@ -244,11 +244,11 @@ export class GoodsInwardForm {
         if (!line.mfgDate) return 'MFG date is required for consumable products.';
         if (!line.expiryDate) return 'Expiry date is required for consumable products.';
       } else if (!line.mfgDate) {
-        return 'MFG date is required for miscellaneous products.';
+        return 'MFG date is required for retail products.';
       }
     }
     if (line.mfgDate && line.mfgDate > this.today) return 'MFG date cannot be in the future.';
-    // Miscellaneous items carry a MFG date (required above) but no expiry: nothing more to validate.
+    // Retail items carry a MFG date (required above) but no expiry: nothing more to validate.
     if (!this.needsDates(line)) return null;
     if (line.expiryDate && line.mfgDate && line.expiryDate <= line.mfgDate) return 'Expiry must be after MFG.';
     if (line.expiryDate && line.expiryDate <= this.today) return 'Expiry date must be in the future.';

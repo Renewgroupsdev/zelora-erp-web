@@ -1,5 +1,8 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { RouterOutlet } from '@angular/router';
+import { AuthService } from '../core/auth/auth.service';
+import { openMyPassword } from '../shared/components/my-password-dialog/my-password-dialog';
 import { TopNavbar } from '../top-navbar/top-navbar';
 import { LeftSideNavbar } from '../left-side-navbar/left-side-navbar';
 import { NavLayoutService } from '../services/nav-layout.service';
@@ -24,6 +27,18 @@ export class Layout {
   constructor(public navLayout: NavLayoutService) {
     // Unread WhatsApp chats: sidebar badge + new-message pop-up on every page.
     inject(WhatsAppUnreadService).start();
+
+    const auth = inject(AuthService);
+    const dialog = inject(MatDialog);
+    let forcing = false;
+    effect(() => {
+      if (!auth.currentUser()?.must_change_password || forcing) return;
+      forcing = true;
+      untracked(() => openMyPassword(dialog, true).afterClosed().subscribe(changed => {
+        forcing = false;
+        if (changed) auth.passwordChanged();
+      }));
+    });
 
     let last: string | null = null;
     effect(() => {
