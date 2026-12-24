@@ -719,7 +719,7 @@
 
 /* While an error / info message shows, the fixed-height card tightens up so everything still fits inside it: the
    "secure sign-in" line and the gold underline step aside and the spacing between fields shrinks. */
-.auth-card:has(.alert-error, .alert-info-box) {
+.auth-card:has(.alert-error, .alert-info-box, .invalid-feedback) {
   .auth-secure { display: none; }
   .welcome-text { margin-bottom: 2px; &::after { display: none; } }
   .welcome-subtext { margin-bottom: 10px; }
@@ -728,7 +728,7 @@
   .auth-footer { margin-top: 10px; }
 }
 /* the page layout sets 18px between fields on large screens: less while a message shows */
-.auth-stage .auth-card:has(.alert-error, .alert-info-box) .login-form .form-group { margin-bottom: 12px; }
+.auth-stage .auth-card:has(.alert-error, .alert-info-box, .invalid-feedback) .login-form .form-group { margin-bottom: 12px; }
 
 /* Signing in: the loading dots float in the gap above the first field instead of pushing the form (and the copyright)
    down - the fixed-height card has no room for an extra row. */

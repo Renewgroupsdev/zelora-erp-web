@@ -1356,5 +1356,5 @@ button.submit-locked {
   .auth-stage:not(.is-compact) .auth-footer { margin-top: 16px; }
 
   /* error / info messages no longer need the tight spacing of the fixed-height card */
-  .auth-stage:not(.is-compact) .auth-card:has(.alert-error, .alert-info-box) .auth-secure { display: block !important; }
+  .auth-stage:not(.is-compact) .auth-card:has(.alert-error, .alert-info-box, .invalid-feedback) .auth-secure { display: block !important; }
 }

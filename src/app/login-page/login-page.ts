@@ -264,14 +264,13 @@ export class LoginPage implements OnInit, OnDestroy {
     this.formSubmitted = true;
     this.error = '';
 
+    // Empty fields are reported under the field itself, so no alert on top repeats them.
+    if (this.loginForm.get('user_name')!.invalid) return;
     if (this.kind === 'none') {
       this.error = 'Enter your email, employee ID or mobile number.';
       return;
     }
-    if (!this.loginForm.get('password')?.value) {
-      this.error = 'Please enter your password.';
-      return;
-    }
+    if (!this.loginForm.get('password')?.value) return;
 
     // A mobile number typed with spaces / +91 is sent the way it is stored.
     const username = this.kind === 'phone' ? mobileDigits(this.identifier)! : this.identifier.trim();
