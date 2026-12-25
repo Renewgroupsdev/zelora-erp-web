@@ -17,6 +17,8 @@ export interface ExcelSheet {
   name: string;
   columns: ExcelColumn[];
   rows: Record<string, unknown>[];
+  /** Bold heading lines above the column headers (company letterhead, report name, period). */
+  titleRows?: string[];
   /** Optional bold totals row appended after the data. */
   totals?: Record<string, unknown>;
 }
@@ -145,14 +147,17 @@ function worksheet(sheet: ExcelSheet): string {
     return `<c r="${ref}" t="inlineStr"${bold ? ' s="4"' : ''}><is><t xml:space="preserve">${escapeXml(String(value))}</t></is></c>`;
   };
 
-  const header = `<row r="1">${sheet.columns.map((c, i) => `<c r="${columnName(i)}1" t="inlineStr" s="1"><is><t>${escapeXml(c.header)}</t></is></c>`).join('')}</row>`;
-  const body = sheet.rows.map((r, ri) => `<row r="${ri + 2}">${sheet.columns.map((c, ci) => cell(ci, ri + 2, r[c.key])).join('')}</row>`).join('');
+  const titles = sheet.titleRows ?? [];
+  const head = titles.length + 1; // row number of the column headers
+  const heading = titles.map((t, i) => `<row r="${i + 1}">${cell(0, i + 1, t, true)}</row>`).join('');
+  const header = `<row r="${head}">${sheet.columns.map((c, i) => `<c r="${columnName(i)}${head}" t="inlineStr" s="1"><is><t>${escapeXml(c.header)}</t></is></c>`).join('')}</row>`;
+  const body = sheet.rows.map((r, ri) => `<row r="${head + ri + 1}">${sheet.columns.map((c, ci) => cell(ci, head + ri + 1, r[c.key])).join('')}</row>`).join('');
   const totalsRow = sheet.totals
-    ? `<row r="${sheet.rows.length + 2}">${sheet.columns.map((c, ci) => cell(ci, sheet.rows.length + 2, sheet.totals![c.key], true)).join('')}</row>`
+    ? `<row r="${head + sheet.rows.length + 1}">${sheet.columns.map((c, ci) => cell(ci, head + sheet.rows.length + 1, sheet.totals![c.key], true)).join('')}</row>`
     : '';
 
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${header}${body}${totalsRow}</sheetData></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="${head}" topLeftCell="A${head + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${heading}${header}${body}${totalsRow}</sheetData></worksheet>`;
 }
 
 function columnName(index: number): string {

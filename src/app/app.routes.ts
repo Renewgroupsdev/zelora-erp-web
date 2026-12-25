@@ -168,6 +168,7 @@ export const routes: Routes = [
       { path: 'support/admin', pathMatch: 'full', loadComponent: () => import('./pages/support/support-desk').then(m => m.SupportDesk) },
       { path: 'support/admin/tickets/:no', data: { admin: true }, loadComponent: () => import('./pages/support/support-ticket').then(m => m.SupportTicketPage) },
 
+      { path: 'mail', loadComponent: () => import('./pages/mail/mail').then(m => m.Mail) },
       { path: 'reports', loadComponent: () => import('./pages/reports/reports').then(m => m.Reports) },
       { path: 'reports/:id', loadComponent: () => import('./pages/reports/report-detail/report-detail').then(m => m.ReportDetail) },
       { path: 'settings', loadComponent: () => import('./pages/settings-page/settings-page').then(m => m.SettingsPage) },

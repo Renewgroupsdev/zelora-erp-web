@@ -144,6 +144,14 @@
       @if (activityOpen()) { <app-module-activity [slug]="mod.slug" (closed)="activityOpen.set(false)" /> }
     } -->
 
+    <!-- Email: the signed-in user's own inbox and compose (staff accounts) -->
+    @if (mailAllowed()) {
+      <button type="button" class="icon-btn bell-btn" [class.has-unread]="mail.unread() > 0" (click)="openMail()" aria-label="Email" title="Email">
+        <i class="bi bi-envelope"></i>
+        @if (mail.unread() > 0) { <span class="notification-count-badge">{{ mail.unread() > 99 ? '99+' : mail.unread() }}</span> }
+      </button>
+    }
+
     <!-- Help Desk: report the page the user is on (its address and module travel with the report) -->
     @if (canReportIssue()) {
       <button type="button" class="icon-btn" (click)="reportIssue()" aria-label="Report an issue with this page" title="Report this issue">
@@ -292,7 +300,9 @@
           @if (canChangePassword()) {
             <button type="button" class="dropdown-item" (click)="openChangePassword()"><i class="bi bi-person-lock"></i> Reset User Password</button>
           }
-          <button type="button" class="dropdown-item" (click)="goToSettings()"><i class="bi bi-gear"></i> Settings</button>
+          @if (canSeeSettings()) {
+            <button type="button" class="dropdown-item" (click)="goToSettings()"><i class="bi bi-gear"></i> Settings</button>
+          }
           <button type="button" class="dropdown-item danger" [disabled]="signingOut()" (click)="logout()">
             <i class="bi bi-box-arrow-right"></i> {{ signingOut() ? 'Logging out…' : 'Logout' }}
           </button>

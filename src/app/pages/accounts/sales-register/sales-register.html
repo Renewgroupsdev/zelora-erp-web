@@ -1,0 +1,93 @@
+<div class="register-bar">
+  <div class="date-nav range">
+    <input class="date-input" type="date" aria-label="From date" [max]="to()" [ngModel]="from()" (ngModelChange)="$event && from.set($event)" />
+    <span>to</span>
+    <input class="date-input" type="date" aria-label="To date" [min]="from()" [max]="today" [ngModel]="to()" (ngModelChange)="$event && to.set($event)" />
+  </div>
+  <div class="segment" role="tablist" aria-label="Group by">
+    <button type="button" role="tab" [class.active]="group() === 'items'" (click)="group.set('items')">Item wise</button>
+    <button type="button" role="tab" [class.active]="group() === 'customers'" (click)="group.set('customers')">Customer wise</button>
+  </div>
+  @if (group() === 'items') {
+    <div class="segment" role="tablist" aria-label="Sale type">
+      @for (t of types; track t) {
+        <button type="button" role="tab" [class.active]="type() === t" (click)="type.set(t)">{{ t }}</button>
+      }
+    </div>
+  }
+  <input class="date-input search" type="search" placeholder="Customer, mobile or bill no" aria-label="Search" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+  <button *appCan="'export-day-book'" type="button" class="ghost-btn" (click)="exportExcel()"><i class="bi bi-file-earmark-excel"></i> Export Excel</button>
+</div>
+
+<div class="register-summary">
+  <span>Service sales <strong>{{ inr(service()) }}</strong></span>
+  <span>Product sales <strong>{{ inr(product()) }}</strong></span>
+  @if (group() === 'items') {
+    <span>Taxable <strong>{{ inr(totals().taxable) }}</strong></span>
+    <span>CGST <strong>{{ inr(totals().cgst) }}</strong></span>
+    <span>SGST <strong>{{ inr(totals().sgst) }}</strong></span>
+    <span>Round off <strong>{{ inr(totals().roundOff) }}</strong></span>
+    <span class="grand">Grand total <strong>{{ inr(totals().grandTotal) }}</strong></span>
+  }
+</div>
+
+<div class="register-scroll">
+  @if (group() === 'items') {
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th><th>Customer</th><th>GSTIN</th><th>HSN/SAC</th><th>Product / Service</th><th>Inv No</th><th>Voucher No</th>
+          <th class="num">Sale Price</th><th class="num">Disc.</th><th class="num">Taxable</th><th class="num">CGST</th><th class="num">SGST</th>
+          <th class="num">CGST %</th><th class="num">SGST %</th><th class="num">Total GST</th><th class="num">Qty</th><th class="num">Payable</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (l of lines(); track $index) {
+          <tr>
+            <td>{{ displayDate(l.bill.date) }}</td>
+            <td>{{ l.bill.customerName }}</td>
+            <td>{{ l.bill.customerGstin || '-' }}</td>
+            <td>{{ l.hsn || '-' }}</td>
+            <td>{{ l.product }} <small>{{ l.type }}</small></td>
+            <td><button type="button" (click)="openBill(l.bill.id)">{{ l.bill.billNo }}</button></td>
+            <td>
+              @if (l.bill.salesVoucherId; as id) { <button type="button" (click)="openVoucher(id)">{{ voucherNo(id) }}</button> } @else { - }
+            </td>
+            <td class="num">{{ inr(l.salePrice) }}</td><td class="num">{{ inr(l.discount) }}</td><td class="num">{{ inr(l.taxable) }}</td>
+            <td class="num">{{ inr(l.cgst) }}</td><td class="num">{{ inr(l.sgst) }}</td><td class="num">{{ l.cgstPercent }}%</td><td class="num">{{ l.sgstPercent }}%</td>
+            <td class="num">{{ inr(l.gst) }}</td><td class="num">{{ l.qty }}</td><td class="num">{{ inr(l.payable) }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="17" class="empty">No sales in this period.</td></tr>
+        }
+      </tbody>
+      @if (lines().length) {
+        <tfoot>
+          <tr>
+            <td colspan="7">Total</td>
+            <td class="num">{{ inr(totals().salePrice) }}</td><td class="num">{{ inr(totals().discount) }}</td><td class="num">{{ inr(totals().taxable) }}</td>
+            <td class="num">{{ inr(totals().cgst) }}</td><td class="num">{{ inr(totals().sgst) }}</td><td></td><td></td>
+            <td class="num">{{ inr(totals().gst) }}</td><td class="num">{{ totals().qty }}</td><td class="num">{{ inr(totals().payable) }}</td>
+          </tr>
+        </tfoot>
+      }
+    </table>
+  } @else {
+    <table>
+      <thead>
+        <tr><th>Customer</th><th>Mobile</th><th class="num">Bills</th><th class="num">Service</th><th class="num">Product</th><th class="num">Bill Amount</th><th class="num">Received</th><th class="num">Balance</th></tr>
+      </thead>
+      <tbody>
+        @for (c of customers(); track $index) {
+          <tr>
+            <td>{{ c.name }}</td><td>{{ c.phone || '-' }}</td><td class="num">{{ c.bills }}</td>
+            <td class="num">{{ inr(c.service) }}</td><td class="num">{{ inr(c.product) }}</td><td class="num">{{ inr(c.total) }}</td>
+            <td class="num">{{ inr(c.received) }}</td><td class="num">{{ inr(c.balance) }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="8" class="empty">No sales in this period.</td></tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>

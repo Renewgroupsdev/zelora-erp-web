@@ -14,6 +14,7 @@ import { AccountsListBase } from '../accounts-list-base';
 import { BillForm } from '../bills/bill-form/bill-form';
 import { VoucherForm } from '../vouchers/voucher-form/voucher-form';
 import { VoucherView } from '../vouchers/voucher-view/voucher-view';
+import { SalesRegister } from '../sales-register/sales-register';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 
 const DAY_COLUMNS: TableColumn[] = [
@@ -44,7 +45,7 @@ const HISTORY_COLUMNS: TableColumn[] = [
 @Component({
   selector: 'app-day-book',
   standalone: true,
-  imports: [AutoModuleTabs, CommonModule, FormsModule, MatDialogModule, CommonTableCard, ModuleTabs, CanActionDirective],
+  imports: [AutoModuleTabs, CommonModule, FormsModule, MatDialogModule, CommonTableCard, ModuleTabs, CanActionDirective, SalesRegister],
   templateUrl: './day-book.html',
   styleUrls: ['../../../shared/styles/erp-page.scss', './day-book.scss'],
 })
@@ -52,7 +53,7 @@ export class DayBook extends AccountsListBase {
   protected readonly noun = 'entries';
   readonly today = isoDate();
   readonly date = signal(this.today);
-  readonly view = signal<'day' | 'history'>('day');
+  readonly view = signal<'day' | 'history' | 'sales'>('day');
   readonly histFrom = signal(addDays(this.today, -29));
   readonly histTo = signal(this.today);
   readonly displayDate = displayDate;
@@ -97,9 +98,9 @@ export class DayBook extends AccountsListBase {
     this.refresh();
   }
 
-  setView(view: 'day' | 'history'): void {
+  setView(view: 'day' | 'history' | 'sales'): void {
     this.view.set(view);
-    this.columns = view === 'day' ? DAY_COLUMNS : HISTORY_COLUMNS;
+    this.columns = view === 'history' ? HISTORY_COLUMNS : DAY_COLUMNS;
     this.currentPage = 1;
     this.refresh();
   }

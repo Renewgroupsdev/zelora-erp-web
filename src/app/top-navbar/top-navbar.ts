@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, ElementRef, HostListener, afterNextRender, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { MailService } from '../pages/mail/mail.service';
 import { filter, map } from 'rxjs';
 import { ModuleActivity } from '../shared/components/module-activity/module-activity';
 import { currentModule } from '../shared/utils/current-module.util';
@@ -134,6 +135,24 @@ export class TopNavbar {
   readonly activityOpen = signal(false);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Email icon: staff accounts only (the mailbox API is closed to employee and customer logins). */
+  readonly mail = inject(MailService);
+  readonly mailAllowed = computed(() => (this.authService.currentUser()?.login_type ?? 'user') === 'user');
+
+  private readonly watchMail = (() => {
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const check = () => { if (this.mailAllowed() && !document.hidden) void this.mail.refreshUnread(); };
+      check();
+      const timer = setInterval(check, 120_000);
+      destroyRef.onDestroy(() => clearInterval(timer));
+    });
+  })();
+
+  openMail(): void {
+    void this.navRouter.navigateByUrl('/app/mail');
+  }
 
   /** Publishes the live header height (it is two rows on phones) so the mobile sidebar and dropdowns sit right below it. */
   private readonly trackHeight = (() => {
@@ -369,9 +388,9 @@ export class TopNavbar {
     this.navLayout.toggleSidebar();
   }
 
-  /** Staff logins only: customers use the customer app's Help & Support. */
+  /** Staff logins with Help & Support -> Report an Issue on Roles & Permissions; customers use the customer app's Help & Support. */
   canReportIssue(): boolean {
-    return this.authService.currentUser()?.login_type !== 'customer';
+    return this.authService.currentUser()?.login_type !== 'customer' && this.authService.hasModuleAccess('support-report');
   }
 
   /** Opens the Report an Issue form for the page the user is on (already on a support page: a plain form). */
@@ -405,6 +424,9 @@ export class TopNavbar {
 
   /** Every staff role holds view-my-activity by default; an admin can still switch it off per role. */
   readonly canSeeMyActivity = computed(() => this.authService.hasActionAccess('view-my-activity'));
+
+  /** Shown only when the Settings module is on for the role. */
+  readonly canSeeSettings = computed(() => this.authService.hasModuleAccess('settings'));
 
   /** Every staff login (user or employee, Super Admin and Admin included) can change its own password; customers have no password here. */
   readonly canChangeOwnPassword = computed(() => {

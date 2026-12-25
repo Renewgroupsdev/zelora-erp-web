@@ -1,0 +1,169 @@
+<div class="purchase-page container-fluid px-0 mail-page">
+
+  <div class="page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between">
+    <div>
+      <h6 class="page-title"><i class="bi bi-envelope"></i> Email</h6>
+      <p class="page-subtitle">
+        @if (account()?.connected) { {{ account()?.email }} - only you can see this mailbox. } @else { Connect your Gmail to read and send mail here. }
+      </p>
+    </div>
+    @if (account()?.connected) {
+      <div class="header-actions">
+        <button type="button" class="ghost-btn" [disabled]="loading()" (click)="load(page())"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+        <button type="button" class="ghost-btn" (click)="disconnect()"><i class="bi bi-box-arrow-right"></i> Disconnect</button>
+        <button type="button" class="add-lead-btn" (click)="compose()"><i class="bi bi-pencil-square"></i> Compose</button>
+      </div>
+    }
+  </div>
+
+  @if (error()) { <div class="mail-error" role="alert"><i class="bi bi-exclamation-circle-fill"></i> {{ error() }}</div> }
+
+  @if (account(); as acc) {
+    @if (!acc.connected) {
+      <div class="connect-card">
+        <aside class="hero">
+          <span class="badge-icon"><i class="bi bi-envelope-paper-heart"></i></span>
+          <h4>Your Gmail, inside your workspace</h4>
+          <p>Read, reply and send without leaving the ERP.</p>
+          <ul>
+            <li><i class="bi bi-inbox"></i> Inbox, Sent and Trash with search</li>
+            <li><i class="bi bi-paperclip"></i> Drag and drop attachments</li>
+            <li><i class="bi bi-shield-lock"></i> Only you can see your mailbox</li>
+          </ul>
+        </aside>
+
+        <form class="connect-form" (ngSubmit)="connect()">
+          <span class="google-mark"><i class="bi bi-google"></i></span>
+          <h5>Connect your Gmail</h5>
+          <p class="hint">Gmail and Google Workspace addresses</p>
+
+          @if (acc.google_sign_in) {
+            <button type="button" class="google-btn" [disabled]="loading()" (click)="signInWithGoogle()">
+              <i class="bi bi-google"></i> {{ loading() ? 'Please wait...' : 'Sign in with Google' }}
+            </button>
+            <p class="hint">You type your password on Google's own page.</p>
+            <label class="check"><input type="checkbox" name="appPassword" [(ngModel)]="appPassword"> Use an app password instead</label>
+          }
+          @if (!acc.google_sign_in || appPassword) {
+            <label>Gmail address <input type="email" name="email" required placeholder="you@gmail.com" [(ngModel)]="form.email" autocomplete="off"></label>
+            <label>Google app password <input type="password" name="password" required [(ngModel)]="form.password" autocomplete="new-password"></label>
+            <label>Name shown to recipients <input type="text" name="display_name" maxlength="100" [(ngModel)]="form.display_name"></label>
+            <p class="hint">Turn on 2-Step Verification, then create an app password at
+              <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>.</p>
+            <button type="submit" class="add-lead-btn" [disabled]="loading() || !form.email || !form.password">{{ loading() ? 'Signing in...' : 'Connect Gmail' }}</button>
+          }
+        </form>
+      </div>
+    } @else {
+      <div class="mail-grid" [class.showing]="opened()">
+        <section class="mail-list">
+          <nav class="folders" aria-label="Folders">
+            @for (f of folders; track f.key) {
+              <button type="button" [class.active]="folder() === f.key" (click)="setFolder(f.key)">
+                <i class="bi" [ngClass]="f.icon"></i> {{ f.label }}
+                @if (f.key === 'inbox' && unread()) { <span class="count">{{ unread() }}</span> }
+              </button>
+            }
+          </nav>
+          <form class="search" (ngSubmit)="load()">
+            <input type="search" name="search" placeholder="Search mail" aria-label="Search mail" [(ngModel)]="search">
+            <button type="submit" aria-label="Search"><i class="bi bi-search"></i></button>
+          </form>
+          <div class="rows">
+            @for (m of messages(); track m.uid) {
+              <button type="button" class="row-mail" [class.unread]="!m.seen" [class.active]="opened()?.uid === m.uid" (click)="open(m)">
+                <span class="from">{{ folder() === 'sent' ? 'To: ' + who(m.to) : who(m.from) }}</span>
+                <span class="date">{{ m.date | date: 'd MMM, h:mm a' }}</span>
+                <span class="subject">{{ m.subject }}</span>
+              </button>
+            } @empty {
+              <p class="empty">{{ loading() ? 'Loading...' : 'No mail here.' }}</p>
+            }
+          </div>
+          <div class="pager">
+            <span>{{ total() }} mail{{ total() === 1 ? '' : 's' }} · page {{ page() }} of {{ lastPage() }}</span>
+            <button type="button" aria-label="Newer" [disabled]="page() <= 1 || loading()" (click)="load(page() - 1)"><i class="bi bi-chevron-left"></i></button>
+            <button type="button" aria-label="Older" [disabled]="page() >= lastPage() || loading()" (click)="load(page() + 1)"><i class="bi bi-chevron-right"></i></button>
+          </div>
+        </section>
+
+        <section class="mail-view">
+          @if (opened()) {
+            @let m = opened()!;
+            <header>
+              <button type="button" class="back ghost-btn" (click)="opened.set(null)"><i class="bi bi-arrow-left"></i> Back</button>
+              <h5>{{ m.subject }}</h5>
+              <p><strong>{{ who(m.from) }}</strong> &lt;{{ m.from[0]?.email }}&gt; · {{ m.date | date: 'd MMM y, h:mm a' }}</p>
+              <p>To: {{ who(m.to) }} @if (m.cc.length) { · Cc: {{ who(m.cc) }} }</p>
+              <div class="actions">
+                <button type="button" class="ghost-btn" (click)="compose('reply')"><i class="bi bi-reply"></i> Reply</button>
+                <button type="button" class="ghost-btn" (click)="compose('replyAll')"><i class="bi bi-reply-all"></i> Reply all</button>
+                <button type="button" class="ghost-btn" (click)="compose('forward')"><i class="bi bi-forward"></i> Forward</button>
+                <button type="button" class="ghost-btn" (click)="remove()"><i class="bi bi-trash3"></i> Delete</button>
+                @if (m.html && !images()) { <button type="button" class="ghost-btn" (click)="images.set(true)"><i class="bi bi-image"></i> Show images</button> }
+              </div>
+              @if (m.attachments.length) {
+                <div class="chips">
+                  @for (a of m.attachments; track a.index) {
+                    <button type="button" class="chip" (click)="download(a.index, a.name)"><i class="bi bi-download"></i> {{ a.name }} ({{ a.size / 1024 | number: '1.0-0' }} KB)</button>
+                  }
+                </div>
+              }
+              @if (m.attachments.length) { <p class="hint">Forward does not carry attachments: download and attach them again.</p> }
+            </header>
+            <iframe #frame title="Mail message" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+          } @else {
+            <p class="empty">{{ reading() ? 'Opening...' : 'Select a mail to read it.' }}</p>
+          }
+        </section>
+      </div>
+    }
+  } @else if (loading()) {
+    <p class="empty">Loading...</p>
+  } @else {
+    <button type="button" class="ghost-btn retry" (click)="ngOnInit()"><i class="bi bi-arrow-clockwise"></i> Try again</button>
+  }
+
+  @if (draft(); as d) {
+    <form class="composer-window" [class.minimized]="windowState() === 'minimized'" [class.expanded]="windowState() === 'expanded'"
+          role="dialog" aria-label="New message" (ngSubmit)="send()"
+          (dragenter)="onDragOver($event)" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
+      @if (dragging()) { <div class="drop-zone"><i class="bi bi-paperclip"></i> Drop files to attach</div> }
+      <div class="title-bar">
+        <span>{{ d.subject || 'New Message' }}</span>
+        <button type="button" aria-label="Minimize" title="Minimize" (click)="toggleWindow('minimized')"><i class="bi bi-dash-lg"></i></button>
+        <button type="button" aria-label="Full screen" title="Full screen" (click)="toggleWindow('expanded')">
+          <i class="bi" [ngClass]="windowState() === 'expanded' ? 'bi-arrows-angle-contract' : 'bi-arrows-angle-expand'"></i>
+        </button>
+        <button type="button" aria-label="Close" title="Close" [disabled]="sending()" (click)="closeComposer()"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="window-body">
+        <div class="line">
+          <span>To</span>
+          <input name="to" aria-label="To" [(ngModel)]="d.to">
+          @if (!showCc()) { <button type="button" (click)="showCc.set(true)">Cc</button> }
+          @if (!showBcc()) { <button type="button" (click)="showBcc.set(true)">Bcc</button> }
+        </div>
+        @if (showCc()) { <div class="line"><span>Cc</span><input name="cc" aria-label="Cc" [(ngModel)]="d.cc"></div> }
+        @if (showBcc()) { <div class="line"><span>Bcc</span><input name="bcc" aria-label="Bcc" [(ngModel)]="d.bcc"></div> }
+        <div class="line"><input name="subject" placeholder="Subject" aria-label="Subject" maxlength="255" [(ngModel)]="d.subject"></div>
+        <textarea name="body" aria-label="Message" [(ngModel)]="d.body"></textarea>
+        @if (files().length) {
+          <div class="chips">
+            @for (f of files(); track $index) {
+              <span class="chip">{{ f.name }} ({{ f.size / 1024 | number: '1.0-0' }} KB) <button type="button" aria-label="Remove attachment" (click)="removeFile($index)">&times;</button></span>
+            }
+          </div>
+        }
+        @if (composeError()) { <div class="mail-error" role="alert"><i class="bi bi-exclamation-circle-fill"></i> {{ composeError() }}</div> }
+        <div class="toolbar">
+          <button type="submit" class="send" [disabled]="sending()">{{ sending() ? 'Sending...' : 'Send' }}</button>
+          <button type="button" class="tool" aria-label="Attach files" title="Attach files" (click)="fileInput.click()"><i class="bi bi-paperclip"></i></button>
+          <input #fileInput type="file" multiple hidden (change)="addFiles(fileInput)">
+          <span class="spacer"></span>
+          <button type="button" class="tool" aria-label="Discard draft" title="Discard draft" [disabled]="sending()" (click)="closeComposer()"><i class="bi bi-trash3"></i></button>
+        </div>
+      </div>
+    </form>
+  }
+</div>
