@@ -25,7 +25,8 @@ export interface MailAddress {
 }
 
 export interface MailSummary {
-  uid: number;
+  /** A number over IMAP, a hex string from Gmail. */
+  uid: number | string;
   subject: string;
   from: MailAddress[];
   to: MailAddress[];
@@ -87,11 +88,11 @@ export class MailService {
     return this.data(this.http.get(`${BASE}/messages`, { params }));
   }
 
-  read(folder: MailFolder, uid: number): Promise<MailMessage> {
+  read(folder: MailFolder, uid: number | string): Promise<MailMessage> {
     return this.data(this.http.get(`${BASE}/messages/${folder}/${uid}`));
   }
 
-  remove(folder: MailFolder, uid: number): Promise<unknown> {
+  remove(folder: MailFolder, uid: number | string): Promise<unknown> {
     return this.data(this.http.delete(`${BASE}/messages/${folder}/${uid}`));
   }
 
@@ -99,7 +100,7 @@ export class MailService {
     return this.data(this.http.post(`${BASE}/messages`, form));
   }
 
-  attachment(folder: MailFolder, uid: number, index: number): Promise<Blob> {
+  attachment(folder: MailFolder, uid: number | string, index: number): Promise<Blob> {
     return firstValueFrom(this.http.get(`${BASE}/messages/${folder}/${uid}/attachments/${index}`, { responseType: 'blob' }));
   }
 
