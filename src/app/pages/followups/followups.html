@@ -30,6 +30,15 @@
     [showExport]="false"
   ></app-common-filter-card>
 
+  <div class="lead-type-tabs" role="group" aria-label="Follow-up status">
+    @for (tab of statusTabs; track tab.value) {
+      <button type="button" class="lead-type-tab" [class.active]="activeTab === tab.value"
+        [attr.aria-pressed]="activeTab === tab.value" (click)="selectTab(tab.value)">
+        <i class="bi {{ tab.icon }}" aria-hidden="true"></i><span>{{ tab.label }} ({{ tabCounts[tab.value] }})</span>
+      </button>
+    }
+  </div>
+
   <div class="table-col">
     <app-common-table-card historyType="CustomerLead"
       title="Follow-Ups"

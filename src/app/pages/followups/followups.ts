@@ -99,7 +99,6 @@ export class Followups implements OnInit, OnDestroy {
 
   filters: FilterOption[] = [
     { key: 'status', label: 'Status', options: ['Follow-Ups', 'Cool-Follow-Ups', 'Hot-Leads', 'Schedule', 'Customer'] },
-    { key: 'type', label: 'Follow-up Type', options: ['General', 'Cool', 'Hot'] },
     { key: 'source', label: 'Source', options: [] },
     { key: 'branch', label: 'Branch', multiSelect: true, options: [] },
     { key: 'telecaller', label: 'Telecaller', options: [] },
@@ -119,6 +118,22 @@ export class Followups implements OnInit, OnDestroy {
   /** `follow_ups.type` (0/1/2) -> the label shown/filtered on in this table. */
   private readonly FOLLOW_UP_TYPE_LABELS = ['General', 'Cool', 'Hot'];
 
+  /** Tabs above the table, one per Status badge; '' is every lead. */
+  readonly statusTabs = [
+    { value: '', label: 'All', icon: 'bi-grid' },
+    { value: 'General', label: 'General', icon: 'bi-chat-dots' },
+    { value: 'Cool', label: 'Cool', icon: 'bi-snow' },
+    { value: 'Hot', label: 'Hot', icon: 'bi-fire' },
+  ];
+  activeTab = '';
+  tabCounts: Record<string, number> = { '': 0, General: 0, Cool: 0, Hot: 0 };
+
+  selectTab(tab: string): void {
+    this.activeTab = tab;
+    this.currentPage = 1;
+    this.refreshRows();
+  }
+
   columns: TableColumn[] = [
     { key: 'lead', header: 'Name', type: 'lead', width: '11%' },
     { key: 'contact', header: 'Contact', type: 'text', width: '8%' },
@@ -130,7 +145,7 @@ export class Followups implements OnInit, OnDestroy {
     { key: 'followup_count', header: 'Follow-Up Count', type: 'text', width: '5%' },
     { key: 'follow_up_date', header: 'Follow-Up Date', type: 'text', width: '8%' },
     { key: 'branch', header: 'Branch', type: 'branch', width: '8%' },
-    { key: 'follow_up_type_label', header: 'Status', type: 'badge', width: '7%' },
+    { key: 'call_notes', header: 'Call Notes', type: 'text', width: '14%', minWidth: 220 },
     { key: 'created_at', header: 'Created At', type: 'text', width: '8%' },
     { key: 'action', header: 'Action', type: 'quickActions', sortable: false, width: '8%' },
   ];
@@ -217,13 +232,11 @@ export class Followups implements OnInit, OnDestroy {
     this.loading = !quiet;
 
     const statusId = this.filterState.status ? this.statusIdByName.get(this.filterState.status) : undefined;
-    const type = this.filterState.type ? this.FOLLOW_UP_TYPE_LABELS.indexOf(this.filterState.type) : undefined;
 
     this.telephony.followupQueue({
       per_page: 200,
       search: this.searchTerm || undefined,
       status_id: statusId,
-      type: type !== undefined && type >= 0 ? type : undefined,
     }).subscribe({
       next: ({ leads, summary }) => {
         const rows = leads.map((lead) => this.leadToRow(lead));
@@ -278,6 +291,8 @@ export class Followups implements OnInit, OnDestroy {
       branchKey: lead.branch_type && lead.branch_id ? `${lead.branch_type}:${lead.branch_id}` : '',
       status: lead.status_name ?? '',
       follow_up_type_label: this.FOLLOW_UP_TYPE_LABELS[lead.follow_up_type ?? 0] ?? '',
+      // What happened on the latest call (the API sends the histories newest first).
+      call_notes: callLog[0]?.notes || '-',
       action: QUICK_ACTIONS,
       callLogEntries: callLog,
       // Someone else is on a call with this lead (or writing its outcome): greyed out, nobody else may act on it.
@@ -599,6 +614,8 @@ export class Followups implements OnInit, OnDestroy {
   private refreshRows(): void {
     this.loading = true;
 
+    const matching = this.getFilteredRows(false);
+    this.tabCounts = Object.fromEntries(this.statusTabs.map(({ value }) => [value, matching.filter(row => !value || row['follow_up_type_label'] === value).length]));
     const filteredRows = this.getFilteredRows();
     const sortedRows = this.getSortedRows(filteredRows);
 
@@ -616,7 +633,7 @@ export class Followups implements OnInit, OnDestroy {
     this.loading = false;
   }
 
-  private getFilteredRows(): TableRow[] {
+  private getFilteredRows(byTab = true): TableRow[] {
     return this.allRows.filter((row) => {
       const lead = row['lead'] as LeadCell;
       const callers = (row['telecaller'] as CallerAvatar[]) ?? [];
@@ -637,7 +654,7 @@ export class Followups implements OnInit, OnDestroy {
       }
 
       if (this.filterState.status && row['status'] !== this.filterState.status) return false;
-      if (this.filterState.type && row['follow_up_type_label'] !== this.filterState.type) return false;
+      if (byTab && this.activeTab && row['follow_up_type_label'] !== this.activeTab) return false;
       if (this.filterState.source && row['source'] !== this.filterState.source) return false;
       if (this.filterState.branch.length > 0 && !this.filterState.branch.includes(String(row['branch']))) return false;
       if (this.filterState.telecaller && !callers.some(c => c.name === this.filterState.telecaller)) return false;

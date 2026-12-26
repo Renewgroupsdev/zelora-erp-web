@@ -26,7 +26,11 @@ export class Mail implements OnInit {
 
   readonly folders: { key: MailFolder; label: string; icon: string }[] = [
     { key: 'inbox', label: 'Inbox', icon: 'bi-inbox' },
+    { key: 'starred', label: 'Starred', icon: 'bi-star' },
     { key: 'sent', label: 'Sent', icon: 'bi-send' },
+    { key: 'drafts', label: 'Drafts', icon: 'bi-file-earmark' },
+    { key: 'all', label: 'All Mail', icon: 'bi-envelope' },
+    { key: 'spam', label: 'Spam', icon: 'bi-exclamation-octagon' },
     { key: 'trash', label: 'Trash', icon: 'bi-trash3' },
   ];
   readonly who = who;
@@ -50,10 +54,55 @@ export class Mail implements OnInit {
   /** Files are being dragged over the compose window. */
   readonly dragging = signal(false);
   readonly loading = signal(false);
+  /** Only the Google button says it is busy while the browser leaves for Google. */
+  readonly redirecting = signal(false);
   readonly reading = signal(false);
   readonly sending = signal(false);
   readonly error = signal('');
+  /** "1–25 of 374" for the toolbar. */
+  readonly range = computed(() => {
+    const total = this.total();
+    const first = (this.page() - 1) * this.perPage() + 1;
+    return total ? `${first}–${Math.min(total, this.page() * this.perPage())} of ${total}` : '0 of 0';
+  });
   readonly lastPage = computed(() => Math.max(1, Math.ceil(this.total() / this.perPage())));
+
+  /** Gmail-style: the time for today, day and month this year, the full date before that. */
+  dateFormat(value: string | null): string {
+    const date = new Date(value ?? '');
+    const now = new Date();
+    if (date.toDateString() === now.toDateString()) return 'h:mm a';
+    return date.getFullYear() === now.getFullYear() ? 'd MMM' : 'd/M/yy';
+  }
+
+  /** The letter and colour of a sender's round badge. */
+  initial = (name: string): string => name.trim().replace(/^[^\p{L}\p{N}]+/u, '').charAt(0).toUpperCase() || '?';
+  hue = (name: string): number => [...name].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 360, 7);
+
+  isStarred(uid: number | string): boolean {
+    return !!this.messages().find(m => m.uid === uid)?.starred;
+  }
+
+  /** The star changes at once and goes back if the mail server refuses. */
+  async toggleStar(uid: number | string): Promise<void> {
+    const folder = this.folder();
+    const starred = !this.isStarred(uid);
+    const mark = (value: boolean) => this.messages.update(list => list.map(m => (m.uid === uid ? { ...m, starred: value } : m)));
+    mark(starred);
+    try {
+      await this.api.star(folder, uid, starred);
+      this.pages.clear();
+    } catch (e) {
+      mark(!starred);
+      this.error.set(mailError(e));
+    }
+  }
+
+  back(): void {
+    ++this.openRequest;
+    this.reading.set(false);
+    this.opened.set(null);
+  }
 
   search = '';
   appPassword = false;
@@ -110,12 +159,14 @@ export class Mail implements OnInit {
     if (this.loading()) return;
     this.error.set('');
     this.loading.set(true);
+    this.redirecting.set(true);
     try {
       const { url } = await this.api.googleStart(window.location.origin + window.location.pathname, this.form.email.trim());
       window.location.assign(url);
     } catch (e) {
       this.error.set(mailError(e));
       this.loading.set(false);
+      this.redirecting.set(false);
     }
   }
 
@@ -316,8 +367,9 @@ export class Mail implements OnInit {
     }
   }
 
-  async remove(): Promise<void> {
-    const m = this.opened();
+  /** From a row's trash button, or (no row) the mail that is open. */
+  async remove(row?: MailSummary): Promise<void> {
+    const m = row ?? this.opened();
     if (!m) return;
     const folder = this.folder();
     if (folder === 'trash') {
@@ -327,7 +379,7 @@ export class Mail implements OnInit {
     try {
       await this.api.remove(folder, m.uid);
       this.pages.clear();
-      this.opened.set(null);
+      if (this.opened()?.uid === m.uid) this.opened.set(null);
       await this.load(this.page());
     } catch (e) {
       this.error.set(mailError(e));

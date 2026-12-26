@@ -150,7 +150,7 @@
 
         @if (followupMode === 'schedule') {
           <div class="field-grid mode-panel">
-            <label>Appointment date<input type="date" [min]="today" formControlName="scheduleDate" [class.is-invalid]="isInvalid('scheduleDate')"></label>
+            <label>Appointment date<input type="date" formControlName="scheduleDate" [class.is-invalid]="isInvalid('scheduleDate')"></label>
             <div class="full slot-field">
               <span class="slot-label">Appointment time</span>
               @if (!form.get('scheduleDate')?.value) {

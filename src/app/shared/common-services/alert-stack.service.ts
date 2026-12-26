@@ -21,6 +21,8 @@ export interface AlertStackItem {
   /** Optional action button (e.g. "Reassign"). Clicking it closes the card and runs the handler. */
   actionLabel?: string;
   onAction?: () => void;
+  /** Clicking anywhere on the card closes it and runs this. */
+  onClick?: () => void;
   /**
    * Alerts about the same thing share a key, so only one card per key is ever on screen. By default a new alert is skipped
    * while one with its key is showing / waiting; `replace: true` closes that one and shows the new one instead.
@@ -178,6 +180,17 @@ export class AlertStackService {
       card.style.opacity = '';
     };
     card.addEventListener('pointerup', endDrag);
+    if (item.onClick) {
+      card.style.cursor = 'pointer';
+      let downX = 0;
+      card.addEventListener('pointerdown', e => (downX = e.clientX));
+      card.addEventListener('click', e => {
+        // A sideways flick is a dismiss, not a click.
+        if (closed || (e.target as HTMLElement).closest('button') || Math.abs(e.clientX - downX) > 5) return;
+        close();
+        item.onClick?.();
+      });
+    }
     card.addEventListener('pointercancel', endDrag);
     card.addEventListener('as-close', close);
     card.querySelector('.as-close')!.addEventListener('click', e => { e.stopPropagation(); close(); });

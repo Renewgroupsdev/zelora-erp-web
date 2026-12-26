@@ -11,7 +11,7 @@ import { NotificationService, NotificationType } from './notification.service';
 
 /** Lists behind the bell; the backend broadcasts `bell.changed` with one of these (App\Events\Notifications\BellChangedEvent). */
 export type BellTopic = 'discount' | 'sitting-transfer' | 'purchase-request' | 'price-revision' | 'low-stock' | 'absent'
-  | 'manpower' | 'leave' | 'follow-up' | 'permissions' | 'whatsapp';
+  | 'manpower' | 'leave' | 'follow-up' | 'permissions' | 'whatsapp' | 'branch-chat';
 
 export { SOCKET_ONLY } from './realtime-mode';
 import { SOCKET_ONLY } from './realtime-mode';
@@ -240,6 +240,9 @@ export class BellRealtimeService {
       this.supportCard(n.title, String(n.body ?? ''), String(n.data?.['ticket_number'] ?? ''), String(n.data?.['path'] ?? ''));
       return;
     }
+
+    // Chat message: into the bell only - the chat shows its own popup, and none while that chat is open.
+    if (type === 'branch_chat') return void this.notifications.add({ type: 'chat', title: n.title, message: n.body ?? '' });
 
     const screen = String(n.data?.['screen'] ?? '');
     if (screen.startsWith('hr_')) return void this.loadHrAlerts(); // stored HR alert: read it from the server (one entry, no duplicate)

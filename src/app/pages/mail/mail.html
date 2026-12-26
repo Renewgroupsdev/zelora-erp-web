@@ -1,20 +1,13 @@
 <div class="purchase-page container-fluid px-0 mail-page">
 
-  <div class="page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between">
-    <div>
-      <h6 class="page-title"><i class="bi bi-envelope"></i> Email</h6>
-      <p class="page-subtitle">
-        @if (account()?.connected) { {{ account()?.email }} - only you can see this mailbox. } @else { Connect your Gmail to read and send mail here. }
-      </p>
-    </div>
-    @if (account()?.connected) {
-      <div class="header-actions">
-        <button type="button" class="ghost-btn" [disabled]="loading()" (click)="load(page())"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
-        <button type="button" class="ghost-btn" (click)="disconnect()"><i class="bi bi-box-arrow-right"></i> Disconnect</button>
-        <button type="button" class="add-lead-btn" (click)="compose()"><i class="bi bi-pencil-square"></i> Compose</button>
+  @if (!account()?.connected) {
+    <div class="page-header">
+      <div>
+        <h6 class="page-title"><i class="bi bi-envelope"></i> Email</h6>
+        <p class="page-subtitle">Connect your Gmail to read and send mail here.</p>
       </div>
-    }
-  </div>
+    </div>
+  }
 
   @if (error()) { <div class="mail-error" role="alert"><i class="bi bi-exclamation-circle-fill"></i> {{ error() }}</div> }
 
@@ -26,7 +19,7 @@
           <h4>Your Gmail, inside your workspace</h4>
           <p>Read, reply and send without leaving the ERP.</p>
           <ul>
-            <li><i class="bi bi-inbox"></i> Inbox, Sent and Trash with search</li>
+            <li><i class="bi bi-inbox"></i> All your folders, stars and search</li>
             <li><i class="bi bi-paperclip"></i> Drag and drop attachments</li>
             <li><i class="bi bi-shield-lock"></i> Only you can see your mailbox</li>
           </ul>
@@ -38,83 +31,124 @@
           <p class="hint">Gmail and Google Workspace addresses</p>
 
           @if (acc.google_sign_in) {
-            <button type="button" class="google-btn" [disabled]="loading()" (click)="signInWithGoogle()">
-              <i class="bi bi-google"></i> {{ loading() ? 'Please wait...' : 'Sign in with Google' }}
+            <button type="button" class="social google" [disabled]="loading()" (click)="signInWithGoogle()">
+              <i class="bi bi-google"></i> {{ redirecting() ? 'Opening Google...' : 'Google' }}
             </button>
-            <p class="hint">You type your password on Google's own page.</p>
-            <label class="check"><input type="checkbox" name="appPassword" [(ngModel)]="appPassword"> Use an app password instead</label>
+            <button type="button" class="social email" [attr.aria-expanded]="appPassword" (click)="appPassword = !appPassword">
+              <i class="bi bi-envelope-fill"></i> Via Email
+            </button>
+            @if (!appPassword) { <p class="hint">With Google, you type your password on Google's own page.</p> }
           }
           @if (!acc.google_sign_in || appPassword) {
-            <label>Gmail address <input type="email" name="email" required placeholder="you@gmail.com" [(ngModel)]="form.email" autocomplete="off"></label>
-            <label>Google app password <input type="password" name="password" required [(ngModel)]="form.password" autocomplete="new-password"></label>
-            <label>Name shown to recipients <input type="text" name="display_name" maxlength="100" [(ngModel)]="form.display_name"></label>
-            <p class="hint">Turn on 2-Step Verification, then create an app password at
-              <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>.</p>
+            <label>Email ID <input type="email" name="email" required placeholder="you@gmail.com" [(ngModel)]="form.email" autocomplete="off"></label>
+            <label>Password <input type="password" name="password" required [(ngModel)]="form.password" autocomplete="new-password"></label>
             <button type="submit" class="add-lead-btn" [disabled]="loading() || !form.email || !form.password">{{ loading() ? 'Signing in...' : 'Connect Gmail' }}</button>
           }
         </form>
       </div>
     } @else {
-      <div class="mail-grid" [class.showing]="opened()">
-        <section class="mail-list">
-          <nav class="folders" aria-label="Folders">
+      <div class="mail-app">
+        <aside class="mail-side">
+          <button type="button" class="compose-btn" (click)="compose()"><i class="bi bi-pencil"></i> <span>Compose</span></button>
+          <nav aria-label="Folders">
             @for (f of folders; track f.key) {
               <button type="button" [class.active]="folder() === f.key" (click)="setFolder(f.key)">
-                <i class="bi" [ngClass]="f.icon"></i> {{ f.label }}
-                @if (f.key === 'inbox' && unread()) { <span class="count">{{ unread() }}</span> }
+                <i class="bi" [ngClass]="f.icon"></i> <span>{{ f.label }}</span>
+                @if (f.key === 'inbox' && unread()) { <b>{{ unread() }}</b> }
               </button>
             }
           </nav>
-          <form class="search" (ngSubmit)="load()">
-            <input type="search" name="search" placeholder="Search mail" aria-label="Search mail" [(ngModel)]="search">
-            <button type="submit" aria-label="Search"><i class="bi bi-search"></i></button>
-          </form>
-          <div class="rows">
-            @for (m of messages(); track m.uid) {
-              <button type="button" class="row-mail" [class.unread]="!m.seen" [class.active]="opened()?.uid === m.uid" (click)="open(m)">
-                <span class="from">{{ folder() === 'sent' ? 'To: ' + who(m.to) : who(m.from) }}</span>
-                <span class="date">{{ m.date | date: 'd MMM, h:mm a' }}</span>
-                <span class="subject">{{ m.subject }}</span>
-              </button>
-            } @empty {
-              <p class="empty">{{ loading() ? 'Loading...' : 'No mail here.' }}</p>
+          <div class="who">
+            <span class="avatar" [style.--hue]="hue(account()?.email ?? '')">{{ initial(account()?.email ?? '') }}</span>
+            <small title="Only you can see this mailbox">{{ account()?.email }}</small>
+          </div>
+        </aside>
+
+        <section class="mail-main">
+          <div class="mail-top">
+            <form class="mail-search" (ngSubmit)="back(); load()">
+              <button type="submit" aria-label="Search"><i class="bi bi-search"></i></button>
+              <input type="search" name="search" placeholder="Search mail" aria-label="Search mail" [(ngModel)]="search">
+            </form>
+            <button type="button" class="icon" aria-label="Disconnect mailbox" title="Disconnect mailbox" (click)="disconnect()"><i class="bi bi-box-arrow-right"></i></button>
+          </div>
+
+          <div class="mail-card">
+            @if (opened()) {
+              @let m = opened()!;
+              <div class="toolbar">
+                <button type="button" class="icon" aria-label="Back" title="Back" (click)="back()"><i class="bi bi-arrow-left"></i></button>
+                <button type="button" class="icon" aria-label="Delete" title="Delete" (click)="remove()"><i class="bi bi-trash3"></i></button>
+                <button type="button" class="star" [class.on]="isStarred(m.uid)" [attr.aria-pressed]="isStarred(m.uid)" aria-label="Star" title="Star" (click)="toggleStar(m.uid)">
+                  <i class="bi" [ngClass]="isStarred(m.uid) ? 'bi-star-fill' : 'bi-star'"></i>
+                </button>
+                <span class="spacer"></span>
+                @if (m.html && !images()) { <button type="button" class="pill" (click)="images.set(true)"><i class="bi bi-image"></i> Show images</button> }
+              </div>
+              <header>
+                <h5>{{ m.subject }}</h5>
+                <div class="sender">
+                  <span class="avatar" [style.--hue]="hue(who(m.from))">{{ initial(who(m.from)) }}</span>
+                  <div>
+                    <p><strong>{{ who(m.from) }}</strong> &lt;{{ m.from[0]?.email }}&gt;</p>
+                    <p>to {{ who(m.to) }} @if (m.cc.length) { · cc {{ who(m.cc) }} }</p>
+                  </div>
+                  <time>{{ m.date | date: 'd MMM y, h:mm a' }}</time>
+                </div>
+              </header>
+              <iframe #frame title="Mail message" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+              <footer>
+                @if (m.attachments.length) {
+                  <div class="files">
+                    @for (a of m.attachments; track a.index) {
+                      <button type="button" (click)="download(a.index, a.name)">
+                        <i class="bi bi-file-earmark-text"></i>
+                        <span><strong>{{ a.name }}</strong><small>{{ a.size / 1024 | number: '1.0-0' }} KB</small></span>
+                        <i class="bi bi-download"></i>
+                      </button>
+                    }
+                  </div>
+                  <p class="hint">Forward does not carry attachments: download and attach them again.</p>
+                }
+                <div class="replies">
+                  <button type="button" class="pill" (click)="compose('reply')"><i class="bi bi-reply"></i> Reply</button>
+                  <button type="button" class="pill" (click)="compose('replyAll')"><i class="bi bi-reply-all"></i> Reply all</button>
+                  <button type="button" class="pill" (click)="compose('forward')"><i class="bi bi-forward"></i> Forward</button>
+                </div>
+              </footer>
+            } @else {
+              <div class="toolbar">
+                <button type="button" class="icon" aria-label="Refresh" title="Refresh" [disabled]="loading()" (click)="load(page())"><i class="bi bi-arrow-clockwise"></i></button>
+                <span class="spacer"></span>
+                <span class="range">{{ range() }}</span>
+                <button type="button" class="icon" aria-label="Newer" title="Newer" [disabled]="page() <= 1 || loading()" (click)="load(page() - 1)"><i class="bi bi-chevron-left"></i></button>
+                <button type="button" class="icon" aria-label="Older" title="Older" [disabled]="page() >= lastPage() || loading()" (click)="load(page() + 1)"><i class="bi bi-chevron-right"></i></button>
+              </div>
+              @if (loading() || reading()) { <div class="progress-line" role="progressbar" aria-label="Loading"></div> }
+              <div class="rows">
+                @for (m of messages(); track m.uid) {
+                  @let name = folder() === 'sent' || folder() === 'drafts' ? who(m.to) : who(m.from);
+                  <div class="row-mail" [class.unread]="!m.seen">
+                    <button type="button" class="star" [class.on]="m.starred" [attr.aria-pressed]="m.starred" aria-label="Star" title="Star" (click)="toggleStar(m.uid)">
+                      <i class="bi" [ngClass]="m.starred ? 'bi-star-fill' : 'bi-star'"></i>
+                    </button>
+                    <button type="button" class="open" (click)="open(m)">
+                      <span class="avatar" [style.--hue]="hue(name)">{{ initial(name) }}</span>
+                      <span class="from">{{ folder() === 'drafts' ? 'Draft' + (name ? ' to ' + name : '') : folder() === 'sent' ? 'To: ' + name : name }}</span>
+                      <span class="subject">{{ m.subject }}</span>
+                      <span class="date">{{ m.date | date: dateFormat(m.date) }}</span>
+                    </button>
+                    <button type="button" class="icon delete" aria-label="Delete" title="Delete" (click)="remove(m)"><i class="bi bi-trash3"></i></button>
+                  </div>
+                } @empty {
+                  <div class="empty">
+                    <i class="bi bi-inbox"></i>
+                    <p>{{ loading() ? 'Loading...' : 'No mail here.' }}</p>
+                  </div>
+                }
+              </div>
             }
           </div>
-          <div class="pager">
-            <span>{{ total() }} mail{{ total() === 1 ? '' : 's' }} · page {{ page() }} of {{ lastPage() }}</span>
-            <button type="button" aria-label="Newer" [disabled]="page() <= 1 || loading()" (click)="load(page() - 1)"><i class="bi bi-chevron-left"></i></button>
-            <button type="button" aria-label="Older" [disabled]="page() >= lastPage() || loading()" (click)="load(page() + 1)"><i class="bi bi-chevron-right"></i></button>
-          </div>
-        </section>
-
-        <section class="mail-view">
-          @if (opened()) {
-            @let m = opened()!;
-            <header>
-              <button type="button" class="back ghost-btn" (click)="opened.set(null)"><i class="bi bi-arrow-left"></i> Back</button>
-              <h5>{{ m.subject }}</h5>
-              <p><strong>{{ who(m.from) }}</strong> &lt;{{ m.from[0]?.email }}&gt; · {{ m.date | date: 'd MMM y, h:mm a' }}</p>
-              <p>To: {{ who(m.to) }} @if (m.cc.length) { · Cc: {{ who(m.cc) }} }</p>
-              <div class="actions">
-                <button type="button" class="ghost-btn" (click)="compose('reply')"><i class="bi bi-reply"></i> Reply</button>
-                <button type="button" class="ghost-btn" (click)="compose('replyAll')"><i class="bi bi-reply-all"></i> Reply all</button>
-                <button type="button" class="ghost-btn" (click)="compose('forward')"><i class="bi bi-forward"></i> Forward</button>
-                <button type="button" class="ghost-btn" (click)="remove()"><i class="bi bi-trash3"></i> Delete</button>
-                @if (m.html && !images()) { <button type="button" class="ghost-btn" (click)="images.set(true)"><i class="bi bi-image"></i> Show images</button> }
-              </div>
-              @if (m.attachments.length) {
-                <div class="chips">
-                  @for (a of m.attachments; track a.index) {
-                    <button type="button" class="chip" (click)="download(a.index, a.name)"><i class="bi bi-download"></i> {{ a.name }} ({{ a.size / 1024 | number: '1.0-0' }} KB)</button>
-                  }
-                </div>
-              }
-              @if (m.attachments.length) { <p class="hint">Forward does not carry attachments: download and attach them again.</p> }
-            </header>
-            <iframe #frame title="Mail message" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
-          } @else {
-            <p class="empty">{{ reading() ? 'Opening...' : 'Select a mail to read it.' }}</p>
-          }
         </section>
       </div>
     }

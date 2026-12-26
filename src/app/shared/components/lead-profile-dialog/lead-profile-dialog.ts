@@ -251,7 +251,7 @@ export class LeadProfileDialog {
         const d = String(date.value ?? '');
         const t = String(time.value ?? '');
         this.showDoctorError = false;
-        if (!d || !t || this.isPast(d)) {
+        if (!d || !t) {
           this.setDoctors([], null, '');
           return EMPTY;
         }
@@ -305,7 +305,7 @@ export class LeadProfileDialog {
       switchMap(d => {
         this.slots = [];
         this.slotsError = '';
-        if (!d || this.isPast(d)) { this.slotsLoading = false; return EMPTY; }
+        if (!d) { this.slotsLoading = false; return EMPTY; }
         this.slotsLoading = true;
         return (this.api.GET(`${ApiRoutesConstants.LEAD_VALIDATE}/${this.data.lead.id}/appointment-slots?date=${d}`) as Observable<any>).pipe(
           map(res => ({ res, error: '' })),
@@ -520,7 +520,7 @@ export class LeadProfileDialog {
   /** Follow-up notes added with "+ Add follow-up note". They only live here until "Save Follow-up" sends them all in one request. */
   pendingEntries: { notes: string; date: string; time: string }[] = [];
 
-  /** Today as local "yyyy-MM-dd" - the earliest follow-up / appointment day (the API rejects earlier ones).
+  /** Today as local "yyyy-MM-dd" - the earliest follow-up day (the API rejects earlier ones).
    *  Built from local time, not toISOString(), which is UTC and gives yesterday before 05:30 IST. */
   get today(): string {
     const d = new Date();
@@ -580,10 +580,6 @@ export class LeadProfileDialog {
       if (!value.scheduleDate || !value.scheduleTime) {
         this.form.markAllAsTouched();
         this.toast.error('Pick the appointment date and time.');
-        return;
-      }
-      if (this.isPast(value.scheduleDate)) {
-        this.toast.error('The appointment date must be today or later.');
         return;
       }
       const doctorProblem = this.doctorProblem();

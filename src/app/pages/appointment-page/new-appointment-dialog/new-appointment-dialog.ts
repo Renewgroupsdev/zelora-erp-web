@@ -288,7 +288,7 @@ export class NewAppointmentDialog implements OnInit {
     const date = this.form.appointment_date;
     this.slots = [];
     this.slotsError = '';
-    if (!date || date < this.today) {
+    if (!date) {
       this.slotsLoading = false;
       this.resetDoctors();
       return;

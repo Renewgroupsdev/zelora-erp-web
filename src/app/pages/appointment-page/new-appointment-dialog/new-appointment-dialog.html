@@ -90,7 +90,7 @@
         <div class="form-grid">
           <div class="form-field">
             <label for="na-date">Date <span>*</span></label>
-            <div class="input-wrap"><i class="bi bi-calendar3"></i><input id="na-date" type="date" name="date" [min]="today" [(ngModel)]="form.appointment_date" (ngModelChange)="onDateChange()" /></div>
+            <div class="input-wrap"><i class="bi bi-calendar3"></i><input id="na-date" type="date" name="date" [(ngModel)]="form.appointment_date" (ngModelChange)="onDateChange()" /></div>
           </div>
           @if (branches().length) {
             <div class="form-field">

@@ -152,6 +152,7 @@ export const routes: Routes = [
       { path: 'audit/users', loadComponent: () => import('./pages/audit/audit-pages').then(m => m.AuditUserActivity) },
       { path: 'audit/security', loadComponent: () => import('./pages/audit/audit-pages').then(m => m.AuditSecurity) },
       { path: 'audit/calls', loadComponent: () => import('./pages/audit/audit-calls').then(m => m.AuditCallHistory) },
+      { path: 'audit/chats', loadComponent: () => import('./pages/audit/audit-chats').then(m => m.AuditChatHistory) },
       { path: 'audit/me', loadComponent: () => import('./pages/audit/audit-me').then(m => m.AuditMyActivity) },
       { path: 'audit/modules', loadComponent: () => import('./pages/audit/audit-modules').then(m => m.AuditModules) },
       { path: 'audit/modules/:slug', loadComponent: () => import('./pages/audit/audit-modules').then(m => m.AuditModuleDetail) },

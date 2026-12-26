@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 
 const BASE = `${environment.apiBaseUrl}mailbox`;
 
-export type MailFolder = 'inbox' | 'sent' | 'trash';
+export type MailFolder = 'inbox' | 'starred' | 'sent' | 'drafts' | 'all' | 'spam' | 'trash';
 
 export interface MailAccount {
   connected: boolean;
@@ -32,6 +32,7 @@ export interface MailSummary {
   to: MailAddress[];
   date: string | null;
   seen: boolean;
+  starred: boolean;
 }
 
 export interface MailMessage extends MailSummary {
@@ -94,6 +95,10 @@ export class MailService {
 
   remove(folder: MailFolder, uid: number | string): Promise<unknown> {
     return this.data(this.http.delete(`${BASE}/messages/${folder}/${uid}`));
+  }
+
+  star(folder: MailFolder, uid: number | string, starred: boolean): Promise<unknown> {
+    return this.data(this.http.post(`${BASE}/messages/${folder}/${uid}/star`, { starred }));
   }
 
   send(form: FormData): Promise<unknown> {
