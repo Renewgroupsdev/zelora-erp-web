@@ -101,7 +101,12 @@ export class Bills extends AccountsListBase {
       balance: b.kind === 'Service' ? inr(balance) : displayDate(b.dueDate), __balance: b.kind === 'Service' ? balance : b.dueDate ?? '',
       status: b.status,
       createdAt: displayDateTime(b.createdAt), __createdAt: b.createdAt,
-      actions: [{ key: 'view', icon: 'bi-eye-fill', label: 'View / Print', variant: 'primary' }],
+      actions: [
+        { key: 'view', icon: 'bi-eye-fill', label: 'View / Print', variant: 'primary' },
+        ...(b.kind === 'Proforma' && (b.status === 'Draft' || b.status === 'Sent')
+          ? [{ key: 'convert', icon: 'bi-arrow-right-circle', label: 'Convert to Final Bill', variant: 'default' as const, permission: 'convert-proforma-bill' }]
+          : []),
+      ],
     };
   }
 
@@ -113,8 +118,8 @@ export class Bills extends AccountsListBase {
     });
   }
 
-  open(row: TableRow): void {
-    this.openDialog(BillView, { billId: row['id'] }, '920px');
+  open(row: TableRow, action?: string): void {
+    this.openDialog(BillView, { billId: row['id'], convert: action === 'convert' }, '920px');
   }
 
   /** Bill register with one row per bill + a second sheet with every line item. */

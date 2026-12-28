@@ -264,23 +264,15 @@
       }
     </div>
 
-    <div class="profile-block">
-      <div class="profile-avatar">@if (avatarUrl(); as url) {<img [src]="url" [alt]="currentUser()?.name" class="profile-avatar-img" (error)="failedAvatarUrl.set(url)">} @else {<i class="bi bi-person-fill"></i>}</div>
-      <div class="profile-text d-none d-sm-flex">
-        <span class="profile-name">{{ currentUser()?.name || 'User' }}</span>
-        <span class="profile-role">{{ currentUserRole() }}</span>
-      </div>
-      <!-- <i class="bi bi-chevron-down profile-chevron d-none d-sm-block"></i> -->
-    </div>
-
+    <!-- Clicking the profile opens the account menu. -->
     <div class="settings-menu-wrapper">
-      <button
-        type="button"
-        class="icon-btn settings-btn"
-        (click)="onToggleSettingsMenu()"
-        aria-label="More options"
-        [class.active]="navLayout.settingsMenuOpen()">
-        <i class="bi bi-three-dots-vertical"></i>
+      <button type="button" class="profile-block" (click)="onToggleSettingsMenu()" aria-label="Account menu" aria-haspopup="menu" [attr.aria-expanded]="navLayout.settingsMenuOpen()" [class.active]="navLayout.settingsMenuOpen()">
+        <span class="profile-avatar">@if (avatarUrl(); as url) {<img [src]="url" [alt]="currentUser()?.name" class="profile-avatar-img" (error)="failedAvatarUrl.set(url)">} @else {<i class="bi bi-person-fill"></i>}</span>
+        <span class="profile-text d-none d-sm-flex">
+          <span class="profile-name">{{ currentUser()?.name || 'User' }}</span>
+          <span class="profile-role">{{ currentUserRole() }}</span>
+        </span>
+        <i class="bi profile-chevron d-none d-sm-block" [class.bi-chevron-down]="!navLayout.settingsMenuOpen()" [class.bi-chevron-up]="navLayout.settingsMenuOpen()"></i>
       </button>
 
       @if (navLayout.settingsMenuOpen()) {

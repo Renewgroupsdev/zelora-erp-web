@@ -117,3 +117,14 @@ export function to12Hour(value: string | null | undefined): string | null {
   const suffix = hours >= 12 ? "PM" : "AM";
   return `${String(hours % 12 || 12).padStart(2, "0")}:${match[2]} ${suffix}`;
 }
+
+/** One-click periods of a from / to date filter: today, this month, last month. */
+export function quickPeriods(today = isoDate()): { label: string; from: string; to: string }[] {
+  const monthStart = `${today.slice(0, 8)}01`;
+  const lastEnd = addDays(monthStart, -1);
+  return [
+    { label: 'Today', from: today, to: today },
+    { label: 'This Month', from: monthStart, to: today },
+    { label: 'Last Month', from: `${lastEnd.slice(0, 8)}01`, to: lastEnd },
+  ];
+}

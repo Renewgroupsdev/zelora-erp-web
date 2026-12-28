@@ -1,6 +1,14 @@
 <div class="app-layout" [class.horizontal-layout]="navLayout.layoutMode() === 'horizontal'">
   <app-top-navbar></app-top-navbar>
 
+  @if (user()?.profile_pending) {
+    <div class="profile-reminder" role="alert">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      <span>Add your KYC documents and bank details before <strong>{{ user()?.profile_due_at | date: 'dd-MM-yyyy h:mm a' }}</strong>, or your login will be locked.</span>
+      <button type="button" (click)="addProfileDetails()">Add now</button>
+    </div>
+  }
+
   @if (navLayout.layoutMode() === 'vertical') {
     <div class="layout-body vertical-body">
       <app-left-side-navbar></app-left-side-navbar>

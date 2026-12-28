@@ -13,17 +13,23 @@
         <button type="button" role="tab" [class.active]="view() === 'sales'" (click)="setView('sales')">Sales Register</button>
       </div>
       @if (view() === 'history') {
-        <div class="date-nav range">
-          <input class="date-input" type="date" aria-label="From" [max]="histTo()" [ngModel]="histFrom()" (ngModelChange)="setHistRange($event, histTo())" />
-          <span>to</span>
-          <input class="date-input" type="date" aria-label="To" [min]="histFrom()" [max]="today" [ngModel]="histTo()" (ngModelChange)="setHistRange(histFrom(), $event)" />
+        <div class="date-range">
+          <i class="bi bi-calendar3"></i>
+          <label>From <input type="date" aria-label="From" [max]="histTo()" [ngModel]="histFrom()" (ngModelChange)="setHistRange($event, histTo())" /></label>
+          <i class="bi bi-arrow-right"></i>
+          <label>To <input type="date" aria-label="To" [min]="histFrom()" [max]="today" [ngModel]="histTo()" (ngModelChange)="setHistRange(histFrom(), $event)" /></label>
+        </div>
+        <div class="segment" role="group" aria-label="Quick period">
+          @for (p of periods; track p.label) {
+            <button type="button" [class.active]="histFrom() === p.from && histTo() === p.to" (click)="setHistRange(p.from, p.to)">{{ p.label }}</button>
+          }
         </div>
       } @else if (view() === 'day') {
-      <div class="date-nav">
-        <button type="button" aria-label="Previous day" (click)="shift(-1)"><i class="bi bi-chevron-left"></i></button>
-        <input class="date-input" type="date" aria-label="Day" [max]="today" [ngModel]="date()" (ngModelChange)="setDate($event)" />
-        <button type="button" aria-label="Next day" [disabled]="date() >= today" (click)="shift(1)"><i class="bi bi-chevron-right"></i></button>
-      </div>
+        <div class="date-range">
+          <button type="button" aria-label="Previous day" (click)="shift(-1)"><i class="bi bi-chevron-left"></i></button>
+          <input type="date" aria-label="Day" [max]="today" [ngModel]="date()" (ngModelChange)="setDate($event)" />
+          <button type="button" aria-label="Next day" [disabled]="date() >= today" (click)="shift(1)"><i class="bi bi-chevron-right"></i></button>
+        </div>
       }
       @if (view() !== 'sales') {
         <button *appCan="'export-day-book'" type="button" class="ghost-btn" (click)="exportExcel()"><i class="bi bi-file-earmark-excel"></i> Export Excel</button>

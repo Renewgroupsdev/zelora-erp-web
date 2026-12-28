@@ -114,7 +114,7 @@
       <button *appCan="'send-proforma-bill'" type="button" class="cancel-btn" (click)="markSent()"><i class="bi bi-send"></i> Mark Sent</button>
     }
     @if (b.kind === 'Proforma' && (b.status === 'Draft' || b.status === 'Sent')) {
-      <button *appCan="'convert-proforma-bill'" type="button" class="save-btn" (click)="convert()"><i class="bi bi-arrow-right-circle"></i> Convert to Service Bill</button>
+      <button *appCan="'convert-proforma-bill'" type="button" class="save-btn" (click)="convert()"><i class="bi bi-arrow-right-circle"></i> Convert to Final Bill</button>
     }
     @if (b.kind === 'Service' && (b.status === 'Unpaid' || b.status === 'Partially Paid')) {
       <button *appCan="'record-bill-payment'" type="button" class="save-btn" (click)="collect()"><i class="bi bi-cash-coin"></i> Collect Payment</button>

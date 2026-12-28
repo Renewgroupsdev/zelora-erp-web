@@ -53,8 +53,8 @@ export class BranchChat {
   private composer: HTMLTextAreaElement | null = null;
 
   readonly onlineCount = computed(() => this.chat.members().filter(m => m.online).length);
-  /** Members tab order: the ones I pinned first, otherwise as the server lists them. */
-  readonly memberList = computed(() => [...this.chat.members()].sort((a, b) => Number(!!b.is_pinned) - Number(!!a.is_pinned)));
+  /** Members tab order: the ones I pinned first, then who is online, otherwise as the server lists them. */
+  readonly memberList = computed(() => [...this.chat.members()].sort((a, b) => Number(!!b.is_pinned) - Number(!!a.is_pinned) || Number(!!b.online) - Number(!!a.online)));
   readonly suggestions = computed(() => {
     const query = this.mentionQuery();
     // Tagging is for the group chat only.

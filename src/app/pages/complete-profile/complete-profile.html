@@ -1,0 +1,96 @@
+<div class="lead-modal">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-person-vcard-fill"></i></div>
+      <div class="title-content">
+        <h2>Complete your profile</h2>
+        <p>{{ name() }} - add these within 2 days, or your login will be locked.</p>
+      </div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="later()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <form #f="ngForm" (ngSubmit)="save(f)" novalidate>
+    <div class="modal-body-custom">
+      @if (!has().aadhaar || !has().pan) {
+      <div class="section-title"><i class="bi bi-file-earmark-lock2"></i> KYC Documents</div>
+      <div class="form-grid cols-2">
+      @if (!has().aadhaar) {
+        <div class="form-field">
+          <label for="cp-aadhaar_number">Aadhaar No <span>*</span></label>
+          <div class="input-wrap"><i class="bi bi-person-vcard"></i>
+            <input id="cp-aadhaar_number" name="aadhaar_number" autocomplete="off" [(ngModel)]="model.aadhaar_number" required maxlength="14" inputmode="numeric" pattern="[0-9]{4} ?[0-9]{4} ?[0-9]{4}" placeholder="12-digit number" #an="ngModel" [class.is-invalid]="submitted() && an.invalid" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label>Aadhaar file <span>*</span></label>
+          <label class="drop" [class.chosen]="files.aadhaar" [class.bad]="fileError().aadhaar || (submitted() && !files.aadhaar)">
+            <i class="bi" [class.bi-cloud-arrow-up]="!files.aadhaar" [class.bi-check-circle-fill]="files.aadhaar"></i>
+            <span class="drop-text">
+              <strong>{{ files.aadhaar?.name || 'Choose Aadhaar file' }}</strong>
+              <small>PDF / JPG / PNG, max 1 MB</small>
+            </span>
+            <input type="file" hidden [accept]="accept" #aadhaarFile (change)="pick('aadhaar', aadhaarFile)" />
+          </label>
+          @if (fileError().aadhaar || (submitted() && !files.aadhaar)) { <small class="error-text">{{ fileError().aadhaar || 'Choose the Aadhaar file.' }}</small> }
+        </div>
+      }
+      @if (!has().pan) {
+        <div class="form-field">
+          <label for="cp-pan_number">PAN No <span>*</span></label>
+          <div class="input-wrap"><i class="bi bi-credit-card-2-front"></i>
+            <input id="cp-pan_number" name="pan_number" autocomplete="off" [(ngModel)]="model.pan_number" required maxlength="10" pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" placeholder="ABCDE1234F" #pn="ngModel" [class.is-invalid]="submitted() && pn.invalid" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label>PAN file <span>*</span></label>
+          <label class="drop" [class.chosen]="files.pan" [class.bad]="fileError().pan || (submitted() && !files.pan)">
+            <i class="bi" [class.bi-cloud-arrow-up]="!files.pan" [class.bi-check-circle-fill]="files.pan"></i>
+            <span class="drop-text">
+              <strong>{{ files.pan?.name || 'Choose PAN file' }}</strong>
+              <small>PDF / JPG / PNG, max 1 MB</small>
+            </span>
+            <input type="file" hidden [accept]="accept" #panFile (change)="pick('pan', panFile)" />
+          </label>
+          @if (fileError().pan || (submitted() && !files.pan)) { <small class="error-text">{{ fileError().pan || 'Choose the PAN file.' }}</small> }
+        </div>
+      }
+      </div>
+      }
+
+      <div class="section-title"><i class="bi bi-bank"></i> Statutory &amp; Bank</div>
+      <div class="form-grid cols-2">
+        <div class="form-field">
+          <label for="cp-bank_name">Bank Name <span>*</span></label>
+          <div class="input-wrap"><i class="bi bi-bank"></i>
+            <input id="cp-bank_name" name="bank_name" autocomplete="off" [(ngModel)]="model.bank_name" required maxlength="100" placeholder="Bank" #bn="ngModel" [class.is-invalid]="submitted() && bn.invalid" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="cp-account_no">Account No <span>*</span></label>
+          <div class="input-wrap"><i class="bi bi-123"></i>
+            <input id="cp-account_no" name="account_no" autocomplete="off" [(ngModel)]="model.account_no" required maxlength="20" inputmode="numeric" pattern="[0-9]{6,20}" placeholder="Account number" #ac="ngModel" [class.is-invalid]="submitted() && ac.invalid" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="cp-ifsc">IFSC <span>*</span></label>
+          <div class="input-wrap"><i class="bi bi-upc"></i>
+            <input id="cp-ifsc" name="ifsc" autocomplete="off" [(ngModel)]="model.ifsc" required maxlength="11" pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" placeholder="HDFC0001234" #ic="ngModel" [class.is-invalid]="submitted() && ic.invalid" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="cp-uan">UAN (PF)</label>
+          <div class="input-wrap"><i class="bi bi-shield-check"></i>
+            <input id="cp-uan" name="uan" autocomplete="off" [(ngModel)]="model.uan" maxlength="12" placeholder="If you have one" />
+          </div>
+        </div>
+      </div>
+      @if (error()) { <small class="error-text">{{ error() }}</small> }
+    </div>
+
+    <div class="modal-footer-custom">
+      <button type="button" class="cancel-btn" (click)="later()">Later</button>
+      <button type="submit" class="save-btn" [disabled]="saving()"><i class="bi bi-floppy"></i> {{ saving() ? 'Saving...' : 'Save details' }}</button>
+    </div>
+  </form>
+</div>

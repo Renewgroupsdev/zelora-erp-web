@@ -3,13 +3,15 @@ import { PhoneInput } from '../../../../shared/directives/phone-input.directive'
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
 import { ToastService } from '../../../../shared/common-services/toast.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiDataService } from '../../../../core/http/api.service';
 import { ApiRoutesConstants } from '../../../../shared/common-services/api-route-constants';
 import { HrService, NewEmployeeInput } from '../../../../shared/common-services/hr.service';
 import { EMPLOYEE_TYPES, Employee, KYC_ACCEPT, KYC_DOC_TYPES, KYC_MAX_BYTES, KycDocType, KycDocument, REFERRAL_SOURCES, kycNumberLabel, salaryBreakup, structureFromGross } from '../../../../shared/models/hr.model';
+import { DesignationDialog, NewDesignation } from './designation-dialog';
 import { isoDate, uid } from '../../../../shared/utils/format.util';
 
 /** Role slugs never offered as an employee's designation (system logins, not jobs). */
@@ -29,35 +31,36 @@ let designationCache: { name: string; slug?: string }[] | null = null;
   templateUrl: './employee-form.html',
   styleUrl: '../../../../shared/styles/erp-dialog.scss',
   styles: [`
-    .desig-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer;
-      padding:9px 12px 9px 38px;min-height:40px;font:inherit;color:var(--text-primary,#1f2937);background:var(--app-surface-bg,#fff);
-      border:1px solid var(--border-soft-strong,#d1d5db);border-radius:10px;transition:border-color .15s,box-shadow .15s}
-    .desig-trigger:hover{border-color:var(--primary-border-strong,var(--primary,#4f46e5))}
-    .desig-trigger.open,.desig-trigger:focus-visible{outline:none;border-color:var(--primary,#4f46e5);box-shadow:0 0 0 3px var(--primary-soft,rgba(79,70,229,.15))}
+    /* Same box as the dialog's native selects (.input-wrap select in erp-dialog.scss). */
+    .desig-trigger{width:100%;height:35px;display:flex;align-items:center;text-align:left;cursor:pointer;outline:0;padding:0 30px 0 29px;font:inherit;font-size:12px;
+      color:var(--text-dark);background:var(--app-surface-solid);border:1px solid var(--border-soft-strong);border-radius:8px;transition:border-color .15s,box-shadow .15s}
+    .desig-trigger.open,.desig-trigger:focus-visible{border-color:var(--primary-border-strong);box-shadow:0 0 0 3px var(--primary-soft)}
     .desig-trigger.is-invalid{border-color:#dc3545}
-    .desig-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .desig-value.placeholder{color:var(--text-muted,#9ca3af)}
-    .desig-arrow{font-size:.8rem;color:var(--text-muted,#9ca3af);transition:transform .2s}
-    .desig-trigger.open .desig-arrow{transform:rotate(180deg)}
+    .desig-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .desig-value.placeholder{color:var(--text-muted)}
+    .desig-arrow{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:9px;color:var(--text-muted);pointer-events:none;transition:transform .15s}
+    .desig-trigger.open .desig-arrow{transform:translateY(-50%) rotate(180deg)}
+    .pwd-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--text-muted);cursor:pointer;padding:4px 6px;font-size:14px;line-height:1}
+    .input-wrap input[name$="assword"]{padding-right:36px}
     .desig-backdrop{position:fixed;inset:0;z-index:1050}
-    .desig-panel{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:1051;background:var(--app-surface-bg,#fff);
-      border:1px solid var(--border-soft-strong,#e5e7eb);border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18);overflow:hidden;animation:desigIn .12s ease-out}
-    @keyframes desigIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-    .desig-search{position:relative;padding:10px;border-bottom:1px solid var(--border-soft-strong,#eef0f3)}
-    .desig-search>i.bi-search{position:absolute;left:22px;top:50%;transform:translateY(-50%);color:var(--text-muted,#9ca3af)}
-    .desig-search input{width:100%;padding:8px 30px 8px 34px;border:1px solid var(--border-soft-strong,#d1d5db);border-radius:8px;font:inherit;background:transparent;color:inherit}
-    .desig-search input:focus{outline:none;border-color:var(--primary,#4f46e5);box-shadow:0 0 0 3px var(--primary-soft,rgba(79,70,229,.15))}
-    .desig-clear{position:absolute;right:18px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--text-muted,#9ca3af);cursor:pointer;padding:4px}
-    .desig-list{max-height:260px;overflow-y:auto;padding:6px;scrollbar-width:thin}
-    .desig-opt{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:.9rem}
-    .desig-opt.active{background:var(--primary-soft,rgba(79,70,229,.08))}
-    .desig-opt.selected{color:var(--primary,#4f46e5);font-weight:600}
-    .desig-avatar{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:600;
-      background:var(--primary-soft,rgba(79,70,229,.12));color:var(--primary,#4f46e5)}
+    /* Same look as app-search-select (the Role dropdown). */
+    .desig-panel{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:1051;overflow:hidden;border-radius:10px;border:1px solid var(--primary-border-strong,#b7d3ca);
+      background:var(--app-surface-solid,#fff);box-shadow:0 18px 38px -14px rgba(16,40,30,.35),0 2px 6px rgba(16,40,30,.08);animation:desigIn .12s ease-out both}
+    @keyframes desigIn{from{opacity:0;transform:translateY(-4px)}}
+    .desig-search{position:relative;padding:8px;border-bottom:1px solid var(--border-soft-strong,#e3eae7)}
+    .desig-search>i.bi-search{position:absolute;left:18px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--text-muted,#6b7f78);pointer-events:none}
+    .desig-search input{width:100%;height:32px;padding:0 28px;border:1px solid var(--border-soft-strong,#cfd8d5);border-radius:8px;outline:0;background:var(--app-surface-bg,#f6f9f8);color:var(--text-dark,#12302a);font:inherit;font-size:12px}
+    .desig-search input:focus{border-color:var(--primary-border-strong,#7fb5a6);box-shadow:0 0 0 3px var(--primary-soft,rgba(10,108,85,.12));background:var(--app-surface-solid,#fff)}
+    .desig-clear{position:absolute;right:14px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--text-muted,#6b7f78);cursor:pointer;padding:4px}
+    .desig-list{max-height:260px;overflow-y:auto;padding:4px}
+    .desig-opt{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:7px;font-size:12px;cursor:pointer;color:var(--text-dark,#12302a)}
+    .desig-opt.active{background:var(--primary-soft,rgba(10,108,85,.1))}
+    .desig-opt.selected{font-weight:700;color:var(--primary-dark,#0a6c55)}
     .desig-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .desig-check{color:var(--primary,#4f46e5)}
-    .desig-empty{padding:22px 12px;text-align:center;color:var(--text-muted,#9ca3af);font-size:.88rem}
-    .desig-foot{padding:6px 12px;font-size:.75rem;color:var(--text-muted,#9ca3af);border-top:1px solid var(--border-soft-strong,#eef0f3);background:rgba(127,127,127,.04)}
+    .desig-check{font-size:14px;color:var(--primary,#0a6c55)}
+    .desig-empty{padding:14px 10px;text-align:center;font-size:12px;color:var(--text-muted,#6b7f78)}
+    .desig-add{display:flex;align-items:center;gap:8px;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--border-soft-strong,#e3eae7);background:none;color:var(--primary);font:inherit;font-size:12px;font-weight:700;text-align:left;cursor:pointer}
+    .desig-add:hover{background:var(--primary-soft)}
   `],
 })
 export class EmployeeForm implements OnInit {
@@ -94,8 +97,15 @@ export class EmployeeForm implements OnInit {
     { label: 'Salary Structure', icon: 'bi-cash-stack' },
   ];
   readonly step = signal(0);
+  /** While adding, the HR role does not enter KYC / Statutory & Bank: the employee does. Editing opens every step. */
+  private readonly hrRole = (inject(AuthService).currentUser() as any)?.role?.slug === 'hr';
+  stepOff(index: number): boolean {
+    return this.hrRole && !this.isEdit && (index === 2 || index === 3);
+  }
   password = '';
   confirmPassword = '';
+  showPassword = false;
+  showConfirm = false;
 
   model: NewEmployeeInput = this.data.employee
     ? structuredClone((({ id, empCode, status, ...rest }) => rest)(this.data.employee))
@@ -142,6 +152,24 @@ export class EmployeeForm implements OnInit {
     else return;
     setTimeout(() => this.scrollActive());
   }
+  // ---- Add a designation from the dropdown (HR: add-designation) ----
+  readonly canAddDesig = inject(AuthService).hasActionAccess('add-designation');
+  private readonly dialog = inject(MatDialog);
+  /** Opens the Add Designation popup (the search text, when new, is filled in) and selects what was saved. */
+  addDesig(): void {
+    const typed = this.desigQuery().trim();
+    const name = this.roles().some(r => r.toLowerCase() === typed.toLowerCase()) ? '' : typed;
+    this.closeDesig();
+    this.dialog.open(DesignationDialog, { data: { name }, width: '460px', maxWidth: '96vw' }).afterClosed().subscribe((role?: NewDesignation) => {
+      if (!role) return;
+      designationCache = [role, ...(designationCache ?? [])];
+      this.roles.set([role.name, ...this.roles()]);
+      if (/telecaller/i.test(role.name)) this.telecallerRoles.set([...this.telecallerRoles(), role.name]);
+      this.pickDesig(role.name);
+      this.toast.success('Designation added.');
+    });
+  }
+
   readonly roles = signal<string[]>([]);
   /** True until the first role list is in (the dropdown says "Loading…" meanwhile). */
   readonly rolesLoading = signal(true);
@@ -492,18 +520,19 @@ export class EmployeeForm implements OnInit {
   }
 
   goTo(index: number): void {
+    if (this.stepOff(index)) return;
     this.step.set(index);
   }
 
   back(): void {
-    this.step.update(s => Math.max(0, s - 1));
+    this.step.update(s => { let i = Math.max(0, s - 1); while (this.stepOff(i)) i--; return i; });
   }
 
   next(form: NgForm): void {
     this.submitted.set(true);
     if (!this.stepValid(form, this.step())) return;
     this.submitted.set(false);
-    this.step.update(s => Math.min(this.steps.length - 1, s + 1));
+    this.step.update(s => { let i = Math.min(this.steps.length - 1, s + 1); while (this.stepOff(i)) i++; return i; });
   }
 
   save(form: NgForm): void {
@@ -526,7 +555,9 @@ export class EmployeeForm implements OnInit {
         this.toast.success(this.isEdit ? 'Employee updated successfully' : 'Employee added successfully');
       },
       error: (err: any) => {
-        const firstError = err?.error?.errors ? (Object.values(err.error.errors)[0] as string[])?.[0] : null;
+        // Field errors are lists; anything else (a debug string) is not shown.
+        const list = Object.values(err?.error?.errors ?? {})[0];
+        const firstError = Array.isArray(list) ? list[0] : null;
         this.toast.error(firstError || err?.error?.message || 'Failed to save employee. Please try again.');
       },
     });

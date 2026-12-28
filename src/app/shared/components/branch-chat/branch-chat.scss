@@ -647,6 +647,12 @@
   }
 }
 
+.member.online {
+  background: color-mix(in srgb, #22c47a 12%, var(--app-surface-solid));
+  outline: 1px solid color-mix(in srgb, #22c47a 45%, transparent);
+  outline-offset: -1px;
+}
+
 .member.pinned {
   box-shadow: inset 3px 0 0 var(--status-green-text);
 }

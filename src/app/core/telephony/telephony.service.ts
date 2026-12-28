@@ -261,11 +261,11 @@ export class TelephonyService {
     }
 
     // Poll interval follows the socket: 30 s heartbeat while live, 3 s while down. timer(0, ...) also re-reads at
-    // once whenever the socket (re)connects, so nothing missed during a drop stays stale.
+    // once whenever the socket (re)connects, so nothing missed during a drop stays stale. SOCKET_ONLY does not apply
+    // here: without this read a ringing / transferred call shows only after a reload, and the heartbeat is what keeps a
+    // telecaller "available" for transfers (telephony.presence_timeout).
     this.poll = merge(
-      SOCKET_ONLY
-        ? this.socketLive$.pipe(switchMap(live => (live ? of(0) : EMPTY)), startWith(0)) // once now + once per (re)connect
-        : this.socketLive$.pipe(switchMap(live => timer(0, live ? LIVE_HEARTBEAT_MS : POLL_MS))),
+      this.socketLive$.pipe(switchMap(live => timer(0, live ? LIVE_HEARTBEAT_MS : POLL_MS))),
       this.stateKick$.pipe(auditTime(150)),
     )
       .pipe(exhaustMap(() => this.fetchState()))

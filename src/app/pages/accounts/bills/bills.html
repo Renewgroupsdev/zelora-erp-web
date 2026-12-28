@@ -51,7 +51,7 @@
       [sortDirection]="sortDirection"
       (pageChange)="onPageChange($event)"
       (sortChange)="onSortChange($event)"
-      (quickActionClick)="open($event.row)"
+      (quickActionClick)="open($event.row, $event.action)"
       (profileClick)="open($event)"
     ></app-common-table-card>
   </div>

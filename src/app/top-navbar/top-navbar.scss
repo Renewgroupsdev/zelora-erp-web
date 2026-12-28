@@ -359,7 +359,15 @@
   cursor: pointer;
 }
 
-.profile-block:hover {
+.profile-block {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+
+.profile-block:hover,
+.profile-block.active {
   background: var(--primary-soft);
 }
 

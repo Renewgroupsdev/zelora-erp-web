@@ -147,7 +147,7 @@
         <div class="members">
           <p class="privacy"><i class="bi bi-shield-lock"></i> {{ unit.type === 'all' ? 'Staff of every branch and franchise who may open the common chat.' : 'Staff of ' + unit.name + '. Other branches cannot open this group.' }}</p>
           @for (m of memberList(); track m.id) {
-            <div class="member" [class.pinned]="m.is_pinned">
+            <div class="member" [class.pinned]="m.is_pinned" [class.online]="m.online">
               <span class="avatar" [class.head]="m.is_head">{{ initials(m.name) }}<i class="presence" [class.on]="m.online"></i></span>
               <div>
                 <strong>{{ m.name }} @if (m.id === chat.myId()) { <small>(you)</small> }</strong>

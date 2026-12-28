@@ -147,6 +147,13 @@ export class AuthService {
     return actionLabel(this.permissions(), actionSlug) || fallback;
   }
 
+  /** The employee gave the KYC and bank details HR left to them. */
+  profileCompleted(): void {
+    const user = { ...this.currentUser(), profile_pending: false } as AuthUser;
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+    this.currentUser.set(user);
+  }
+
   /** The temporary password was replaced. */
   passwordChanged(): void {
     const user = { ...this.currentUser(), must_change_password: false } as AuthUser;

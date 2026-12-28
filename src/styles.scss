@@ -1083,6 +1083,18 @@ img, video {
 }
 
 
+/* ---- Date filter bar (Day Book / Cash Book / Sales Register). Global: the visible date box is created at runtime by the date-field enhancer. ---- */
+.date-range { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid var(--primary-border-strong); border-radius: 10px;
+  background: var(--app-surface-solid); box-shadow: 0 2px 8px var(--primary-shadow); color: var(--text-muted); font-size: 12px; }
+.date-range:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.date-range > i { color: var(--primary-dark); }
+.date-range label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.date-range input.ndp-input, .date-range input.ndp-input.ndp-solo { width: 112px; min-height: 0; height: 28px; padding: 0 28px 0 6px !important; border: 0; border-radius: 6px;
+  background-color: transparent; background-image: none !important; color: var(--text-dark); font: 600 13px var(--font-family-base); outline: 0; box-shadow: none; }
+.date-range input.ndp-input:hover { background-color: var(--primary-soft); }
+.date-range button { width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 6px; background: var(--primary-soft); color: var(--primary-dark); cursor: pointer; }
+.date-range button:disabled { opacity: .4; cursor: not-allowed; }
+
 /* ---- Date fields (every <input type="date"> becomes dd-mm-yyyy + this calendar; see shared/utils/date-field-enhancer.ts) ---- */
 input.ndp-native { display: none !important; }
 input.ndp-input {

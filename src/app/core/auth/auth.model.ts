@@ -11,6 +11,8 @@ export interface AuthUserRole {
 export interface AuthUser {
   id: number;
   /** An admin issued a temporary password: it must be replaced before going on. */
+  profile_pending?: boolean;
+  profile_due_at?: string | null;
   must_change_password?: boolean;
   name: string;
   email: string;

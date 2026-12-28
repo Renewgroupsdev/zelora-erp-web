@@ -9,7 +9,7 @@ import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { TableColumn, TableRow } from '../../../shared/models/common-components.model';
 import { CASH_GROUPS, Voucher, voucherAmount } from '../../../shared/models/accounts.model';
 import { downloadExcel } from '../../../shared/utils/export.util';
-import { addDays, displayDate, inr, isoDate } from '../../../shared/utils/format.util';
+import { addDays, displayDate, inr, isoDate, quickPeriods } from '../../../shared/utils/format.util';
 import { AccountsListBase } from '../accounts-list-base';
 import { BillForm } from '../bills/bill-form/bill-form';
 import { VoucherForm } from '../vouchers/voucher-form/voucher-form';
@@ -52,6 +52,7 @@ const HISTORY_COLUMNS: TableColumn[] = [
 export class DayBook extends AccountsListBase {
   protected readonly noun = 'entries';
   readonly today = isoDate();
+  readonly periods = quickPeriods(this.today);
   readonly date = signal(this.today);
   readonly view = signal<'day' | 'history' | 'sales'>('day');
   readonly histFrom = signal(addDays(this.today, -29));

@@ -4,6 +4,7 @@ import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, un
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import Swal from 'sweetalert2';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { AccountsService } from '../../../../shared/common-services/accounts.service';
 import { RecordHistory } from '../../../../shared/components/record-history/record-history';
 import { PageLoader } from '../../../../shared/components/page-loader/page-loader';
@@ -22,7 +23,8 @@ import { amountInWords, displayDate, isoDate } from '../../../../shared/utils/fo
 })
 export class BillView {
   private readonly dialogRef = inject(MatDialogRef<BillView>);
-  private readonly data = inject<{ billId: string }>(MAT_DIALOG_DATA);
+  private readonly data = inject<{ billId: string; convert?: boolean }>(MAT_DIALOG_DATA);
+  private readonly auth = inject(AuthService);
   readonly acc = inject(AccountsService);
   private readonly api = inject(ApiDataService);
   private readonly toast = inject(ToastService);
@@ -66,6 +68,11 @@ export class BillView {
       // Preview unavailable (no download-bill-pdf permission, server error): the on-screen sheet below stays visible.
       error: () => { this.pdfUrl.set(null); this.pdfLoading.set(false); },
     });
+  }
+
+  constructor() {
+    // "Convert to Final Bill" picked on the Bills list: ask straight away.
+    if (this.data.convert) setTimeout(() => void this.convert());
   }
 
   readonly line = lineAmount;
@@ -114,7 +121,7 @@ export class BillView {
   }
 
   async convert(): Promise<void> {
-    const ok = await Swal.fire({ icon: 'question', title: 'Convert to Service Bill?', text: `Creates a tax invoice dated today for ₹${this.totals().grandTotal.toLocaleString('en-IN')} and posts it to accounts.`, showCancelButton: true, confirmButtonText: 'Convert', confirmButtonColor: '#6C63FF' });
+    const ok = await Swal.fire({ icon: 'question', title: 'Convert to Final Bill?', text: `Creates the tax invoice dated today for ₹${this.totals().grandTotal.toLocaleString('en-IN')} and posts it to the Sales Register. You can record the payment next.`, showCancelButton: true, confirmButtonText: 'Convert', confirmButtonColor: '#6C63FF' });
     if (!ok.isConfirmed) return;
     const result = await this.acc.convertProforma(this.billId());
     if (typeof result === 'string') {
@@ -122,6 +129,8 @@ export class BillView {
       return;
     }
     this.billId.set(result.id);
+    // The payment is what moves the Day Book and Cash Book; closing the prompt leaves the bill Unpaid.
+    if (this.auth.hasActionAccess('record-bill-payment')) await this.collect();
   }
 
   async collect(): Promise<void> {

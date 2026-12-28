@@ -16,7 +16,7 @@
       <ol class="emp-stepper" aria-label="Employee form steps">
         @for (s of steps; track s.label; let i = $index) {
           <li [class.done]="i < step()" [class.current]="i === step()">
-            <button type="button" class="step-btn" [disabled]="!isEdit && i > step()" [attr.aria-current]="i === step() ? 'step' : null" (click)="goTo(i)">
+            <button type="button" class="step-btn" [disabled]="stepOff(i) || (!isEdit && i > step())" [title]="stepOff(i) ? 'The employee fills this at first sign-in' : ''" [attr.aria-current]="i === step() ? 'step' : null" (click)="goTo(i)">
               <span class="dot"><i class="bi" [class]="i < step() ? 'bi-check-lg' : s.icon"></i></span>
               <small>{{ s.label }}</small>
             </button>
@@ -113,7 +113,8 @@
         <div class="form-field">
           <label for="em-pwd">New Password @if (!isEdit) { <span>*</span> }</label>
           <div class="input-wrap"><i class="bi bi-lock"></i>
-            <input id="em-pwd" type="password" name="password" autocomplete="new-password" [required]="!isEdit" minlength="6" maxlength="64" [(ngModel)]="password" #pwd="ngModel" [class.is-invalid]="submitted() && pwd.invalid" [placeholder]="isEdit ? 'Leave blank to keep current' : 'Minimum 6 characters'" />
+            <input id="em-pwd" [type]="showPassword ? 'text' : 'password'" name="password" autocomplete="new-password" [required]="!isEdit" minlength="6" maxlength="64" [(ngModel)]="password" #pwd="ngModel" [class.is-invalid]="submitted() && pwd.invalid" [placeholder]="isEdit ? 'Leave blank to keep current' : 'Minimum 6 characters'" />
+            <button type="button" class="pwd-eye" (click)="showPassword = !showPassword" [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'" [attr.aria-pressed]="showPassword"><i class="bi" [class.bi-eye]="!showPassword" [class.bi-eye-slash]="showPassword"></i></button>
           </div>
           @if (submitted() && pwd.errors?.['required']) { <small class="error-text">Password is required.</small> }
           @else if (submitted() && pwd.errors?.['minlength']) { <small class="error-text">Use at least 6 characters.</small> }
@@ -121,7 +122,8 @@
         <div class="form-field">
           <label for="em-cpwd">Confirm Password @if (!isEdit) { <span>*</span> }</label>
           <div class="input-wrap"><i class="bi bi-lock-fill"></i>
-            <input id="em-cpwd" type="password" name="confirmPassword" autocomplete="new-password" [required]="!isEdit || !!password" maxlength="64" [(ngModel)]="confirmPassword" #cpwd="ngModel" [class.is-invalid]="submitted() && (cpwd.invalid || passwordMismatch())" placeholder="Re-enter password" />
+            <input id="em-cpwd" [type]="showConfirm ? 'text' : 'password'" name="confirmPassword" autocomplete="new-password" [required]="!isEdit || !!password" maxlength="64" [(ngModel)]="confirmPassword" #cpwd="ngModel" [class.is-invalid]="submitted() && (cpwd.invalid || passwordMismatch())" placeholder="Re-enter password" />
+            <button type="button" class="pwd-eye" (click)="showConfirm = !showConfirm" [attr.aria-label]="showConfirm ? 'Hide confirm password' : 'Show confirm password'" [attr.aria-pressed]="showConfirm"><i class="bi" [class.bi-eye]="!showConfirm" [class.bi-eye-slash]="showConfirm"></i></button>
           </div>
           @if (submitted() && cpwd.errors?.['required']) { <small class="error-text">Confirm the password.</small> }
           @else if (submitted() && passwordMismatch()) { <small class="error-text">Passwords do not match.</small> }
@@ -149,7 +151,6 @@
                 <div class="desig-list">
                   @for (r of filteredRoles(); track r; let i = $index) {
                     <div class="desig-opt" role="option" [class.selected]="r === model.designation" [class.active]="i === desigActive()" [attr.aria-selected]="r === model.designation" (mouseenter)="desigActive.set(i)" (click)="pickDesig(r)">
-                      <span class="desig-avatar">{{ r.charAt(0).toUpperCase() }}</span>
                       <span class="desig-name">{{ r }}</span>
                       @if (r === model.designation) { <i class="bi bi-check2 desig-check"></i> }
                     </div>
@@ -157,7 +158,9 @@
                     <div class="desig-empty">No designation matches "{{ desigQuery() }}"</div>
                   }
                 </div>
-                <div class="desig-foot">{{ filteredRoles().length }} of {{ roles().length }} designations</div>
+                @if (canAddDesig) {
+                  <button type="button" class="desig-add" (click)="addDesig()"><i class="bi bi-plus-circle"></i> Add designation</button>
+                }
               </div>
             }
           </div>

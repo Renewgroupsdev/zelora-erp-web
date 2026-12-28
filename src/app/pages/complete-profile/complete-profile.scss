@@ -1,0 +1,26 @@
+/* File picker tile; the rest of the popup is erp-dialog.scss. */
+.form-field label.drop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 35px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px dashed var(--border-soft-strong, #cfd8d5);
+  border-radius: 8px;
+  cursor: pointer;
+
+  > i { font-size: 17px; color: var(--primary, #0a6c55); }
+  &:hover { border-color: var(--primary, #0a6c55); background: var(--primary-soft, rgba(10, 108, 85, .08)); }
+  &.chosen { border-style: solid; border-color: #22c47a; }
+  &.chosen > i { color: #22c47a; }
+  &.bad { border-color: #dc3545; }
+}
+.drop-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+
+  strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11.5px; }
+  small { font-size: 9.5px; font-weight: 500; color: var(--text-muted, #6b7f78); }
+}
