@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
-import { downloadExcel, escapeHtml, fileStamp, printDocument, saveBlob } from '../../shared/utils/export.util';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { fileStamp, saveBlob } from '../../shared/utils/export.util';
 import { BranchOptionsService } from '../../shared/common-services/branch-options.service';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { Sort, SortDirection } from '@angular/material/sort';
@@ -360,57 +360,18 @@ export class Followups implements OnInit, OnDestroy {
     return this.auth.hasActionAccess(slug);
   }
 
-  exportMenuOpen = false;
-
-  readonly exportOptions: { format: ExportFormat; label: string; icon: string }[] = [
-    { format: 'csv', label: 'CSV', icon: 'bi-filetype-csv' },
-    { format: 'xlsx', label: 'Excel', icon: 'bi-filetype-xlsx' },
-    { format: 'pdf', label: 'PDF', icon: 'bi-filetype-pdf' },
-  ];
-
-  @HostListener('document:click')
-  closeExportMenu(): void {
-    this.exportMenuOpen = false;
-  }
-
-  /** Exports every follow-up matching the current search / filters (not just the visible page). */
+  /** Excel / PDF of every follow-up matching the current search / filters (not just the visible page), built by the API. */
   onExport(format: ExportFormat): void {
-    this.exportMenuOpen = false;
-    const rows = this.getSortedRows(this.getFilteredRows());
-    if (!rows.length) {
+    const ids = this.getSortedRows(this.getFilteredRows()).map(r => r['id']);
+    if (!ids.length) {
       this.toast.warning('No follow-ups to export.');
       return;
     }
 
-    const columns = this.columns
-      .filter(c => c.type !== 'quickActions' && c.type !== 'rowActions' && c.type !== 'action')
-      .map(c => ({ header: c.header, key: c.key }));
-
-    const cellText = (row: TableRow, key: string): string | number => {
-      const cell = row[key] as unknown;
-      if (Array.isArray(cell)) return cell.map((c: { name?: string }) => c?.name ?? '').filter(Boolean).join(', ');
-      if (cell && typeof cell === 'object' && 'name' in cell) {
-        const lead = cell as { name: string; subtitle?: string };
-        return lead.subtitle ? `${lead.name} (${lead.subtitle})` : lead.name;
-      }
-      return typeof cell === 'number' ? cell : String(cell ?? '');
-    };
-    const data = rows.map(r => Object.fromEntries(columns.map(c => [c.key, cellText(r, c.key)])));
-
-    const title = 'Follow-Ups';
-    const file = `follow-ups-${fileStamp()}`;
-
-    if (format === 'xlsx') {
-      downloadExcel(file, [{ name: title, columns, rows: data }]);
-    } else if (format === 'csv') {
-      const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const lines = [columns.map(c => esc(c.header)).join(','), ...data.map(r => columns.map(c => esc(r[c.key])).join(','))];
-      saveBlob(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `${file}.csv`);
-    } else {
-      const head = columns.map(c => `<th>${escapeHtml(c.header)}</th>`).join('');
-      const body = data.map(r => `<tr>${columns.map(c => `<td>${escapeHtml(r[c.key])}</td>`).join('')}</tr>`).join('');
-      printDocument(title, `<div class="doc-head"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(fileStamp())}</p></div><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`);
-    }
+    this.apiDataService.GET_BLOB(`${ApiRoutesConstants.LEAD_FOLLOWUPS_EXPORT}?format=${format}&ids=${ids.join(',')}`).subscribe({
+      next: (blob: Blob) => saveBlob(blob, `followups_${fileStamp()}.${format}`),
+      error: () => this.toast.error('Failed to export follow-ups. Please try again.'),
+    });
   }
 
   get recordCountText(): string {

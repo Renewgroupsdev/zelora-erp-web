@@ -27,7 +27,9 @@
     (searchChange)="onSearch($event)"
     (filterClick)="onFilterClick($event)"
     (filtersChange)="onFiltersChange($event)"
-    [showExport]="false"
+    [showExport]="can('export-follow-ups')"
+    [exportFormats]="['xlsx', 'pdf']"
+    (exportClick)="onExport($event)"
   ></app-common-filter-card>
 
   <div class="lead-type-tabs" role="group" aria-label="Follow-up status">
@@ -59,23 +61,6 @@
       (quickActionClick)="onQuickAction($event)"
       (profileClick)="viewLead($event)"
     >
-      @if (can('export-follow-ups')) {
-        <div tableActions class="export-wrapper">
-          <button type="button" class="export-btn" [class.active]="exportMenuOpen" (click)="exportMenuOpen = !exportMenuOpen; $event.stopPropagation()">
-            Export <i class="bi bi-box-arrow-down"></i>
-          </button>
-          @if (exportMenuOpen) {
-            <div class="export-menu" (click)="$event.stopPropagation()">
-              <div class="export-menu-title">Export as</div>
-              @for (option of exportOptions; track option.format) {
-                <button type="button" class="export-option" (click)="onExport(option.format)">
-                  <i class="bi" [ngClass]="option.icon"></i> {{ option.label }}
-                </button>
-              }
-            </div>
-          }
-        </div>
-      }
     </app-common-table-card>
   </div>
 

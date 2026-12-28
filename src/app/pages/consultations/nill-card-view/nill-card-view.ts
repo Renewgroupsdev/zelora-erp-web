@@ -6,7 +6,7 @@ import { ApiDataService } from '../../../core/http/api.service';
 import { ApiRoutesConstants } from '../../../shared/common-services/api-route-constants';
 import { RecordHistory } from '../../../shared/components/record-history/record-history';
 import { PageLoader } from '../../../shared/components/page-loader/page-loader';
-import { FlowAppointmentRecord, inr } from '../../../shared/models/appointment-flow.model';
+import { FlowAppointmentRecord, inr, visitDoneLabel } from '../../../shared/models/appointment-flow.model';
 
 /**
  * Nill Card -> View: a consultation where the customer did not take the treatment and only paid the consultation fee.
@@ -25,6 +25,7 @@ export class NillCardView implements OnInit {
   private readonly data = inject<{ appointmentId: number }>(MAT_DIALOG_DATA);
 
   readonly inr = inr;
+  readonly doneLabel = visitDoneLabel;
   readonly Number = Number;
   readonly loading = signal(true);
   readonly error = signal('');

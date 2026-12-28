@@ -21,7 +21,7 @@ import { ApiDataService } from '../../core/http/api.service';
 import { ApiRoutesConstants } from '../../shared/common-services/api-route-constants';
 import { AuthService } from '../../core/auth/auth.service';
 import { TelephonyService } from '../../core/telephony/telephony.service';
-import { FlowAppointmentRecord, inr, statusLabel, treatmentNames } from '../../shared/models/appointment-flow.model';
+import { FlowAppointmentRecord, inr, statusLabel, visitDoneLabel, treatmentNames } from '../../shared/models/appointment-flow.model';
 import { AppointmentWizard } from '../appointment-page/appointment-wizard/appointment-wizard';
 import { NillCardView } from './nill-card-view/nill-card-view';
 import { displayDateTime } from '../../shared/utils/format.util';
@@ -60,6 +60,7 @@ export class Consultations implements OnInit {
   columns: TableColumn[] = [
     { key: 'lead', header: 'Customer', type: 'lead' },
     { key: 'contact', header: 'Contact', type: 'text' },
+    { key: 'source', header: 'Source', type: 'text' },
     { key: 'service', header: 'Treatment', type: 'text' },
     { key: 'branch', header: 'Branch', type: 'branch' },
     { key: 'schedule', header: 'Last visit', type: 'text' },
@@ -254,11 +255,12 @@ export class Consultations implements OnInit {
       id: a.id,
       lead: { name: a.name, subtitle: a.customer?.customer_code ?? `AP-${String(a.id).padStart(5, '0')}` },
       contact: a.mobile_no,
+      source: a.source_name || '-',
       service: treatmentNames(a) ?? (a.category ? `${a.category} consultation` : 'Consultation'),
       branch: a.branch_name ?? a.branch?.name ?? '',
       schedule: `${this.displayDate(a.appointment_date)}, ${this.displayTime(a.appointment_time)}`,
       scheduleSort: `${a.appointment_date} ${a.appointment_time ?? ''}`,
-      status: statusLabel(a.status),
+      status: feeOnly ? visitDoneLabel(a.type) : statusLabel(a.status),
       // Consultation Only: the fee collected (the treatment quoted is in the view).
       total: free ? 'Free' : feeOnly ? inr(a.consultation_fee) : Number(a.total_amount) ? inr(a.total_amount) : '-',
       totalSort: feeOnly ? Number(a.consultation_fee) : Number(a.total_amount),

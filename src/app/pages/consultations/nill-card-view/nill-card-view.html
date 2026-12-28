@@ -7,7 +7,7 @@
       <div class="title-content">
         <h2>
           {{ a?.name ?? 'Nill Card' }}
-          @if (a) { <span class="pill blue">Consultation only</span> }
+          @if (a) { <span class="pill blue">{{ doneLabel(a.type) }}</span> }
         </h2>
         @if (a) { <p>{{ code() }} · {{ a.mobile_no }} · {{ a.branch_name || a.branch?.name || '-' }}</p> }
       </div>
@@ -53,7 +53,7 @@
         <div><small>Email</small><strong>{{ a.email || '-' }}</strong></div>
         <div><small>Gender / Age</small><strong>{{ a.gender || '-' }}{{ a.age ? ' · ' + a.age + ' yrs' : '' }}</strong></div>
         <div><small>Service category</small><strong>{{ a.category || '-' }}</strong></div>
-        <div><small>Heard from</small><strong>{{ a.heard_from || '-' }}</strong></div>
+        <div><small>Source</small><strong>{{ a.source_name || '-' }}</strong></div>
         <div><small>Branch</small><strong>{{ a.branch_name || a.branch?.name || '-' }}</strong></div>
         <div><small>Counselor</small><strong>{{ a.counselor?.name || '-' }}</strong></div>
         <div><small>Location</small><strong>{{ a.location || '-' }}{{ a.pincode ? ' - ' + a.pincode : '' }}</strong></div>

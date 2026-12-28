@@ -7,6 +7,11 @@ export function statusLabel(status: string | null | undefined): string {
   return status === 'In Consultation' ? 'Consultation' : status ?? '';
 }
 
+/** Nill Card wording of a finished consultation-only visit: the visit is done, only the treatment was not taken. */
+export function visitDoneLabel(type: string | null | undefined): string {
+  return type === 'walk-in' ? 'Walk-in Completed' : 'Visit Completed';
+}
+
 /** treatment = the customer takes the treatment; consultation = only the consultation fee is paid. */
 export type PaymentType = 'treatment' | 'consultation';
 export type FlowCategory = 'Hair' | 'Skin';
@@ -139,6 +144,10 @@ export interface FlowAppointmentRecord {
   /** Service category name picked in the consultation form (Hair, Skin, Combo, Slimming ...). */
   category: string | null;
   heard_from: string | null;
+  /** How the visit was booked: 'walk-in' or from a lead. */
+  type?: string | null;
+  /** The lead's source (Walk-in, Nill Card, WhatsApp ...). */
+  source_name?: string | null;
   appointment_date: string;
   appointment_time: string;
   photo_url?: string | null;
@@ -202,7 +211,7 @@ export interface FlowAppointmentRecord {
   /** Every treatment of the customer, newest first (earlier ones are view only). */
   treatment_history?: TreatmentHistory[];
   documents?: FlowDocument[];
-  lead?: { source?: { source_name: string } | null; service_category?: { name: string } | null } | null;
+  lead?: { source_name?: string | null; source?: { source_name: string } | null; service_category?: { name: string } | null } | null;
   sms_sent?: boolean;
 }
 

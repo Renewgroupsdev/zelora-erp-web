@@ -36,7 +36,7 @@ const STATUS_MAP: Record<string, 'green' | 'orange' | 'red' | 'gray' | 'blue'> =
   // Accounts
   unpaid: 'red', 'partially paid': 'orange', sent: 'blue',
   // Appointments
-  'in consultation': 'orange', consultation: 'orange', 'awaiting terms': 'orange', invoiced: 'blue', 'consultation only': 'gray', 'consultation fee': 'blue', 'free consultation': 'green',
+  'in consultation': 'orange', consultation: 'orange', 'awaiting terms': 'orange', invoiced: 'blue', 'consultation only': 'gray', 'walk-in completed': 'green', 'visit completed': 'green', 'consultation fee': 'blue', 'free consultation': 'green',
   receipt: 'green', payment: 'red', sales: 'blue', purchase: 'orange', contra: 'gray', journal: 'gray',
   // Leads / follow-ups
   'new lead': 'blue', lead: 'gray', valid: 'green', invalid: 'red', customer: 'green', schedule: 'blue', appointment: 'blue',
