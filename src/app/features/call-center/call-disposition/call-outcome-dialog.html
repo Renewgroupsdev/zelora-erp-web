@@ -111,18 +111,23 @@
             @if (errors()['follow_up_time']) { <span class="field-error">{{ errors()['follow_up_time'] }}</span> }
           </label>
         </div>
-        @if (action() === 'follow_up') {
-          <div class="segmented" role="radiogroup" aria-label="Lead temperature">
-            @for (t of followUpTypes; track t.value) {
-              <button type="button" role="radio" [attr.aria-checked]="followUpType === t.value"
-                      [class.selected]="followUpType === t.value" [class]="'temp-' + t.value" (click)="followUpType = t.value">
-                {{ t.label }}
-              </button>
-            }
-          </div>
-        }
+        @if (showTemperature()) { <ng-container *ngTemplateOutlet="temperature" /> }
       </section>
     }
+
+    <!-- Not Interested has no follow-up section of its own -->
+    @if (selectedCode() === 'not_interested') { <ng-container *ngTemplateOutlet="temperature" /> }
+
+    <ng-template #temperature>
+      <div class="segmented" role="radiogroup" aria-label="Lead temperature">
+        @for (t of followUpTypes; track t.value) {
+          <button type="button" role="radio" [attr.aria-checked]="followUpType === t.value"
+                  [class.selected]="followUpType === t.value" [class]="'temp-' + t.value" (click)="followUpType = t.value">
+            {{ t.label }}
+          </button>
+        }
+      </div>
+    </ng-template>
 
     @if (action() === 'appointment') {
       <section class="section">
@@ -203,7 +208,7 @@
       <p class="hint"><i class="bi bi-info-circle"></i> The lead will be marked <strong>Invalid</strong>, unassigned and returned to Lead Management.</p>
     }
 
-    <label class="notes">Notes @if (selected()?.requires_note) { <span class="req">*</span> }
+    <label class="notes"><span>Notes <span class="req">*</span></span>
       <textarea [(ngModel)]="notes" rows="3" maxlength="5000" placeholder="Summary of the conversation"></textarea>
       @if (errors()['notes']) { <span class="field-error">{{ errors()['notes'] }}</span> }
     </label>

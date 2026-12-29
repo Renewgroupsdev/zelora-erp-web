@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import Swal from 'sweetalert2';
 import { saveBlob } from '../../shared/utils/export.util';
-import { MailAccount, MailFolder, MailMessage, MailPage, MailService, MailSummary, mailError } from './mail.service';
+import { MailAccount, MailFolder, MailLabel, MailLabels, MailMessage, MailPage, MailService, MailSummary, mailError } from './mail.service';
 import { Draft, draftFrom, emptyDraft, mailDocument, splitAddresses, who } from './mail.util';
 
 const MAX_FILES = 5;
@@ -24,15 +24,25 @@ export class Mail implements OnInit {
   private readonly router = inject(Router);
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('frame');
 
-  readonly folders: { key: MailFolder; label: string; icon: string }[] = [
+  /** Gmail's sidebar order. `more`: shown after "More"; `gmail`: only for a Google sign-in mailbox. */
+  private readonly folders: { key: MailFolder; label: string; icon: string; more?: boolean; gmail?: boolean }[] = [
     { key: 'inbox', label: 'Inbox', icon: 'bi-inbox' },
     { key: 'starred', label: 'Starred', icon: 'bi-star' },
+    { key: 'snoozed', label: 'Snoozed', icon: 'bi-clock', gmail: true },
     { key: 'sent', label: 'Sent', icon: 'bi-send' },
     { key: 'drafts', label: 'Drafts', icon: 'bi-file-earmark' },
-    { key: 'all', label: 'All Mail', icon: 'bi-envelope' },
-    { key: 'spam', label: 'Spam', icon: 'bi-exclamation-octagon' },
-    { key: 'trash', label: 'Trash', icon: 'bi-trash3' },
+    { key: 'purchases', label: 'Purchases', icon: 'bi-bag', gmail: true },
+    { key: 'important', label: 'Important', icon: 'bi-tag', more: true, gmail: true },
+    { key: 'scheduled', label: 'Scheduled', icon: 'bi-calendar-check', more: true, gmail: true },
+    { key: 'all', label: 'All Mail', icon: 'bi-envelope', more: true },
+    { key: 'spam', label: 'Spam', icon: 'bi-exclamation-octagon', more: true },
+    { key: 'trash', label: 'Trash', icon: 'bi-trash3', more: true },
   ];
+  readonly more = signal(false);
+  readonly labels = signal<MailLabel[]>([]);
+  readonly counts = signal<MailLabels['counts']>({ drafts: 0, spam: 0 });
+  /** "Manage labels": each label shows rename and delete. */
+  readonly managing = signal(false);
   readonly who = who;
   readonly unread = this.api.unread;
 
@@ -96,6 +106,80 @@ export class Mail implements OnInit {
       mark(!starred);
       this.error.set(mailError(e));
     }
+  }
+
+  visibleFolders() {
+    const gmail = !!this.account()?.gmail;
+    return this.folders.filter(f => (gmail || !f.gmail) && (!f.more || this.more() || f.key === this.folder()));
+  }
+
+  count(folder: MailFolder): number {
+    if (folder === 'inbox') return this.unread();
+    return folder === 'drafts' || folder === 'spam' ? this.counts()[folder] : 0;
+  }
+
+  private async loadLabels(): Promise<void> {
+    if (!this.account()?.gmail) return;
+    try {
+      const { labels, counts } = await this.api.labels();
+      this.labels.set(labels);
+      this.counts.set(counts);
+    } catch (e) {
+      this.error.set(mailError(e));
+    }
+  }
+
+  /** Creates a label, or renames the one given. */
+  async editLabel(label?: MailLabel): Promise<void> {
+    const { value } = await Swal.fire({
+      title: label ? 'Rename label' : 'New label', input: 'text', inputValue: label?.name ?? '', inputAttributes: { maxlength: '100' },
+      showCancelButton: true, confirmButtonText: label ? 'Rename' : 'Create',
+      inputValidator: v => (v.trim() ? null : 'Enter a label name.'),
+    });
+    if (!value) return;
+    try {
+      await (label ? this.api.renameLabel(label.id, value.trim()) : this.api.createLabel(value.trim()));
+      await this.loadLabels();
+    } catch (e) {
+      this.error.set(mailError(e));
+    }
+  }
+
+  async deleteLabel(label: MailLabel): Promise<void> {
+    const ok = await Swal.fire({
+      icon: 'warning', title: `Delete label "${label.name}"?`, text: 'Mails with this label are not deleted.',
+      showCancelButton: true, confirmButtonText: 'Delete',
+    });
+    if (!ok.isConfirmed) return;
+    try {
+      await this.api.deleteLabel(label.id);
+      this.pages.clear();
+      if (this.folder() === label.id) this.setFolder('inbox');
+      await this.loadLabels();
+    } catch (e) {
+      this.error.set(mailError(e));
+    }
+  }
+
+  /** Puts a label on the open mail, or takes it off. */
+  async setLabel(uid: number | string, label: string, on: boolean): Promise<void> {
+    if (!label) return;
+    try {
+      await this.api.setLabel(this.folder(), uid, label, on);
+      this.pages.clear();
+      if (!on) {
+        this.back();
+        await this.load();
+      }
+      Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: on ? 'Label added' : 'Label removed', showConfirmButton: false, timer: 2000 });
+    } catch (e) {
+      this.error.set(mailError(e));
+    }
+  }
+
+  /** Gmail's API cannot manage subscriptions, so this opens Gmail's own page for this mailbox. */
+  manageSubscriptions(): void {
+    window.open(`https://mail.google.com/mail/?authuser=${encodeURIComponent(this.account()?.email ?? '')}#sub`, '_blank', 'noopener');
   }
 
   back(): void {
@@ -200,6 +284,9 @@ export class Mail implements OnInit {
       this.messages.set([]);
       this.opened.set(null);
       this.draft.set(null);
+      this.labels.set([]);
+      this.counts.set({ drafts: 0, spam: 0 });
+      this.folder.set('inbox');
       this.error.set('');
     } catch (e) {
       this.error.set(mailError(e));
@@ -219,6 +306,7 @@ export class Mail implements OnInit {
       this.pages.set(key, result);
       this.show(result);
       void this.api.refreshUnread();
+      void this.loadLabels();
     } catch (e) {
       if (request !== this.listRequest) return;
       this.messages.set([]);

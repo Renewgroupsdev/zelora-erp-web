@@ -5,13 +5,26 @@ import { environment } from '../../../environments/environment';
 
 const BASE = `${environment.apiBaseUrl}mailbox`;
 
-export type MailFolder = 'inbox' | 'starred' | 'sent' | 'drafts' | 'all' | 'spam' | 'trash';
+/** A fixed folder, or the id of one of the user's own Gmail labels (Label_12). */
+export type MailFolder = 'inbox' | 'starred' | 'snoozed' | 'sent' | 'drafts' | 'purchases' | 'important' | 'scheduled' | 'all' | 'spam' | 'trash' | `Label_${string}`;
+
+export interface MailLabel {
+  id: `Label_${string}`;
+  name: string;
+}
+
+export interface MailLabels {
+  labels: MailLabel[];
+  counts: { drafts: number; spam: number };
+}
 
 export interface MailAccount {
   connected: boolean;
   provider: string | null;
   email: string | null;
   display_name: string | null;
+  /** Signed in with Google: Gmail's extra folders and labels work. */
+  gmail?: boolean;
   providers: { key: string; label: string; domains: string[] }[];
   /** True when the administrator has set up "Sign in with Google". */
   google_sign_in: boolean;
@@ -99,6 +112,26 @@ export class MailService {
 
   star(folder: MailFolder, uid: number | string, starred: boolean): Promise<unknown> {
     return this.data(this.http.post(`${BASE}/messages/${folder}/${uid}/star`, { starred }));
+  }
+
+  labels(): Promise<MailLabels> {
+    return this.data(this.http.get(`${BASE}/labels`));
+  }
+
+  createLabel(name: string): Promise<unknown> {
+    return this.data(this.http.post(`${BASE}/labels`, { name }));
+  }
+
+  renameLabel(id: string, name: string): Promise<unknown> {
+    return this.data(this.http.put(`${BASE}/labels/${id}`, { name }));
+  }
+
+  deleteLabel(id: string): Promise<unknown> {
+    return this.data(this.http.delete(`${BASE}/labels/${id}`));
+  }
+
+  setLabel(folder: MailFolder, uid: number | string, label: string, on: boolean): Promise<unknown> {
+    return this.data(this.http.post(`${BASE}/messages/${folder}/${uid}/label`, { label, on }));
   }
 
   send(form: FormData): Promise<unknown> {

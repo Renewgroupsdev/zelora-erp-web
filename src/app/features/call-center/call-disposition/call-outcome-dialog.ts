@@ -17,6 +17,9 @@ import { to12Hour } from '../../../shared/utils/format.util';
  *  service-category options - kept in sync here so Create Lead offers the same Type list. */
 const LEAD_MODULE_TYPE = 2;
 
+/** Outcomes that ask for General / Cool / Hot. */
+const TEMPERATURE_CODES = ['follow_up', 'call_back', 'not_interested'];
+
 export interface CallOutcomeDialogData {
   call: CallLog;
   /** Answered calls must get an outcome; unanswered outbound calls may be skipped. */
@@ -120,6 +123,7 @@ export class CallOutcomeDialog implements OnInit {
 
   readonly selected = computed(() => this.dispositions().find(d => d.code === this.selectedCode()) ?? null);
   readonly action = computed(() => this.selected()?.action ?? 'none');
+  readonly showTemperature = computed(() => TEMPERATURE_CODES.includes(this.selectedCode()));
   readonly needsLead = computed(() => ['follow_up', 'callback', 'appointment', 'converted'].includes(this.action()));
 
   /** The telecaller handling this call / lead: shown (read-only) on the appointment and booked as its counselor. */
@@ -165,7 +169,8 @@ export class CallOutcomeDialog implements OnInit {
         // An answered call cannot be "no answer" (the popup also opens the moment an outgoing call is picked up).
         const answered = !!(this.call.answered_at || this.call.connected_at || this.callLive());
         // "Converted to Customer" is not offered here, and an answered call cannot be "no answer".
-        const hidden = this.data.hiddenCodes ?? [];
+        // Complaint is not offered either.
+        const hidden = ['complaint', ...(this.data.hiddenCodes ?? [])];
         this.dispositions.set(list.filter(d => d.action !== 'converted' && !(answered && d.code === 'no_answer') && !hidden.includes(d.code)));
         if (!answered && list.some(d => d.code === 'no_answer')) this.selectedCode.set('no_answer');
       },
@@ -333,11 +338,11 @@ export class CallOutcomeDialog implements OnInit {
   /** Save while still on the call: hang up first (the API only takes an outcome for an ended call), then save. */
   save(): void {
     if (this.saving() || this.endingCall()) return;
+    if (!this.validate()) return;
     if (!this.callLive()) {
       this.submit();
       return;
     }
-    if (!this.validate()) return;
     this.endingCall.set(true);
     this.telephony.hangup(this.call.id).subscribe({
       next: () => {
@@ -364,8 +369,8 @@ export class CallOutcomeDialog implements OnInit {
       this.errors.set({ appointment_time: 'Pick a free appointment time.' });
       return false;
     }
-    if (this.selected()!.requires_note && !this.notes.trim()) {
-      this.errors.set({ notes: 'Notes are required for this outcome.' });
+    if (!this.notes.trim()) {
+      this.errors.set({ notes: 'Notes are required.' });
       return false;
     }
     return true;
@@ -389,7 +394,7 @@ export class CallOutcomeDialog implements OnInit {
       Object.assign(payload, {
         follow_up_date: this.followUpDate,
         follow_up_time: to12Hour(this.followUpTime),
-        follow_up_type: disposition.action === 'follow_up' ? this.followUpType : 0,
+        follow_up_type: this.showTemperature() ? this.followUpType : 0,
       });
     } else if (disposition.action === 'appointment') {
       Object.assign(payload, {
@@ -399,6 +404,9 @@ export class CallOutcomeDialog implements OnInit {
         appointment_reason: this.appointmentReason.trim() || null,
       });
     }
+
+    // No follow-up is booked for it, but the choice is still recorded.
+    if (disposition.code === 'not_interested') payload.follow_up_type = this.followUpType;
 
     this.saving.set(true);
     this.telephony.saveDisposition(this.call.id, payload).subscribe({

@@ -267,6 +267,38 @@ textarea {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-height: 0;
+    overflow-y: auto;
+
+    > button { flex-shrink: 0; }
+
+    .labels-head {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 4px 4px 16px;
+      color: var(--text-dark);
+      font-size: 14px;
+      font-weight: 600;
+
+      button { padding: 4px 12px; }
+    }
+
+    .label-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+
+      button:first-child {
+        flex: 1;
+        min-width: 0;
+
+        span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      }
+
+      .label-tool { padding: 7px 8px; }
+    }
 
     button {
       display: flex;

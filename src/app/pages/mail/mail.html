@@ -51,11 +51,34 @@
         <aside class="mail-side">
           <button type="button" class="compose-btn" (click)="compose()"><i class="bi bi-pencil"></i> <span>Compose</span></button>
           <nav aria-label="Folders">
-            @for (f of folders; track f.key) {
+            @for (f of visibleFolders(); track f.key) {
               <button type="button" [class.active]="folder() === f.key" (click)="setFolder(f.key)">
                 <i class="bi" [ngClass]="f.icon"></i> <span>{{ f.label }}</span>
-                @if (f.key === 'inbox' && unread()) { <b>{{ unread() }}</b> }
+                @if (count(f.key)) { <b>{{ count(f.key) }}</b> }
               </button>
+            }
+            <button type="button" [attr.aria-expanded]="more()" (click)="more.set(!more())">
+              <i class="bi" [ngClass]="more() ? 'bi-chevron-up' : 'bi-chevron-down'"></i> <span>{{ more() ? 'Less' : 'More' }}</span>
+            </button>
+            @if (acc.gmail) {
+              @if (more()) {
+                <button type="button" (click)="manageSubscriptions()"><i class="bi bi-envelope-dash"></i> <span>Manage subscriptions</span></button>
+                <button type="button" [attr.aria-pressed]="managing()" (click)="managing.set(!managing())"><i class="bi bi-gear"></i> <span>{{ managing() ? 'Done managing' : 'Manage labels' }}</span></button>
+                <button type="button" (click)="editLabel()"><i class="bi bi-plus-lg"></i> <span>Create new label</span></button>
+              }
+              <div class="labels-head">
+                <span>Labels</span>
+                <button type="button" aria-label="Create new label" title="Create new label" (click)="editLabel()"><i class="bi bi-plus-lg"></i></button>
+              </div>
+              @for (l of labels(); track l.id) {
+                <div class="label-row">
+                  <button type="button" [class.active]="folder() === l.id" (click)="setFolder(l.id)"><i class="bi bi-tag"></i> <span>{{ l.name }}</span></button>
+                  @if (managing()) {
+                    <button type="button" class="label-tool" [attr.aria-label]="'Rename ' + l.name" title="Rename" (click)="editLabel(l)"><i class="bi bi-pencil"></i></button>
+                    <button type="button" class="label-tool" [attr.aria-label]="'Delete ' + l.name" title="Delete" (click)="deleteLabel(l)"><i class="bi bi-trash3"></i></button>
+                  }
+                </div>
+              }
             }
           </nav>
           <div class="who">
@@ -83,6 +106,13 @@
                   <i class="bi" [ngClass]="isStarred(m.uid) ? 'bi-star-fill' : 'bi-star'"></i>
                 </button>
                 <span class="spacer"></span>
+                @if (folder().startsWith('Label_')) { <button type="button" class="pill" (click)="setLabel(m.uid, folder(), false)"><i class="bi bi-x-lg"></i> Remove label</button> }
+                @if (labels().length) {
+                  <select class="pill" aria-label="Add label" #pick (change)="setLabel(m.uid, pick.value, true); pick.value = ''">
+                    <option value="">Add label</option>
+                    @for (l of labels(); track l.id) { <option [value]="l.id">{{ l.name }}</option> }
+                  </select>
+                }
                 @if (m.html && !images()) { <button type="button" class="pill" (click)="images.set(true)"><i class="bi bi-image"></i> Show images</button> }
               </div>
               <header>
@@ -127,14 +157,14 @@
               @if (loading() || reading()) { <div class="progress-line" role="progressbar" aria-label="Loading"></div> }
               <div class="rows">
                 @for (m of messages(); track m.uid) {
-                  @let name = folder() === 'sent' || folder() === 'drafts' ? who(m.to) : who(m.from);
+                  @let name = folder() === 'sent' || folder() === 'drafts' || folder() === 'scheduled' ? who(m.to) : who(m.from);
                   <div class="row-mail" [class.unread]="!m.seen">
                     <button type="button" class="star" [class.on]="m.starred" [attr.aria-pressed]="m.starred" aria-label="Star" title="Star" (click)="toggleStar(m.uid)">
                       <i class="bi" [ngClass]="m.starred ? 'bi-star-fill' : 'bi-star'"></i>
                     </button>
                     <button type="button" class="open" (click)="open(m)">
                       <span class="avatar" [style.--hue]="hue(name)">{{ initial(name) }}</span>
-                      <span class="from">{{ folder() === 'drafts' ? 'Draft' + (name ? ' to ' + name : '') : folder() === 'sent' ? 'To: ' + name : name }}</span>
+                      <span class="from">{{ folder() === 'drafts' ? 'Draft' + (name ? ' to ' + name : '') : folder() === 'sent' || folder() === 'scheduled' ? 'To: ' + name : name }}</span>
                       <span class="subject">{{ m.subject }}</span>
                       <span class="date">{{ m.date | date: dateFormat(m.date) }}</span>
                     </button>
