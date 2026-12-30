@@ -242,7 +242,7 @@ export class AuditEventList implements OnInit, OnChanges {
   }
 
   // ---- export (the server builds it from the same filters; "success" is shown only once the file arrived)
-  protected doExport(format: 'xlsx' | 'csv'): void {
+  protected doExport(format: 'xlsx'): void {
     this.exporting.set(true);
     this.exportMessage.set(null);
     const { page: _page, per_page: _size, ...filters } = this.query();

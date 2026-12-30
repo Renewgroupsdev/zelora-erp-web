@@ -322,13 +322,6 @@ export class WaBilling {
     return Number(c.cost) > 0 ? { label: 'Charged', cls: 'success' } : { label: 'Free', cls: 'na' };
   }
 
-  exportCharges(): void {
-    this.api.billingChargesCsv(this.chargeParams()).subscribe({
-      next: blob => this.download(blob, `whatsapp-meta-charges-${this.from()}-${this.to()}.csv`),
-      error: () => this.error.set('Could not export the charges.'),
-    });
-  }
-
   /** Prints the charges on screen in a plain window; values are set as text, never as HTML. */
   printCharges(): void {
     const rows = this.charges()?.rows ?? [];
@@ -359,13 +352,6 @@ export class WaBilling {
     win.print();
   }
 
-  private download(blob: Blob, name: string): void {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = name; a.click();
-    URL.revokeObjectURL(url);
-  }
-
   /** Refresh asks Meta again (queued on the server) for the chosen account, or every account when "All" is selected. */
   refreshFromMeta(): void {
     const ids = this.ctx.accountId() ? [this.ctx.accountId()!] : this.ctx.accounts().map(a => a.id);
@@ -374,15 +360,6 @@ export class WaBilling {
     let pending = ids.length;
     const done = () => { if (--pending === 0) { this.syncing.set(false); this.notice.set('Synchronisation queued. Reload in a minute to see what Meta returned.'); } };
     ids.forEach(id => this.api.billingSync(id).subscribe({ next: done, error: e => { this.error.set(e?.error?.message ?? 'Could not start the synchronisation.'); done(); } }));
-  }
-
-  exportCsv(): void {
-    this.api.billingTemplatesCsv(this.params()).subscribe(blob => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = `whatsapp-template-spend-${this.from()}-${this.to()}.csv`; a.click();
-      URL.revokeObjectURL(url);
-    });
   }
 
   saveRate(): void {

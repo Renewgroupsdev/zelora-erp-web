@@ -184,6 +184,7 @@ textarea { resize: vertical; }
     color: var(--text-muted, #6a837d);
     cursor: pointer;
 
+    &:disabled { opacity: 0.45; cursor: not-allowed; }
     &.selected.temp-0 { background: #eaf2fb; color: var(--brand-blue-dark, #075b87); }
     &.selected.temp-1 { background: #e6f4ee; color: var(--brand-teal-dark, #0f7666); }
     &.selected.temp-2 { background: #fde6e6; color: #c0392b; }

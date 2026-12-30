@@ -8,6 +8,7 @@ import { CommonDetailCard } from '../../shared/components/common-detail-card/com
 import { CommonFilterCard } from '../../shared/components/common-filter-card/common-filter-card';
 import { CommonTableCard } from '../../shared/components/common-table-card/common-table-card';
 import {
+  ExportFormat,
   CommonFilterState,
   DetailCardData,
   FilterOption,
@@ -19,6 +20,9 @@ import {
 } from '../../shared/models/common-components.model';
 import { LookupOption, TreatmentManagementService, TreatmentRecord } from '../../shared/common-services/treatment-management.service';
 import { ToastService } from '../../shared/common-services/toast.service';
+import { downloadTable } from '../../shared/utils/table-export';
+import { firstValueFrom } from 'rxjs';
+import { ApiDataService } from '../../core/http/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { CanActionDirective } from '../../shared/directives/can-action.directive';
 import { AutoModuleTabs } from '../../shared/components/module-tabs/auto-module-tabs';
@@ -50,6 +54,7 @@ export class TreatmentManagement implements OnInit {
   private readonly service = inject(TreatmentManagementService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly api = inject(ApiDataService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
 
@@ -132,21 +137,25 @@ export class TreatmentManagement implements OnInit {
     this.load();
   }
 
-  load(): void {
-    this.loading.set(true);
+  /** Search, filters and sort of the list, for one page of it. */
+  private listQuery(page: number, perPage: number) {
     const filters = this.filterState();
     const category = this.categories.find(c => c.name === filters.type);
-
-    this.service.list({
-      page: this.currentPage(),
-      perPage: this.pageSize(),
+    return {
+      page,
+      perPage,
       search: this.search(),
       sortBy: SORT_FIELDS[this.sortActive()],
       // No column picked: the API default (latest updated first) applies.
       sortDirection: SORT_FIELDS[this.sortActive()] ? this.sortDirection() || 'asc' : undefined,
       categoryId: category ? Number(category.id) : null,
       isActive: filters.status ? filters.status === 'Active' : null,
-    }).subscribe({
+    };
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.service.list(this.listQuery(this.currentPage(), this.pageSize())).subscribe({
       next: (res: any) => {
         this.loading.set(false);
         this.records.set(res?.data ?? []);
@@ -175,8 +184,21 @@ export class TreatmentManagement implements OnInit {
     this.load();
   }
 
-  onExport(): void {
-    // Trigger export as needed.
+  /** Every treatment matching the filters, not only the page on screen. */
+  async onExport(format: ExportFormat): Promise<void> {
+    const all: TreatmentRecord[] = [];
+    try {
+      for (let page = 1, total = 1; all.length < total; page++) {
+        const res: any = await firstValueFrom(this.service.list(this.listQuery(page, 100)));
+        if (!res?.data?.length) break;
+        all.push(...res.data);
+        total = res?.pagination?.total ?? all.length;
+      }
+    } catch {
+      this.toast.error('Export failed', 'Could not load treatments.');
+      return;
+    }
+    downloadTable(this.api, format, 'Treatments', this.columns, all.map(item => this.toRow(item)), message => this.toast.warning('Export', message));
   }
 
   onPageChange(event: TablePageChangeEvent): void {

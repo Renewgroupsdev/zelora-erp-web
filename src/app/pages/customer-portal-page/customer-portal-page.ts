@@ -7,6 +7,7 @@ import { CommonDetailCard } from '../../shared/components/common-detail-card/com
 import { CommonFilterCard } from '../../shared/components/common-filter-card/common-filter-card';
 import { CommonTableCard } from '../../shared/components/common-table-card/common-table-card';
 import {
+  ExportFormat,
   CommonFilterState,
   DetailCardData,
   FilterOption,
@@ -17,6 +18,8 @@ import {
   TableRow,
 } from '../../shared/models/common-components.model';
 import { ToastService } from '../../shared/common-services/toast.service';
+import { downloadTable } from '../../shared/utils/table-export';
+import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { CanActionDirective } from '../../shared/directives/can-action.directive';
 import { ApiDataService } from '../../core/http/api.service';
@@ -144,12 +147,9 @@ export class CustomerPortalPage implements OnInit {
           : f);
   }
 
-  private loadCustomers(quiet = false): void {
-    const params = new URLSearchParams({
-      page: String(this.currentPage),
-      per_page: String(this.pageSize),
-
-    });
+  /** Search, filters and sort of the list, for one page of it. */
+  private listParams(page: number, perPage: number): URLSearchParams {
+    const params = new URLSearchParams({ page: String(page), per_page: String(perPage) });
     if (this.sortActive && this.sortDirection) {
       params.set('sort_by', this.sortActive);
       params.set('sort_dir', this.sortDirection);
@@ -165,7 +165,11 @@ export class CustomerPortalPage implements OnInit {
     if (serviceId) params.set('treatment_id', String(serviceId));
     if (this.filterState.dateFrom) params.set('date_from', this.filterState.dateFrom);
     if (this.filterState.dateTo) params.set('date_to', this.filterState.dateTo);
+    return params;
+  }
 
+  private loadCustomers(quiet = false): void {
+    const params = this.listParams(this.currentPage, this.pageSize);
     if (!quiet) this.loading = true;
     // A newer search / filter / page request supersedes one still in flight.
     this.listSub?.unsubscribe();
@@ -263,8 +267,20 @@ export class CustomerPortalPage implements OnInit {
     this.loadCustomers();
   }
 
-  onExport(): void {
-    // Trigger export as needed.
+  /** Every customer matching the filters, not only the page on screen. */
+  async onExport(format: ExportFormat): Promise<void> {
+    const all: Customer[] = [];
+    try {
+      for (let page = 1, last = 1; page <= last; page++) {
+        const res: any = await firstValueFrom(this.api.GET(`${ApiRoutesConstants.CUSTOMERS}?${this.listParams(page, 200)}`));
+        all.push(...(res?.data?.data ?? []));
+        last = Number(res?.data?.last_page ?? 1);
+      }
+    } catch {
+      this.toast.error('Could not export customers.');
+      return;
+    }
+    downloadTable(this.api, format, 'Customers', this.columns, all.map(c => this.mapCustomerToRow(c)), message => this.toast.warning(message));
   }
 
   get recordCountText(): string {

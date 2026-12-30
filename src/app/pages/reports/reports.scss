@@ -141,7 +141,6 @@
   i { font-size: 18px; }
   &.pdf i { color: var(--status-red-text); }
   &.xlsx i { color: var(--status-green-text); }
-  &.csv i { color: var(--status-blue-text); }
   &:hover:not(:disabled) { background: var(--bg-light-green-soft); border-color: var(--primary); }
   &:disabled { opacity: 0.6; cursor: wait; }
 }

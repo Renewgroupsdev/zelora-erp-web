@@ -78,7 +78,7 @@
           <div class="sp-menu-wrap">
             <button type="button" class="sp-btn sm" [disabled]="exporting !== null" (click)="showExport = !showExport"><i class="bi bi-download"></i> {{ exporting ? 'Preparing ' + exporting.toUpperCase() + '...' : 'Export' }} <i class="bi bi-chevron-down"></i></button>
             @if (showExport) {
-              <div class="sp-menu"><button type="button" (click)="download('pdf')"><i class="bi bi-file-earmark-pdf text-danger"></i> PDF</button><button type="button" (click)="download('xlsx')"><i class="bi bi-file-earmark-excel text-success"></i> Excel</button><button type="button" (click)="download('csv')"><i class="bi bi-filetype-csv text-primary"></i> CSV</button></div>
+              <div class="sp-menu"><button type="button" (click)="download('pdf')"><i class="bi bi-file-earmark-pdf text-danger"></i> PDF</button><button type="button" (click)="download('xlsx')"><i class="bi bi-file-earmark-excel text-success"></i> Excel</button></div>
             }
           </div>
         }

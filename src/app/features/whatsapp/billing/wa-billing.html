@@ -150,7 +150,6 @@
             <select class="wa-input" [ngModel]="chargeFilter().priced" (ngModelChange)="setChargeFilter({ priced: $event })" aria-label="Status">
               <option value="">All statuses</option><option value="charged">Charged</option><option value="free">Free</option><option value="no_cost">Cost not returned</option>
             </select>
-            <button type="button" class="wa-btn" (click)="exportCharges()" [disabled]="!charges()?.meta?.total"><i class="bi bi-filetype-csv"></i> Export CSV</button>
             <button type="button" class="wa-btn" (click)="printCharges()" [disabled]="!charges()?.rows?.length"><i class="bi bi-printer"></i> Print</button>
           </div>
         </div>
@@ -425,7 +424,6 @@
           <h3>Spend per template</h3>
           <div class="filters">
             <label class="search"><i class="bi bi-search"></i><input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Template name" aria-label="Search templates" /></label>
-            <button type="button" class="wa-btn" (click)="exportCsv()"><i class="bi bi-filetype-csv"></i> Export CSV</button>
           </div>
         </div>
         <p class="muted">Delivered counts come from Meta's delivery receipts. “Estimated” = billable messages × your rate card. “Meta amount spent” appears after template analytics has been synced

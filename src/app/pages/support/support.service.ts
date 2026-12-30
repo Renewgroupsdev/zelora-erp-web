@@ -4,7 +4,7 @@ import { Observable, map, of, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AdminCategory, DashboardData, Pagination, SupportAssignee, SupportConfig, SupportSettings, TicketDetail, TicketSummary } from './support.model';
 
-export type ExportFormat = 'pdf' | 'xlsx' | 'csv';
+export type ExportFormat = 'pdf' | 'xlsx';
 
 /** The Help Desk API: the signed-in user's own tickets (`support/...`) and the support team's desk (`support/admin/...`). */
 @Injectable({ providedIn: 'root' })

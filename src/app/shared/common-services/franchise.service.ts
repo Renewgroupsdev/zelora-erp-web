@@ -200,7 +200,7 @@ export class FranchiseService {
     return this.api.Delete(`${ApiRoutesConstants.FRANCHISES}/${id}/invoices/${invoiceId}`, {}) as Observable<unknown>;
   }
 
-  /** Server export (xlsx | csv | pdf) of the franchises matching the filters. */
+  /** Server export (xlsx | pdf) of the franchises matching the filters. */
   export(format: string, f: FranchiseFilterQuery): Observable<Blob> {
     const qs = new URLSearchParams({ format });
     if (f.search) qs.set('search', f.search);

@@ -5,6 +5,7 @@ import { CommonDetailCard } from '../../../shared/components/common-detail-card/
 import { CommonFilterCard } from '../../../shared/components/common-filter-card/common-filter-card';
 import { CommonTableCard } from '../../../shared/components/common-table-card/common-table-card';
 import {
+  ExportFormat,
   CommonFilterState,
   DetailCardData,
   FilterOption,
@@ -16,6 +17,8 @@ import {
 import { TelephonyService } from '../../../core/telephony/telephony.service';
 import { CallAlert, callStatusLabel } from '../../../core/telephony/telephony.models';
 import { ToastService } from '../../../shared/common-services/toast.service';
+import { downloadTable } from '../../../shared/utils/table-export';
+import { ApiDataService } from '../../../core/http/api.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 
@@ -74,6 +77,7 @@ export class MissedCalls {
   constructor(
     private telephony: TelephonyService,
     private toast: ToastService,
+    private api: ApiDataService,
     private auth: AuthService,
   ) {
     // Re-derives stats/rows whenever a new alert arrives (call not answered, disconnected, etc.)
@@ -132,8 +136,10 @@ export class MissedCalls {
     return this.auth.hasActionAccess(slug);
   }
 
-  onExport(): void {
-    // Wire up to a CSV/export endpoint as needed.
+  /** Every missed call matching the filters, not only the page on screen. */
+  onExport(format: ExportFormat): void {
+    const rows = this.filteredAlerts(this.telephony.alerts()).map(alert => this.toRow(alert));
+    downloadTable(this.api, format, 'Missed Calls', this.columns, rows, message => this.toast.warning('Export', message));
   }
 
   onPageChange(event: TablePageChangeEvent): void {
@@ -179,7 +185,7 @@ export class MissedCalls {
     return `Showing ${start}-${end} of ${this.totalRecords.toLocaleString()} missed calls`;
   }
 
-  private refreshRows(alerts: CallAlert[]): void {
+  private filteredAlerts(alerts: CallAlert[]): CallAlert[] {
     const filtered = alerts.filter((alert) => {
       if (this.statusFilter && callStatusLabel(alert.status) !== this.statusFilter) return false;
       if (this.branchFilter.length && !this.branchFilter.includes(alert.branchName)) return false;
@@ -190,10 +196,12 @@ export class MissedCalls {
       return true;
     });
 
-    const sorted = [...filtered].sort((a, b) => {
-      const direction = this.sortDirection === 'asc' ? 1 : -1;
-      return (new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime()) * direction;
-    });
+    const direction = this.sortDirection === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => (new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime()) * direction);
+  }
+
+  private refreshRows(alerts: CallAlert[]): void {
+    const sorted = this.filteredAlerts(alerts);
 
     this.totalRecords = sorted.length;
     const totalPages = Math.max(1, Math.ceil(this.totalRecords / this.pageSize));

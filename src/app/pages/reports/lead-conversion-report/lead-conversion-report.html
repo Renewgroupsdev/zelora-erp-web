@@ -15,7 +15,6 @@
               <button type="button" [class.active]="exportType === 'funnel'" (click)="setExportType('funnel')">Funnel</button>
               <button type="button" [class.active]="exportType === 'leads'" (click)="setExportType('leads')">Leads</button>
             </div>
-            <button type="button" (click)="exportReport('csv')"><i class="bi bi-filetype-csv"></i> CSV</button>
             <button type="button" (click)="exportReport('xlsx')"><i class="bi bi-filetype-xlsx"></i> Excel</button>
             <button type="button" (click)="exportReport('pdf')"><i class="bi bi-filetype-pdf"></i> PDF</button>
           </div>

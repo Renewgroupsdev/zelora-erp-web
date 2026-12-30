@@ -77,11 +77,8 @@
               <button type="button" class="rp-action xlsx" [disabled]="exporting !== null" (click)="download('xlsx')">
                 <i class="bi bi-file-earmark-excel-fill"></i> {{ exporting === 'xlsx' ? 'Preparing Excel...' : 'Download Excel' }}
               </button>
-              <button type="button" class="rp-action csv" [disabled]="exporting !== null" (click)="download('csv')">
-                <i class="bi bi-filetype-csv"></i> {{ exporting === 'csv' ? 'Preparing CSV...' : 'Download CSV' }}
-              </button>
             } @else {
-              <p class="rp-panel-note">Open a report first. Its PDF, Excel and CSV downloads will then be one click away here.</p>
+              <p class="rp-panel-note">Open a report first. Its PDF and Excel downloads will then be one click away here.</p>
             }
           </section>
 

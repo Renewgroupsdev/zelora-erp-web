@@ -42,7 +42,7 @@ export interface CommonFilterState {
   type?: string | null;
 }
 
-export type ExportFormat = 'csv' | 'xlsx' | 'pdf';
+export type ExportFormat = 'xlsx' | 'pdf';
 
 export type TableColumnType = 'text' | 'lead' | 'branch' | 'badge' | 'action' | 'rowActions' | 'avatarGroup' | 'callLog' | 'quickActions' | 'rating' | 'recording';
 

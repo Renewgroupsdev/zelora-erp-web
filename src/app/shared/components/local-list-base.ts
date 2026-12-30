@@ -1,7 +1,7 @@
 import { Directive, effect, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Sort, SortDirection } from '@angular/material/sort';
-import { downloadExcel, escapeHtml, fileStamp, printDocument, saveBlob } from '../utils/export.util';
+import { downloadExcel, escapeHtml, fileStamp, printDocument } from '../utils/export.util';
 import {
   CommonFilterState,
   ExportFormat,
@@ -138,16 +138,12 @@ export abstract class LocalListBase {
     return { name, columns, rows };
   }
 
-  /** Filter-card export: Excel, CSV or a printable PDF of the filtered rows. */
+  /** Filter-card export: Excel or a printable PDF of the filtered rows. */
   protected exportAs(format: ExportFormat, fileBase: string, title: string): void {
     const sheet = this.exportSheet(title);
     const file = `${fileBase}-${fileStamp()}`;
     if (format === 'xlsx') {
       downloadExcel(file, [sheet]);
-    } else if (format === 'csv') {
-      const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const lines = [sheet.columns.map(c => esc(c.header)).join(','), ...sheet.rows.map(r => sheet.columns.map(c => esc(r[c.key])).join(','))];
-      saveBlob(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `${file}.csv`);
     } else {
       const head = sheet.columns.map(c => `<th>${escapeHtml(c.header)}</th>`).join('');
       const body = sheet.rows.map(r => `<tr>${sheet.columns.map(c => `<td>${escapeHtml(r[c.key])}</td>`).join('')}</tr>`).join('');

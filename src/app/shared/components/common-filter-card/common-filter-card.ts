@@ -21,10 +21,9 @@ export class CommonFilterCard {
   @Output() exportClick = new EventEmitter<ExportFormat>();
 
   /** Formats offered in the Export menu (default: all). A page can narrow it, e.g. [exportFormats]="['xlsx', 'pdf']". */
-  @Input() exportFormats: ExportFormat[] = ['csv', 'xlsx', 'pdf'];
+  @Input() exportFormats: ExportFormat[] = ['xlsx', 'pdf'];
 
   private readonly allExportOptions: { format: ExportFormat; label: string; icon: string }[] = [
-    { format: 'csv', label: 'CSV', icon: 'bi-filetype-csv' },
     { format: 'xlsx', label: 'Excel', icon: 'bi-filetype-xlsx' },
     { format: 'pdf', label: 'PDF', icon: 'bi-filetype-pdf' },
   ];

@@ -70,6 +70,27 @@ export function calendarRange(view: CalendarView, anchor: Date): { from: Date; t
   return { from, to: new Date(from.getFullYear(), from.getMonth(), from.getDate() + 41) };
 }
 
+/** The bookings of the period in the title, oldest first: that month (not the greyed days around it), week or day.
+ *  Statuses the calendar does not draw are left out, so an export matches the screen. */
+export function calendarPeriod(appointments: FlowAppointmentRecord[], view: CalendarView, anchor: Date): { label: string; appointments: FlowAppointmentRecord[] } {
+  let { from, to } = calendarRange(view, anchor);
+  if (view === 'month') {
+    from = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+    to = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
+  }
+  const first = toIsoDate(from);
+  const last = toIsoDate(to);
+  const label = view === 'month' ? anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    : view === 'week' ? `${first} to ${last}` : first;
+  const when = (a: FlowAppointmentRecord) => `${a.appointment_date} ${a.appointment_time ?? ''}`;
+  return {
+    label,
+    appointments: appointments
+      .filter(a => !HIDDEN_STATUSES.has(a.status) && a.appointment_date >= first && a.appointment_date <= last)
+      .sort((l, r) => when(l).localeCompare(when(r))),
+  };
+}
+
 function minutesOf(time: string | null | undefined): number | null {
   if (!time) return null;
   const [h, m] = time.split(':').map(Number);

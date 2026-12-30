@@ -1400,7 +1400,7 @@ export class WaInbox implements OnInit, OnDestroy {
     });
   }
 
-  exportChat(format: 'txt' | 'csv'): void {
+  exportChat(format: 'txt'): void {
     const c = this.active();
     this.closePopups();
     if (!c) return;

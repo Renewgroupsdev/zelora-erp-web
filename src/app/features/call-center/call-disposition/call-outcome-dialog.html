@@ -122,7 +122,7 @@
       <div class="segmented" role="radiogroup" aria-label="Lead temperature">
         @for (t of followUpTypes; track t.value) {
           <button type="button" role="radio" [attr.aria-checked]="followUpType === t.value"
-                  [class.selected]="followUpType === t.value" [class]="'temp-' + t.value" (click)="followUpType = t.value">
+                  [class.selected]="followUpType === t.value" [class]="'temp-' + t.value" [disabled]="selectedCode() === 'not_interested' && t.value !== 1" (click)="followUpType = t.value">
             {{ t.label }}
           </button>
         }

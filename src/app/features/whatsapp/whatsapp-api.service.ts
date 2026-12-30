@@ -337,8 +337,8 @@ export class WhatsAppApiService {
     return this.api.PUT(`${this.R.WA_CONVERSATIONS}/${id}/labels`, { tags }) as Observable<any>;
   }
 
-  /** The chat as a downloadable transcript (txt) or spreadsheet (csv). */
-  exportChat(id: number, format: 'txt' | 'csv'): Observable<Blob> {
+  /** The chat as a downloadable transcript (txt). */
+  exportChat(id: number, format: 'txt'): Observable<Blob> {
     return this.api.GET_BLOB(`${this.R.WA_CONVERSATIONS}/${id}/export?format=${format}`) as Observable<Blob>;
   }
 
@@ -373,10 +373,6 @@ export class WhatsAppApiService {
 
   billingTemplates(params: Record<string, string | number | null | undefined>): Observable<WaTemplateSpend> {
     return (this.api.GET(this.R.WA_BILLING + "/templates" + this.qs(params)) as Observable<any>).pipe(map(r => r.data));
-  }
-
-  billingTemplatesCsv(params: Record<string, string | number | null | undefined>): Observable<Blob> {
-    return this.api.GET_BLOB(this.R.WA_BILLING + "/templates" + this.qs({ ...params, format: "csv" })) as Observable<Blob>;
   }
 
   billingSyncLogs(accountId?: number | null): Observable<WaBillingSyncLog[]> {
@@ -441,7 +437,4 @@ export class WhatsAppApiService {
     return (this.api.GET(this.R.WA_BILLING + "/charges" + this.qs(params)) as Observable<any>).pipe(map(r => r.data));
   }
 
-  billingChargesCsv(params: Record<string, string | number | null | undefined>): Observable<Blob> {
-    return this.api.GET_BLOB(this.R.WA_BILLING + "/charges" + this.qs({ ...params, format: "csv" })) as Observable<Blob>;
-  }
 }

@@ -85,7 +85,6 @@
       <button type="button" class="au-btn" (click)="refresh()" [disabled]="loading()" aria-label="Refresh" title="Refresh"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
       @if (canExport()) {
         <button type="button" class="au-btn primary" (click)="doExport('xlsx')" [disabled]="exporting()"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> {{ exporting() ? 'Exporting…' : 'Excel' }}</button>
-        <button type="button" class="au-btn" (click)="doExport('csv')" [disabled]="exporting()"><i class="bi bi-filetype-csv" aria-hidden="true"></i> CSV</button>
       }
     </div>
   </div>

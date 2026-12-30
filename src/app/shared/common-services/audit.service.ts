@@ -61,7 +61,7 @@ export class AuditService {
   }
 
   /** Server builds the file from the same filters (max 50,000 rows); resolves only after the server finished it. */
-  export(query: AuditQuery, format: 'xlsx' | 'csv'): Observable<Blob> {
+  export(query: AuditQuery, format: 'xlsx'): Observable<Blob> {
     return this.api.GET_BLOB(`${this.base}/export${this.qs({ ...query, page: undefined, per_page: undefined, format })}`);
   }
 

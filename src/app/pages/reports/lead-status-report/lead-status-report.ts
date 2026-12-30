@@ -16,7 +16,7 @@ import { CanActionDirective } from '../../../shared/directives/can-action.direct
 
 type ReportViewMode = 'analytics' | 'records';
 type DatePresetKey = 'all' | 'today' | 'yesterday' | 'this_week' | 'this_month' | 'last_month' | 'this_year' | 'custom';
-type ExportFormat = 'csv' | 'xlsx' | 'pdf';
+type ExportFormat = 'xlsx' | 'pdf';
 type PerformanceSortBy = 'total' | 'avg_days_in_status';
 
 interface DatePreset {

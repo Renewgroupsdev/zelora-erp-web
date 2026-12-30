@@ -654,8 +654,8 @@ export class HrService {
     );
   }
 
-  /** GET /hr/attendance/export as a file (xlsx | csv | pdf). `params` = view, date | from + to, search, status, department, branch_or_franchise_id. */
-  exportAttendance(params: Record<string, string | string[]>, format: 'xlsx' | 'csv' | 'pdf' = 'xlsx'): Observable<Blob> {
+  /** GET /hr/attendance/export as a file (xlsx | pdf). `params` = view, date | from + to, search, status, department, branch_or_franchise_id. */
+  exportAttendance(params: Record<string, string | string[]>, format: 'xlsx' | 'pdf' = 'xlsx'): Observable<Blob> {
     const q = new URLSearchParams({ format });
     for (const [k, v] of Object.entries(params)) (Array.isArray(v) ? v : [v]).filter(Boolean).forEach(x => q.append(Array.isArray(v) ? `${k}[]` : k, x));
     return this.api.GET_BLOB(`${ApiRoutesConstants.HR_ATTENDANCE}/export?${q.toString()}`) as Observable<Blob>;

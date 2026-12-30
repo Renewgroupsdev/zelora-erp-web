@@ -202,6 +202,9 @@ export class CallOutcomeDialog implements OnInit {
   }
 
   select(code: string): void {
+    // "Not Interested" is always Cool; leaving it goes back to General.
+    if (code === 'not_interested') this.followUpType = 1;
+    else if (this.selectedCode() === 'not_interested') this.followUpType = 0;
     this.selectedCode.set(code);
     this.errors.set({});
     if (this.action() === 'appointment') this.loadSlots();

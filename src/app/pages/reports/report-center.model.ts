@@ -2,7 +2,7 @@
 
 export type ReportColumnType = 'text' | 'number' | 'money' | 'percent' | 'date' | 'datetime' | 'status' | 'boolean';
 export type ReportFilterType = 'text' | 'select' | 'multiselect' | 'number' | 'date' | 'boolean';
-export type ReportFormat = 'pdf' | 'xlsx' | 'csv';
+export type ReportFormat = 'pdf' | 'xlsx';
 
 export interface ReportColumn {
   key: string;

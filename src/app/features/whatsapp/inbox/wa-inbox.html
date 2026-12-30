@@ -273,7 +273,6 @@
               <button type="button" role="menuitem" (click)="closePopups(); chatSearchOpen() || toggleChatSearch()"><i class="bi bi-search"></i> Search</button>
               <button type="button" role="menuitem" (click)="startMsgSelect()"><i class="bi bi-check2-square"></i> Select messages</button>
               <button type="button" role="menuitem" (click)="exportChat('txt')"><i class="bi bi-file-earmark-text"></i> Export chat (text)</button>
-              <button type="button" role="menuitem" (click)="exportChat('csv')"><i class="bi bi-file-earmark-spreadsheet"></i> Export chat (Excel / CSV)</button>
               <button type="button" role="menuitem" (click)="closeChat()"><i class="bi bi-x-circle"></i> Close chat</button>
               @if (canRename() || canDelete()) { <hr /> }
               @if (canRename()) { <button type="button" role="menuitem" (click)="askBlock()"><i class="bi bi-slash-circle"></i> {{ active()?.contact?.blocked ? 'Unblock' : 'Block' }}</button> }

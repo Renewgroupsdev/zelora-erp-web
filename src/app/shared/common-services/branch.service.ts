@@ -159,7 +159,7 @@ export class BranchService {
     return (this.api.GET(`${ApiRoutesConstants.BRANCHES}/${id}/${tab}${qs ? `?${qs}` : ''}`) as Observable<any>).pipe(map(res => res.data as T));
   }
 
-  /** Server export (xlsx | csv | pdf) of the branches matching the filters. */
+  /** Server export (xlsx | pdf) of the branches matching the filters. */
   export(format: string, f: BranchFilterQuery): Observable<Blob> {
     const qs = new URLSearchParams({ format });
     if (f.search) qs.set('search', f.search);

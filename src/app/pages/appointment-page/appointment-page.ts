@@ -8,6 +8,7 @@ import { CommonDetailCard } from '../../shared/components/common-detail-card/com
 import { CommonFilterCard } from '../../shared/components/common-filter-card/common-filter-card';
 import { CommonTableCard } from '../../shared/components/common-table-card/common-table-card';
 import {
+  ExportFormat,
   CommonFilterState,
   DetailCardData,
   FilterOption,
@@ -17,6 +18,7 @@ import {
   TableRow,
 } from '../../shared/models/common-components.model';
 import { ToastService } from '../../shared/common-services/toast.service';
+import { downloadTable } from '../../shared/utils/table-export';
 import { ApiDataService } from '../../core/http/api.service';
 import { ApiRoutesConstants } from '../../shared/common-services/api-route-constants';
 import { FlowAppointmentRecord, FlowStatus, inr, statusLabel, treatmentNames } from '../../shared/models/appointment-flow.model';
@@ -24,7 +26,7 @@ import { AppointmentWizard } from './appointment-wizard/appointment-wizard';
 import { CustomerDetailsDialog } from './customer-details-dialog/customer-details-dialog';
 import { CancelAppointmentDialog } from './cancel-appointment-dialog/cancel-appointment-dialog';
 import { NewAppointmentDialog, NewAppointmentPreset, NewAppointmentResult } from './new-appointment-dialog/new-appointment-dialog';
-import { AppointmentCalendar, CalendarSelection, CalendarView, calendarRange, toIsoDate } from './appointment-calendar/appointment-calendar';
+import { AppointmentCalendar, CalendarSelection, CalendarView, calendarPeriod, calendarRange, toIsoDate } from './appointment-calendar/appointment-calendar';
 import { openLeadAudit } from '../../shared/components/lead-dialogs/lead-audit-dialog';
 import { AuthService } from '../../core/auth/auth.service';
 import { CanActionDirective } from '../../shared/directives/can-action.directive';
@@ -333,7 +335,21 @@ export class AppointmentPage implements OnInit {
     this.loadAppointments();
   }
 
-  onExport(): void { }
+  /** The bookings on screen: the calendar's month / week / day, or every filtered row of the list (all pages). */
+  onExport(format: ExportFormat): void {
+    // Until the reload ends, the records still belong to the previous period / filter.
+    if (this.loading) return void this.toast.warning('Appointments are still loading. Please try again.');
+    let title = 'Appointments';
+    let rows: TableRow[];
+    if (this.mode === 'calendar') {
+      const period = calendarPeriod(this.calendarAppointments, this.calendarView, this.calendarDate);
+      title = `${title} ${period.label}`;
+      rows = period.appointments.map(a => this.mapRow(a));
+    } else {
+      rows = this.listRows();
+    }
+    downloadTable(this.api, format, title, this.columns, rows, message => this.toast.warning(message));
+  }
 
   get recordCountText(): string {
     return `${this.totalRecords.toLocaleString()} records`;
@@ -453,15 +469,19 @@ export class AppointmentPage implements OnInit {
   }
 
   private refreshRows(): void {
-    // Converted appointments have become customers: they are listed in Customer Management, not here.
-    const filtered = this.appointments.filter(a => a.status !== 'Converted' && this.matchesBranch(a));
-    const sorted = this.sortRows(filtered.map(a => this.mapRow(a)));
+    const sorted = this.listRows();
 
     this.totalRecords = sorted.length;
     const totalPages = Math.max(1, Math.ceil(this.totalRecords / this.pageSize));
     if (this.currentPage > totalPages) this.currentPage = totalPages;
     const start = (this.currentPage - 1) * this.pageSize;
     this.rows = sorted.slice(start, start + this.pageSize);
+  }
+
+  /** Converted appointments have become customers: they are listed in Customer Management, not here. */
+  private listRows(): TableRow[] {
+    const filtered = this.appointments.filter(a => a.status !== 'Converted' && this.matchesBranch(a));
+    return this.sortRows(filtered.map(a => this.mapRow(a)));
   }
 
   private sortRows(rows: TableRow[]): TableRow[] {

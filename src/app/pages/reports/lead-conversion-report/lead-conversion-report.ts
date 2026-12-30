@@ -13,7 +13,7 @@ import { PageLoader } from '../../../shared/components/page-loader/page-loader';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 
 type DatePresetKey = 'all' | 'today' | 'yesterday' | 'this_week' | 'this_month' | 'last_month' | 'this_year' | 'custom';
-type ExportFormat = 'csv' | 'xlsx' | 'pdf';
+type ExportFormat = 'xlsx' | 'pdf';
 
 interface DatePreset {
   key: DatePresetKey;

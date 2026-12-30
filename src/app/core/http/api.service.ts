@@ -63,6 +63,12 @@ export class ApiDataService {
     return this.http.get(this.APIURL, { responseType: 'blob' });
   }
 
+  /** Export endpoints that take a body and answer with a file. */
+  POST_BLOB(path: string, json: unknown): any {
+    this.APIURL = `${environment.apiBaseUrl}${path}`;
+    return this.http.post(this.APIURL, json, { responseType: 'blob' });
+  }
+
   POST(path:string,json:any):any{
     this.APIURL=`${environment.apiBaseUrl}${path}`;
     return this.http.post<any>(this.APIURL, json).pipe(map(result => {
