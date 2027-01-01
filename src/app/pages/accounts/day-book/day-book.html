@@ -1,16 +1,16 @@
+@if (acc.loading()) { <app-page-loader [content]="true" /> }
 @let b = book();
 <div class="purchase-page container-fluid px-0">
 
   <div class="page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between">
     <div>
       <h6 class="page-title"><i class="bi bi-journal-bookmark-fill"></i> Day Book</h6>
-      <p class="page-subtitle">Daily cash &amp; bank position. Today's closing balance is tomorrow's opening balance.</p>
     </div>
     <div class="header-actions">
       <div class="segment" role="tablist" aria-label="Day book view">
-        <button type="button" role="tab" [class.active]="view() === 'day'" (click)="setView('day')">Day Book</button>
-        <button type="button" role="tab" [class.active]="view() === 'history'" (click)="setView('history')">Cash Book (daily)</button>
-        <button type="button" role="tab" [class.active]="view() === 'sales'" (click)="setView('sales')">Sales Register</button>
+        @if (may('tab-accounts-day-book')) { <button type="button" role="tab" [class.active]="view() === 'day'" (click)="setView('day')">Day Book</button> }
+        @if (!branchView() && may('tab-accounts-cash-book')) { <button type="button" role="tab" [class.active]="view() === 'history'" (click)="setView('history')">Cash Book (daily)</button> }
+        @if (may('tab-accounts-sales-register')) { <button type="button" role="tab" [class.active]="view() === 'sales'" (click)="setView('sales')">Sales Register</button> }
       </div>
       @if (view() === 'history') {
         <div class="date-range">
@@ -31,11 +31,8 @@
           <button type="button" aria-label="Next day" [disabled]="date() >= today" (click)="shift(1)"><i class="bi bi-chevron-right"></i></button>
         </div>
       }
-      @if (view() !== 'sales') {
-        <button *appCan="'export-day-book'" type="button" class="ghost-btn" (click)="exportExcel()"><i class="bi bi-file-earmark-excel"></i> Export Excel</button>
-      }
       <button *appCan="'add-voucher'" type="button" class="ghost-btn" [disabled]="!!b.closed" (click)="newVoucher()"><i class="bi bi-plus-lg"></i> Voucher</button>
-      <button *appCan="'add-bill'" type="button" class="add-lead-btn" [disabled]="!!b.closed" (click)="newBill()"><i class="bi bi-receipt"></i> Service Bill</button>
+      <button *appCan="'add-proforma-bill'" type="button" class="add-lead-btn" (click)="newBill()"><i class="bi bi-file-earmark-plus"></i> Proforma Bill</button>
     </div>
   </div>
 
@@ -43,7 +40,7 @@
 
   <app-module-tabs [tabs]="tabs()" label="Accounts"></app-module-tabs>
 
-  @if (previousOpen(); as prev) {
+  @if (!branchView() && previousOpen(); as prev) {
     <div class="alert-banner">
       <i class="bi bi-exclamation-triangle-fill"></i>
       <div style="flex: 1"><strong>{{ displayDate(prev) }} is not closed</strong> Close earlier days first so each opening balance is locked.</div>
@@ -54,13 +51,16 @@
   @if (view() === 'sales') {
     <app-sales-register></app-sales-register>
   } @else {
+  @if (branchView()) { <p class="page-subtitle"><i class="bi bi-diagram-3"></i> Branch movement</p> }
   <div class="balance-flow" [class.closed]="b.closed">
+    @if (!branchView()) {
     <div class="cell">
       <small>Opening Balance</small>
       <strong>{{ inr(b.opening) }}</strong>
       <span>b/f from {{ displayDate(prevDay()) }} closing</span>
     </div>
     <i class="bi bi-plus-lg op"></i>
+    }
     <div class="cell in">
       <small>Total Collection</small>
       <strong>{{ inr(b.receipts) }}</strong>
@@ -72,12 +72,15 @@
       <strong>{{ inr(b.payments) }}</strong>
       <span>expenses, vendors, refunds</span>
     </div>
+    @if (!branchView()) {
     <i class="bi bi-pause op eq"></i>
     <div class="cell close">
       <small>Closing Balance</small>
       <strong>{{ inr(b.closing) }}</strong>
       <span>Cash {{ inr(b.cashClosing) }} · Bank {{ inr(b.bankClosing) }}</span>
     </div>
+    }
+    @if (!branchView()) {
     <div class="cell status">
       @if (b.closed) {
         <span class="lock"><i class="bi bi-lock-fill"></i> Day closed</span>
@@ -89,23 +92,47 @@
         <button *appCan="'close-day-book'" type="button" class="add-lead-btn" (click)="closeDay()"><i class="bi bi-lock"></i> Close Day</button>
       }
     </div>
+    }
   </div>
 
   @if (view() === 'day') {
     <div class="split-row">
       <div class="split-card">
-        <h4><i class="bi bi-credit-card"></i> Collection by mode</h4>
-        @for (m of modes(); track m[0]) {
-          <div class="bar-row"><span>{{ m[0] }}</span><div class="bar"><span [style.width.%]="b.receipts ? (m[1] / b.receipts) * 100 : 0"></span></div><strong>{{ inr(m[1]) }}</strong></div>
-        } @empty { <p class="muted-note">No collections on this day.</p> }
+        <h4>
+          <button type="button" class="split-toggle" [attr.aria-expanded]="showSplit()" (click)="showSplit.set(!showSplit())">
+            <span><i class="bi bi-credit-card"></i> Collection by mode</span><i class="bi" [class.bi-chevron-down]="!showSplit()" [class.bi-chevron-up]="showSplit()"></i>
+          </button>
+        </h4>
+        @if (showSplit()) {
+          @for (m of modes(); track m[0]) {
+            <div class="bar-row"><span>{{ m[0] }}</span><div class="bar"><span [style.width.%]="b.receipts ? (m[1] / b.receipts) * 100 : 0"></span></div><strong>{{ inr(m[1]) }}</strong></div>
+          } @empty { <p class="muted-note">No collections on this day.</p> }
+        }
       </div>
       <div class="split-card">
-        <h4><i class="bi bi-building"></i> Collection by branch</h4>
-        @for (m of branchesSplit(); track m[0]) {
-          <div class="bar-row"><span>{{ m[0] }}</span><div class="bar"><span [style.width.%]="b.receipts ? (m[1] / b.receipts) * 100 : 0"></span></div><strong>{{ inr(m[1]) }}</strong></div>
-        } @empty { <p class="muted-note">No collections on this day.</p> }
+        <h4>
+          <button type="button" class="split-toggle" [attr.aria-expanded]="showSplit()" (click)="showSplit.set(!showSplit())">
+            <span><i class="bi bi-building"></i> Collection by branch</span><i class="bi" [class.bi-chevron-down]="!showSplit()" [class.bi-chevron-up]="showSplit()"></i>
+          </button>
+        </h4>
+        @if (showSplit()) {
+          @for (m of branchesSplit(); track m[0]) {
+            <div class="bar-row"><span>{{ m[0] }}</span><div class="bar"><span [style.width.%]="b.receipts ? (m[1] / b.receipts) * 100 : 0"></span></div><strong>{{ inr(m[1]) }}</strong></div>
+          } @empty { <p class="muted-note">No collections on this day.</p> }
+        }
       </div>
     </div>
+  }
+
+  @for (tab of [view()]; track tab) {
+    <app-common-filter-card
+      [searchPlaceholder]="view() === 'day' ? 'Search by voucher no, particulars or GST no' : 'Search by date or status'"
+      [filters]="filters"
+      [showExport]="may(view() === 'history' ? 'export-cash-book' : 'export-day-book')"
+      (searchChange)="onSearch($event)"
+      (filtersChange)="onFiltersChange($event)"
+      (exportClick)="export($event)"
+    ></app-common-filter-card>
   }
 
   <div class="table-col">

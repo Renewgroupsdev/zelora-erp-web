@@ -18,11 +18,12 @@ export type LedgerGroup =
   | 'Indirect Expenses'
   | 'Indirect Incomes'
   | 'Duties & Taxes'
-  | 'Capital Account';
+  | 'Capital Account' | 'Stock-in-Hand' | 'Fixed Assets' | 'Loans and Advances' | 'Loans' | 'Current Liabilities';
 
 export const LEDGER_GROUPS: LedgerGroup[] = [
   'Cash-in-Hand', 'Bank Accounts', 'Sundry Debtors', 'Sundry Creditors', 'Sales Accounts', 'Purchase Accounts',
   'Direct Expenses', 'Indirect Expenses', 'Indirect Incomes', 'Duties & Taxes', 'Capital Account',
+  'Stock-in-Hand', 'Fixed Assets', 'Loans and Advances', 'Loans', 'Current Liabilities',
 ];
 
 /** Groups that make up the "cash position" shown in the Day Book. */
@@ -67,7 +68,50 @@ export interface VoucherEntry {
   credit: number;
 }
 
+export const VOUCHER_BILL_TYPES = ['Bill / Invoice', 'Receipt', 'Other'] as const;
+/** Documents an expense takes. */
+export const EXPENSE_BILL_TYPES: readonly VoucherBillType[] = ['Bill / Invoice', 'Receipt'];
+export type VoucherBillType = (typeof VOUCHER_BILL_TYPES)[number];
+
+export const TRAVEL_BY = ['Bus', 'Flight', 'Train'] as const;
+
+/** Journey and ticket of a Travel expense line. */
+export interface TravelDetails {
+  from: string;
+  to: string;
+  by: string;
+  ticketNo: string;
+}
+
+export function travelText(t: TravelDetails | undefined): string {
+  return t ? `${t.by}: ${t.from} to ${t.to}, ticket ${t.ticketNo}` : '';
+}
+
+/** One line of a petty cash / expense voucher; the ledger is the expense type. */
+export interface ExpenseLine {
+  ledgerId: string;
+  description: string;
+  qty: number;
+  rate: number;
+  amount: number;
+  travel?: TravelDetails;
+}
+
 export interface Voucher {
+  /** Petty cash / expense vouchers only. */
+  expenseLines?: ExpenseLine[];
+  paidTo?: string;
+  /** Bill number of an expense (EXP/26-27/0001), given by the server. */
+  expenseNo?: string;
+  /** Code of the employee an expense was paid to (their name is `paidTo`). */
+  employeeCode?: string;
+  /** Budget type a payment was taken from. */
+  budgetId?: string;
+  budgetName?: string;
+  /** "Bank · XXXX1234" of a bank payment. */
+  bankAccount?: string;
+  /** Bills uploaded with the voucher. */
+  attachments?: { id: string; type: VoucherBillType; name: string; referenceNo?: string }[];
   id: string;
   voucherNo: string;
   type: VoucherType;
@@ -82,10 +126,17 @@ export interface Voucher {
   createdBy: string;
   createdAt: string;
   cancelled?: boolean;
+  /** Posted by a bill, payment or goods receipt: it cannot be cancelled by hand. */
+  isAuto?: boolean;
+  /** Set once cancelled. On a closed day the voucher stays and a reverse Journal offsets it. */
+  cancelReason?: string;
 }
 
+/** The company's own GSTIN, printed on bills, vouchers and registers. */
+export const COMPANY_GSTIN = '33AAPCR0671L1Z1';
+
 export type BillKind = 'Proforma' | 'Service';
-export type ProformaStatus = 'Draft' | 'Sent' | 'Converted' | 'Cancelled';
+export type ProformaStatus = 'Draft' | 'Sent' | 'Partially Paid' | 'Converted' | 'Cancelled';
 export type ServiceBillStatus = 'Unpaid' | 'Partially Paid' | 'Paid' | 'Cancelled';
 
 export interface BillItem {
@@ -108,15 +159,32 @@ export interface Bill {
   /** Proforma: quote valid till. Service: payment due date. */
   dueDate: string | null;
   customerName: string;
+  /** Customer / Vendor ID, when the bill's party has a record. */
+  customerCode?: string;
   customerPhone: string;
   customerAddress: string;
   customerGstin: string;
+  /** Who the bill is for, and their Customer / Vendor record (empty for a typed-in name). */
+  partyType?: 'customer' | 'vendor';
+  partyId?: number;
+  /** Set only when the supply is to another place than the branch (counter sales leave it empty). */
+  placeOfSupply?: string;
+  /** Decided by the server from the place of supply. */
+  taxType?: 'CGST_SGST' | 'IGST';
   partyLedgerId?: string;
+  /** On EMI: the partner owes `emiAmount` (already counted in paidAmount); the customer repays the partner. */
+  financePartner?: string;
+  emiMonths?: number;
+  emiLoanNo?: string;
+  emiAmount?: number;
   branch: string;
   items: BillItem[];
   notes: string;
   status: ProformaStatus | ServiceBillStatus;
   paidAmount: number;
+  /** Value of sales returns, and how much of it was paid back. */
+  returnedAmount?: number;
+  refundedAmount?: number;
   convertedFromId?: string;
   convertedToId?: string;
   salesVoucherId?: string;
@@ -144,6 +212,9 @@ export interface DayClose {
   closing: number;
   cashClosing: number;
   bankClosing: number;
+  countedCash?: number;
+  difference?: number;
+  differenceReason?: string;
   closedBy: string;
   closedAt: string;
 }
@@ -185,4 +256,78 @@ export function drCr(signed: number): string {
 
 export function voucherAmount(v: Pick<Voucher, 'entries'>): number {
   return v.entries.reduce((s, e) => s + e.debit, 0);
+}
+
+export const INDIAN_STATES = [
+  'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana',
+  'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya',
+  'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
+];
+
+/** A GST amount as CGST + SGST or IGST, following what the server saved on the bill. */
+export function gstSplit(gst: number, taxType?: 'CGST_SGST' | 'IGST'): { cgst: number; sgst: number; igst: number } {
+  return taxType === 'IGST' ? { cgst: 0, sgst: 0, igst: gst } : { cgst: gst / 2, sgst: gst / 2, igst: 0 };
+}
+
+/** A proforma still waiting for (the rest of) its payment. */
+export function isOpenProforma(b: Pick<Bill, 'kind' | 'status'>): boolean {
+  return b.kind === 'Proforma' && b.status !== 'Converted' && b.status !== 'Cancelled';
+}
+
+/** What the customer still owes on a bill, after returns and refunds. */
+export function billDue(b: Bill): number {
+  return billTotals(b.items).grandTotal - (b.returnedAmount ?? 0) + (b.refundedAmount ?? 0) - b.paidAmount;
+}
+
+export type ExpenseRequestStatus = 'Pending Approval' | 'Approved' | 'Rejected' | 'Paid' | 'Cancelled';
+
+/** An expense entered and not yet in the books: approved, then paid, which makes its Payment voucher. */
+export interface ExpenseRequest {
+  id: string;
+  expenseNo: string;
+  date: string;
+  status: ExpenseRequestStatus;
+  amount: number;
+  branch: string;
+  branchType: string;
+  branchId: number;
+  employeeName: string;
+  employeeCode: string;
+  lines: ExpenseLine[];
+  attachments: { id: string; type: VoucherBillType; name: string; referenceNo?: string }[];
+  rejectReason?: string;
+  approvedBy?: string;
+  voucherId?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** One budget type of a branch / franchise for one month, with the company bank account it is paid from. */
+export interface BranchBudget {
+  id: string;
+  /** Budget type: Travel, Office... */
+  name: string;
+  branch: string;
+  branchType: string;
+  branchId: number;
+  /** yyyy-mm */
+  month: string;
+  amount: number;
+  spent: number;
+  /** The branch's bank account it is paid from. */
+  bankAccountId: string;
+}
+
+/** A company bank account of a branch / franchise. */
+export interface BankAccount {
+  id: string;
+  branch: string;
+  branchType: string;
+  branchId: number;
+  bankName: string;
+  /** The bank ledger its money is posted to. */
+  ledgerId: string;
+  /** Last four digits only. */
+  accountNo: string;
+  ifsc: string;
 }

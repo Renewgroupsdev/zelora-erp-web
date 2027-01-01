@@ -1,0 +1,54 @@
+<div class="lead-modal">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-bank"></i></div>
+      <div class="title-content"><h2>Bank Accounts</h2></div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    <div class="form-field">
+      <label for="ba-branch">Branch / Franchise</label>
+      <div class="input-wrap"><i class="bi bi-building"></i>
+        <select id="ba-branch" [(ngModel)]="branch"><option value="">Select branch / franchise</option>@for (o of branchOptions.options(); track o.type + o.id) { <option [value]="o.name">{{ o.name }}</option> }</select>
+        <i class="bi bi-chevron-down select-arrow"></i>
+      </div>
+    </div>
+
+    @if (branch) {
+      <table class="items-table" style="margin: 12px 0">
+        <thead><tr><th>Bank</th><th>Account number</th><th>IFSC</th><th></th></tr></thead>
+        <tbody>
+          @for (a of accounts(); track a.id) {
+            <tr>
+              <td>{{ a.bankName }}</td><td>{{ a.accountNo }}</td><td>{{ a.ifsc }}</td>
+              <td><button *appCan="'manage-budget'; keepLabel: true" type="button" class="icon-btn" [attr.aria-label]="'Remove ' + a.bankName + ' ' + a.accountNo" (click)="remove(a)"><i class="bi bi-trash3"></i></button></td>
+            </tr>
+          } @empty { <tr><td colspan="4">No bank account added.</td></tr> }
+        </tbody>
+      </table>
+
+      <div class="form-grid cols-3" *appCan="'manage-budget'; keepLabel: true">
+        <div class="form-field">
+          <label for="ba-name">Bank name</label>
+          <div class="input-wrap"><i class="bi bi-bank"></i><input id="ba-name" maxlength="100" placeholder="e.g. HDFC Bank" [(ngModel)]="form.bankName" /></div>
+        </div>
+        <div class="form-field">
+          <label for="ba-no">Account number</label>
+          <div class="input-wrap"><i class="bi bi-hash"></i><input id="ba-no" maxlength="20" inputmode="numeric" autocomplete="off" placeholder="6-20 digits" [(ngModel)]="form.accountNo" /></div>
+        </div>
+        <div class="form-field">
+          <label for="ba-ifsc">IFSC</label>
+          <div class="input-wrap"><i class="bi bi-upc"></i><input id="ba-ifsc" maxlength="11" autocomplete="off" placeholder="HDFC0001234" [(ngModel)]="form.ifsc" /></div>
+        </div>
+      </div>
+    }
+    @if (error()) { <p class="error-text" role="alert">{{ error() }}</p> }
+  </div>
+
+  <div class="modal-footer-custom">
+    <button type="button" class="cancel-btn" (click)="close()">Close</button>
+    @if (branch) { <button *appCan="'manage-budget'; keepLabel: true" type="button" class="save-btn" [disabled]="saving()" (click)="add()"><i class="bi bi-plus-lg"></i> Add account</button> }
+  </div>
+</div>

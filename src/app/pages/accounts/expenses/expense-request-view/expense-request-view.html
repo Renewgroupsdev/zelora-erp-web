@@ -1,0 +1,112 @@
+@let r = request();
+@let status = r.status === 'Pending Approval' ? 'Pending' : r.status;
+<div [class.lead-modal]="!embeddedId()">
+  @if (!embeddedId()) {
+    <div class="modal-header-custom">
+      <div class="modal-title-wrap">
+        <div class="title-icon"><i class="bi bi-wallet2"></i></div>
+        <div class="title-content"><h2>{{ open() ? 'Payment Voucher' : 'Expense' }} · {{ r.expenseNo }}</h2></div>
+      </div>
+      <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+    </div>
+  }
+
+  <div class="ev" [class.modal-body-custom]="!embeddedId()">
+    <section class="summary">
+      <div class="avatar"><i class="bi bi-person-fill"></i></div>
+      <div class="who">
+        <strong>{{ r.employeeName }}</strong>
+        <span>{{ r.employeeCode }} · {{ r.branch }}</span>
+        <span>Bill date {{ displayDate(r.date) }} · entered by {{ r.createdBy }}</span>
+      </div>
+      <div class="total">
+        <span class="chip" [attr.data-status]="status">{{ status }}</span>
+        <strong>₹{{ r.amount | number:'1.2-2' }}</strong>
+      </div>
+    </section>
+
+    @if (r.status === 'Rejected') {
+      <div class="rejected" role="status"><i class="bi bi-x-octagon-fill"></i><div><strong>Rejected</strong><span>{{ r.rejectReason || 'No reason given' }}</span></div></div>
+    }
+
+    <div class="lines">
+      <table>
+        <thead><tr><th>Expense</th><th>Details</th><th class="num">Amount (₹)</th></tr></thead>
+        <tbody>
+          @for (l of r.lines; track $index) {
+            <tr><td><strong>{{ acc.ledgerName(l.ledgerId) }}</strong></td><td>{{ l.description || '-' }}@if (l.travel) { <small>{{ travelText(l.travel) }}</small> }</td><td class="num">{{ l.amount | number:'1.2-2' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="bills">
+      @for (a of r.attachments; track a.id) {
+        <button type="button" class="bill" (click)="openBill(a.id)">
+          <i class="bi bi-file-earmark-text"></i>
+          <span><strong>{{ a.type }}{{ a.referenceNo ? ' · Ref ' + a.referenceNo : '' }}</strong><small>{{ a.name }}</small></span>
+          <i class="bi bi-eye"></i>
+        </button>
+      } @empty { <p class="muted-text"><i class="bi bi-paperclip"></i> No bill uploaded.</p> }
+    </div>
+
+    @if (r.approvedBy) { <p class="muted-text"><i class="bi bi-check2-circle"></i> Approved by {{ r.approvedBy }}</p> }
+
+    @if (open()) {
+      <ng-container *appCan="'approve-expense'">
+        <section class="pay">
+          <h4><i class="bi bi-cash-coin"></i> Payment</h4>
+          <div class="form-grid cols-3">
+            @if (budgets().length) {
+              <div class="form-field">
+                <label for="rv-budget">Budget type</label>
+                <div class="input-wrap"><i class="bi bi-piggy-bank"></i>
+                  <select id="rv-budget" [ngModel]="budget()?.id ?? ''" (ngModelChange)="budgetId = $event"><option value="">Choose budget type</option>@for (o of budgets(); track o.id) { <option [value]="o.id">{{ o.name }} · ₹{{ o.amount - o.spent | number:'1.2-2' }} left</option> }</select>
+                  <i class="bi bi-chevron-down select-arrow"></i>
+                </div>
+              </div>
+            }
+            <div class="form-field"><label for="rv-date">Payment date</label><div class="input-wrap"><i class="bi bi-calendar3"></i><input id="rv-date" type="date" [min]="r.date" [max]="today" [(ngModel)]="date" /></div></div>
+            <div class="form-field"><label for="rv-method">Payment mode</label><div class="input-wrap"><i class="bi bi-bank"></i><select id="rv-method" [(ngModel)]="method"><option value="Bank Transfer">Internet banking</option><option value="Cash">Cash</option></select><i class="bi bi-chevron-down select-arrow"></i></div></div>
+            <div class="form-field">
+              <label for="rv-from">Paid from</label>
+              <div class="input-wrap"><i class="bi bi-building"></i>
+                @if (method === 'Cash') {
+                  <input id="rv-from" disabled [value]="r.branch + ' · Cash'" />
+                } @else {
+                  <select id="rv-from" [ngModel]="account()?.id ?? ''" (ngModelChange)="bankAccountId = $event"><option value="">{{ accounts().length ? 'Choose bank account' : 'No bank account for ' + r.branch }}</option>@for (a of accounts(); track a.id) { <option [value]="a.id">{{ a.bankName }} · {{ a.accountNo }}</option> }</select>
+                  <i class="bi bi-chevron-down select-arrow"></i>
+                }
+              </div>
+            </div>
+            <div class="form-field"><label for="rv-ref">Transaction reference{{ method === 'Cash' ? ' (optional)' : '' }}</label><div class="input-wrap"><i class="bi bi-hash"></i><input id="rv-ref" maxlength="60" autocomplete="off" [(ngModel)]="reference" /></div></div>
+          </div>
+          @if (budget(); as b) {
+            <div class="budget">
+              <div><small>Budget</small><strong>₹{{ b.amount | number:'1.2-2' }}</strong></div>
+              <div><small>Left</small><strong>₹{{ b.amount - b.spent | number:'1.2-2' }}</strong></div>
+              <div [class.short]="r.amount > b.amount - b.spent"><small>After this payment</small><strong>₹{{ b.amount - b.spent - r.amount | number:'1.2-2' }}</strong></div>
+              @if (method !== 'Cash' && account(); as a) { <div class="bank"><small>{{ r.branch }} pays from</small><strong>{{ a.bankName }}</strong><span>{{ a.accountNo }} · {{ a.ifsc }}</span></div> }
+            </div>
+          }
+        </section>
+        @if (r.status === 'Pending Approval') {
+          <div class="form-field" style="margin-top: 12px">
+            <label for="rv-reason">Rejection reason (needed only to reject)</label>
+            <div class="input-wrap textarea-wrap"><i class="bi bi-card-text"></i><textarea id="rv-reason" rows="2" maxlength="255" placeholder="Why is this expense rejected?" [attr.aria-invalid]="!!reasonError()" [(ngModel)]="reason" (ngModelChange)="reasonError.set('')"></textarea></div>
+            @if (reasonError()) { <small class="error-text" role="alert">{{ reasonError() }}</small> }
+          </div>
+        }
+      </ng-container>
+    }
+  </div>
+
+  @if (!embeddedId() && open()) {
+    <div class="modal-footer-custom">
+      <ng-container *appCan="'approve-expense'">
+        @if (r.status === 'Pending Approval') { <button type="button" class="cancel-btn" [disabled]="busy()" (click)="reject()"><i class="bi bi-x-circle"></i> Reject</button> }
+        <button type="button" class="save-btn" [disabled]="busy()" (click)="pay()"><i class="bi bi-send"></i> {{ busy() ? 'Saving...' : r.status === 'Approved' ? 'Pay' : 'Approve & pay' }}</button>
+      </ng-container>
+    </div>
+  }
+</div>

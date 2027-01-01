@@ -1,3 +1,4 @@
+@if (acc.loading()) { <app-page-loader [content]="true" /> }
 <div class="purchase-page container-fluid px-0">
 
   <div class="page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between">
@@ -6,12 +7,6 @@
       <p class="page-subtitle">Sales, Purchase, Receipt, Payment, Contra, Journal, Credit Note and Debit Note - every entry balanced Dr = Cr.</p>
     </div>
     <div class="header-actions">
-      <div class="segment" role="tablist" aria-label="Voucher view">
-        <button type="button" role="tab" [class.active]="view() === 'All'" (click)="setView('All')">All Vouchers</button>
-        <button type="button" role="tab" [class.active]="view() === 'Credit Note'" (click)="setView('Credit Note')">Credit Notes</button>
-        <button type="button" role="tab" [class.active]="view() === 'Debit Note'" (click)="setView('Debit Note')">Debit Notes</button>
-      </div>
-      <button *appCan="'export-vouchers'" type="button" class="ghost-btn" (click)="exportExcel()"><i class="bi bi-file-earmark-excel"></i> Export Excel</button>
       <button *appCan="'add-voucher'" type="button" class="add-lead-btn" (click)="newVoucher()"><i class="bi bi-plus-lg"></i> New Voucher</button>
     </div>
   </div>
@@ -31,7 +26,8 @@
   <app-common-filter-card
     searchPlaceholder="Search by voucher no, ledger, narration or reference"
     [filters]="filters"
-    [showExport]="false"
+    [showExport]="may('export-vouchers')"
+    (exportClick)="export($event)"
     (searchChange)="onSearch($event)"
     (filtersChange)="onFiltersChange($event)"
   ></app-common-filter-card>

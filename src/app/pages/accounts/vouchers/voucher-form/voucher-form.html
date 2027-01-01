@@ -2,126 +2,135 @@
   <div class="modal-header-custom">
     <div class="modal-title-wrap">
       <div class="title-icon"><i class="bi bi-journal-plus"></i></div>
-      <div class="title-content">
-        <h2>Accounting Voucher Creation · <span class="vtype">{{ type() }}</span></h2>
-        <p>Press F4-F9 / Ctrl+F8 / Ctrl+F9 to switch voucher type, like Tally.</p>
-      </div>
+      <div class="title-content"><h2>New Voucher</h2></div>
     </div>
     <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
-  </div>
-
-  <div class="type-bar" role="tablist" aria-label="Voucher type">
-    @for (t of types; track t) {
-      <button type="button" role="tab" [class.active]="type() === t" (click)="setType(t)"><kbd>{{ keys[t] }}</kbd> {{ t }}</button>
-    }
   </div>
 
   <div class="modal-body-custom">
     <div class="form-grid cols-3">
       <div class="form-field">
-        <label for="vf-date">Date</label>
-        <div class="input-wrap"><i class="bi bi-calendar3"></i><input id="vf-date" type="date" [max]="today" [(ngModel)]="date" /></div>
-        @if (acc.isClosed(date)) { <small class="error-text">This day is closed in the Day Book.</small> }
-      </div>
-      <div class="form-field">
-        <label for="vf-branch">Branch / Cost Centre</label>
-        <div class="input-wrap"><i class="bi bi-building"></i>
-          <select id="vf-branch" [(ngModel)]="branch"><option value="">Select branch / franchise</option>@for (b of acc.branches; track b) { <option [value]="b">{{ b }}</option> }</select>
+        <label for="vf-type">Type</label>
+        <div class="input-wrap"><i class="bi bi-tags"></i>
+          <select id="vf-type" [ngModel]="type()" (ngModelChange)="setType($event)"><option value="Expenses">Expenses</option><option value="Other">Other</option></select>
           <i class="bi bi-chevron-down select-arrow"></i>
         </div>
       </div>
-      <div class="form-field">
-        <label for="vf-ref">Reference No</label>
-        <div class="input-wrap"><i class="bi bi-hash"></i><input id="vf-ref" maxlength="40" placeholder="Bill / invoice no" [(ngModel)]="reference" /></div>
-      </div>
-    </div>
-
-    @if (simple()) {
-      @if (type() !== 'Contra') {
-        <div class="section-title"><i class="bi bi-credit-card"></i> Mode</div>
-        <div class="mode-row">
-          @for (m of modes; track m) { <button type="button" [class.active]="mode === m" (click)="setMode(m)">{{ m }}</button> }
+      @if (type() === 'Expenses') {
+        <div class="form-field" style="grid-column: span 2">
+          <label for="vf-expense">Reference bill number</label>
+          <app-search-select inputId="vf-expense" icon="bi-wallet2" placeholder="Select expense bill number" searchPlaceholder="Search bill number or employee" emptyText="No expenses"
+            [options]="expenses()" [ngModel]="expenseId()" (ngModelChange)="expenseId.set($event)" />
+        </div>
+      } @else {
+        <div class="form-field">
+          <label for="vf-ref">Reference number</label>
+          <div class="input-wrap"><i class="bi bi-hash"></i><input id="vf-ref" disabled [value]="voucherNo() || 'Auto'" /></div>
+        </div>
+        <div class="form-field">
+          <label for="vf-paid-to">Name</label>
+          <div class="input-wrap"><i class="bi bi-person"></i><input id="vf-paid-to" maxlength="100" placeholder="Paid to" [(ngModel)]="paidTo" /></div>
         </div>
       }
-      <div class="form-grid" style="margin-top: 8px">
-        <div class="form-field">
-          <label for="vf-acc">{{ labels().account }}</label>
-          <div class="input-wrap"><i class="bi bi-safe"></i>
-            <select id="vf-acc" [(ngModel)]="accountId">@for (l of cashLedgers(); track l.id) { <option [value]="l.id">{{ l.name }}</option> }</select>
-            <i class="bi bi-chevron-down select-arrow"></i>
-          </div>
-          <small class="muted">Cur Bal: {{ balanceOf(accountId) }}</small>
+    </div>
+
+    @if (type() === 'Expenses') {
+      @if (paidVoucher(); as v) {
+        <p style="margin-top: 8px"><strong>{{ v.expenseNo }}</strong> · {{ v.paidTo }} · {{ v.branch }} · {{ v.mode }} · Paid by {{ v.voucherNo }}</p>
+        <div class="items-table-wrap">
+          <table class="items-table">
+            <thead><tr><th>Expense</th><th>Details</th><th class="num">Amount (₹)</th></tr></thead>
+            <tbody>@for (l of v.expenseLines; track $index) { <tr><td>{{ acc.ledgerName(l.ledgerId) }}</td><td>{{ l.description || '-' }}</td><td class="num">{{ l.amount | number:'1.2-2' }}</td></tr> }</tbody>
+          </table>
         </div>
-        <div class="form-field">
-          <label for="vf-part">{{ labels().particular }}</label>
-          <div class="input-wrap"><i class="bi bi-journal-text"></i>
-            <select id="vf-part" [(ngModel)]="particularId">
-              <option value="">Select ledger</option>
-              @for (l of particularOptions(); track l.id) { <option [value]="l.id">{{ l.name }} · {{ l.group }}</option> }
-            </select>
-            <i class="bi bi-chevron-down select-arrow"></i>
-          </div>
-          @if (particularId) { <small class="muted">Cur Bal: {{ balanceOf(particularId) }}</small> }
-        </div>
-        <div class="form-field">
-          <label for="vf-amt">Amount (₹)</label>
-          <div class="input-wrap"><i class="bi bi-currency-rupee"></i><input id="vf-amt" type="number" min="0" step="0.01" class="amount" [(ngModel)]="amount" /></div>
-        </div>
-      </div>
+      } @else if (expenseId()) {
+        @for (id of [expenseId()]; track id) { <app-expense-request-view [embeddedId]="id" (paid)="done($event)"></app-expense-request-view> }
+      }
     } @else {
-      <div class="section-title"><i class="bi bi-list-columns"></i> Particulars
+      <div class="form-grid cols-3">
+        <div class="form-field">
+          <label for="vf-date">Date</label>
+          <div class="input-wrap"><i class="bi bi-calendar3"></i><input id="vf-date" type="date" [max]="today" [(ngModel)]="date" (ngModelChange)="loadVoucherNo()" /></div>
+          @if (acc.isClosed(date)) { <small class="error-text">This day is closed in the Day Book.</small> }
+        </div>
+        <div class="form-field">
+          <label for="vf-branch">Branch</label>
+          <div class="input-wrap"><i class="bi bi-building"></i>
+            <select id="vf-branch" [(ngModel)]="branch"><option value="">Select branch / franchise</option>@for (b of acc.branches; track b) { <option [value]="b">{{ b }}</option> }</select>
+            <i class="bi bi-chevron-down select-arrow"></i>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="vf-method">Payment mode</label>
+          <div class="input-wrap"><i class="bi bi-bank"></i>
+            <select id="vf-method" [(ngModel)]="method"><option value="Cash">Cash</option><option value="Bank Transfer">Internet banking</option></select>
+            <i class="bi bi-chevron-down select-arrow"></i>
+          </div>
+        </div>
+        @if (budgets().length) {
+          <div class="form-field">
+            <label for="vf-budget">Budget type</label>
+            <div class="input-wrap"><i class="bi bi-piggy-bank"></i>
+              <select id="vf-budget" [ngModel]="budget()?.id ?? ''" (ngModelChange)="budgetId = $event"><option value="">Choose budget type</option>@for (o of budgets(); track o.id) { <option [value]="o.id">{{ o.name }} · ₹{{ o.amount - o.spent | number:'1.2-2' }} left</option> }</select>
+              <i class="bi bi-chevron-down select-arrow"></i>
+            </div>
+          </div>
+        }
+        @if (method === 'Bank Transfer') {
+          <div class="form-field">
+            <label for="vf-bank">Paid from</label>
+            <div class="input-wrap"><i class="bi bi-building"></i>
+              <select id="vf-bank" [ngModel]="account()?.id ?? ''" (ngModelChange)="bankAccountId = $event"><option value="">{{ accounts().length ? 'Choose bank account' : 'No bank account for this branch' }}</option>@for (a of accounts(); track a.id) { <option [value]="a.id">{{ a.bankName }} · {{ a.accountNo }}</option> }</select>
+              <i class="bi bi-chevron-down select-arrow"></i>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="vf-txn">Transaction reference (optional)</label>
+            <div class="input-wrap"><i class="bi bi-hash"></i><input id="vf-txn" maxlength="60" autocomplete="off" [(ngModel)]="reference" /></div>
+          </div>
+        }
+      </div>
+      @if (method === 'Bank Transfer' && account(); as a) { <p style="font-size: 12px">{{ branch }} pays from {{ a.bankName }}, {{ a.accountNo }}, {{ a.ifsc }}</p> }
+      <div class="section-title"><i class="bi bi-list-ul"></i> Payment Particulars
         <span class="spacer"></span>
-        <button type="button" class="link-btn" (click)="addLine('Dr')"><i class="bi bi-plus"></i> Dr line</button>
-        <button type="button" class="link-btn" (click)="addLine('Cr')"><i class="bi bi-plus"></i> Cr line</button>
+        <button *appCan="'add-ledger'; keepLabel: true" type="button" class="link-btn" (click)="newExpenseType()"><i class="bi bi-plus-lg"></i> New expense head</button>
+        <button type="button" class="link-btn" (click)="addLine()"><i class="bi bi-plus-lg"></i> Add line</button>
       </div>
       <div class="items-table-wrap">
         <table class="items-table grid">
-          <thead><tr><th style="width: 64px">Dr/Cr</th><th>Ledger</th><th class="num" style="width: 150px">Debit</th><th class="num" style="width: 150px">Credit</th><th style="width: 70px"></th></tr></thead>
+          <thead><tr><th style="width: 48px">S.No</th><th style="width: 30%">Details</th><th>Description</th><th class="num" style="width: 150px">Amount (₹)</th><th style="width: 44px"></th></tr></thead>
           <tbody>
-            @for (l of lines; track $index; let i = $index) {
+            @for (l of lines; track l; let i = $index) {
               <tr>
-                <td>
-                  <select class="cell-input" [(ngModel)]="l.side"><option value="Dr">By (Dr)</option><option value="Cr">To (Cr)</option></select>
-                </td>
-                <td>
-                  <select class="cell-input" [(ngModel)]="l.ledgerId">
-                    <option value="">Select ledger</option>
-                    @for (g of acc.ledgers(); track g.id) { <option [value]="g.id">{{ g.name }} · {{ g.group }}</option> }
-                  </select>
-                  @if (l.ledgerId) { <div class="muted">Cur Bal: {{ balanceOf(l.ledgerId) }}</div> }
-                </td>
-                <td class="num">@if (l.side === 'Dr') { <input class="cell-input amount" type="number" min="0" step="0.01" [(ngModel)]="l.amount" /> }</td>
-                <td class="num">@if (l.side === 'Cr') { <input class="cell-input amount" type="number" min="0" step="0.01" [(ngModel)]="l.amount" /> }</td>
-                <td>
-                  <button type="button" class="icon-btn bal" title="Fill difference" (click)="autoBalance(i)"><i class="bi bi-magic"></i></button>
-                  <button type="button" class="icon-btn" [disabled]="lines.length <= 2" (click)="removeLine(i)" aria-label="Remove line"><i class="bi bi-trash3"></i></button>
-                </td>
+                <td>{{ i + 1 }}</td>
+                <td><select class="cell-input" [attr.aria-label]="'Details, line ' + (i + 1)" [(ngModel)]="l.ledgerId"><option value="">Select details</option>@for (g of expenseTypes(); track g.id) { <option [value]="g.id">{{ g.name }}</option> }</select></td>
+                <td><input class="cell-input" maxlength="150" placeholder="Description of the expense" [attr.aria-label]="'Description, line ' + (i + 1)" [(ngModel)]="l.description" /></td>
+                <td class="num"><input class="cell-input amount" type="number" min="0" step="0.01" [attr.aria-label]="'Amount, line ' + (i + 1)" [(ngModel)]="l.amount" /></td>
+                <td><button type="button" class="icon-btn" [disabled]="lines.length === 1" (click)="removeLine(i)" aria-label="Remove line"><i class="bi bi-trash3"></i></button></td>
               </tr>
             }
           </tbody>
-          <tfoot>
-            <tr>
-              <td colspan="2" class="num"><strong>Total</strong> @if (difference()) { <span class="diff">Difference {{ drCr(difference()) }}</span> }</td>
-              <td class="num"><strong>{{ total('Dr') | number:'1.2-2' }}</strong></td>
-              <td class="num"><strong>{{ total('Cr') | number:'1.2-2' }}</strong></td>
-              <td></td>
-            </tr>
-          </tfoot>
+          <tfoot><tr><td colspan="3" class="num"><strong>Total</strong></td><td class="num"><strong>₹{{ total() | number:'1.2-2' }}</strong></td><td></td></tr></tfoot>
         </table>
       </div>
+      <app-bill-uploads [(bills)]="bills"></app-bill-uploads>
     }
 
-    <div class="form-field full-width" style="margin-top: 8px">
-      <label for="vf-narr">Narration</label>
-      <div class="input-wrap textarea-wrap"><i class="bi bi-card-text"></i><textarea id="vf-narr" rows="2" maxlength="255" [(ngModel)]="narration" placeholder="Being ..."></textarea></div>
+    @if (type() === 'Other' && error()) { <p class="error-text" style="font-size: 11px"><i class="bi bi-exclamation-circle"></i> {{ error() }}</p> }
+  </div>
+
+  @if (type() === 'Other') {
+    <div class="modal-footer-custom">
+      <button type="button" class="save-btn" [disabled]="saving()" (click)="save()"><i class="bi bi-check2-square"></i> {{ saving() ? 'Saving...' : 'Make payment' }}</button>
     </div>
-
-    @if (error()) { <p class="error-text" style="font-size: 11px"><i class="bi bi-exclamation-circle"></i> {{ error() }}</p> }
-  </div>
-
-  <div class="modal-footer-custom">
-    <span class="footer-note"><i class="bi bi-keyboard"></i> Debits must equal credits.</span>
-    <button type="button" class="cancel-btn" (click)="close()">Quit</button>
-    <button type="button" class="save-btn" [disabled]="saving()" (click)="save()"><i class="bi bi-check2-square"></i> Accept</button>
-  </div>
+  } @else if (expenseView(); as ev) {
+    @if (ev.open()) {
+      <div class="modal-footer-custom">
+        <ng-container *appCan="'approve-expense'">
+          @if (ev.request().status === 'Pending Approval') { <button type="button" class="cancel-btn" [disabled]="ev.busy()" (click)="ev.reject()"><i class="bi bi-x-circle"></i> Reject</button> }
+          <button type="button" class="save-btn" [disabled]="ev.busy()" (click)="ev.pay()"><i class="bi bi-send"></i> {{ ev.busy() ? 'Saving...' : ev.request().status === 'Approved' ? 'Pay' : 'Approve & pay' }}</button>
+        </ng-container>
+      </div>
+    }
+  }
 </div>

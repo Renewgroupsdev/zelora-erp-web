@@ -1,0 +1,58 @@
+<div class="lead-modal">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-piggy-bank"></i></div>
+      <div class="title-content"><h2>Budget Details</h2></div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    @if (budget(); as b) {
+      <section class="hero">
+        <div class="hero-top">
+          <div>
+            <h3>{{ b.name }}</h3>
+            <p><i class="bi bi-geo-alt-fill"></i> {{ b.branch }} <i class="bi bi-calendar3"></i> {{ monthName() }}</p>
+          </div>
+          <span class="chip" [class.warn]="used() >= 80" [class.over]="b.spent > b.amount">{{ b.spent > b.amount ? 'Over budget' : used() >= 80 ? 'Nearly used' : 'Within budget' }}</span>
+        </div>
+        <div class="tiles">
+          <div class="tile blue"><small>Budget</small><strong>{{ inr(b.amount) }}</strong></div>
+          <div class="tile orange"><small>Spent</small><strong>{{ inr(b.spent) }}</strong></div>
+          <div class="tile green" [class.red]="b.spent > b.amount"><small>Left</small><strong>{{ inr(b.amount - b.spent) }}</strong></div>
+        </div>
+      </section>
+
+      <section>
+        <h4>Paid from</h4>
+        @if (account(); as a) {
+          <div class="bank"><i class="bi bi-bank"></i><div><strong>{{ a.bankName }}</strong><span>A/c {{ a.accountNo }} · IFSC {{ a.ifsc }}</span></div></div>
+        } @else { <p class="empty">The bank account of this budget was removed. Edit the budget to choose another.</p> }
+      </section>
+
+      <section>
+        <h4>Payments <span class="count">{{ payments().length }}</span></h4>
+        @if (payments().length) {
+          <table class="items-table">
+            <thead><tr><th>Date</th><th>Voucher No</th><th>Paid to</th><th>Mode</th><th class="num">Amount</th><th></th></tr></thead>
+            <tbody>
+              @for (v of payments(); track v.id) {
+                <tr>
+                  <td>{{ displayDate(v.date) }}</td><td>{{ v.voucherNo }}</td><td>{{ v.paidTo || '-' }}</td><td>{{ v.mode === 'Bank Transfer' ? 'Internet banking' : v.mode }}</td>
+                  <td class="num">{{ inr(amountOf(v)) }}</td>
+                  <td><button type="button" class="icon-btn" [attr.aria-label]="'View ' + v.voucherNo" (click)="openVoucher(v.id)"><i class="bi bi-eye"></i></button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else { <p class="empty">No payment from this budget yet.</p> }
+      </section>
+    } @else { <p class="empty">This budget is no longer available.</p> }
+  </div>
+
+  <div class="modal-footer-custom">
+    <button type="button" class="cancel-btn" (click)="close()">Close</button>
+    @if (budget()) { <button *appCan="'manage-budget'; keepLabel: true" type="button" class="save-btn" (click)="edit()"><i class="bi bi-pencil"></i> Edit budget</button> }
+  </div>
+</div>

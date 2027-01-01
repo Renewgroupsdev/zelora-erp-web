@@ -1,0 +1,40 @@
+<div class="lead-modal">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-receipt"></i></div>
+      <div class="title-content"><h2>Receipts · {{ bill.billNo }}</h2></div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    <section class="hero">
+      <div class="who">
+        <strong>{{ bill.customerName }}</strong>
+        <span>{{ bill.customerCode || '-' }}@if (bill.customerPhone) { · {{ bill.customerPhone }} }</span>
+        <span class="chip" [class.due]="due > 0">{{ due > 0 ? 'Balance due' : 'Paid in full' }}</span>
+      </div>
+      <div class="sums">
+        <div><small>Bill</small><strong>{{ inr(total) }}</strong></div>
+        <div class="in"><small>Received</small><strong>{{ inr(bill.paidAmount) }}</strong></div>
+        <div [class.out]="due > 0"><small>Balance</small><strong>{{ inr(due) }}</strong></div>
+      </div>
+    </section>
+
+    <ol class="timeline">
+      @for (r of receipts; track r.id) {
+        <li>
+          <span class="dot"><i class="bi" [class]="modeIcon(r.mode)"></i></span>
+          <div class="info"><strong>{{ r.voucherNo }}</strong><span>{{ displayDate(r.date) }} · {{ r.mode }}</span></div>
+          <strong class="amount">{{ inr(acc.voucherAmount(r)) }}</strong>
+          <button type="button" class="pdf" [attr.aria-label]="'Receipt PDF ' + r.voucherNo" (click)="openReceipt(r.id)"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+        </li>
+      }
+    </ol>
+  </div>
+
+  <div class="modal-footer-custom">
+    <button type="button" class="cancel-btn" (click)="close()">Close</button>
+    @if (canInvoice()) { <button type="button" class="save-btn" (click)="openInvoice()"><i class="bi bi-file-earmark-pdf"></i> Tax Invoice PDF</button> }
+  </div>
+</div>

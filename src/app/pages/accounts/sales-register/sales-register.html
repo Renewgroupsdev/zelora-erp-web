@@ -1,29 +1,16 @@
-<div class="register-bar">
-  <div class="date-range">
-    <i class="bi bi-calendar3"></i>
-    <label>From <input type="date" aria-label="From date" [max]="to()" [ngModel]="from()" (ngModelChange)="$event && from.set($event)" /></label>
-    <i class="bi bi-arrow-right"></i>
-    <label>To <input type="date" aria-label="To date" [min]="from()" [max]="today" [ngModel]="to()" (ngModelChange)="$event && to.set($event)" /></label>
-  </div>
-  <div class="segment" role="group" aria-label="Quick period">
-    @for (p of periods; track p.label) {
-      <button type="button" [class.active]="from() === p.from && to() === p.to" (click)="from.set(p.from); to.set(p.to)">{{ p.label }}</button>
-    }
-  </div>
+<app-common-filter-card
+  searchPlaceholder="Search by customer, mobile, GSTIN or bill no"
+  [filters]="filters"
+  [showExport]="canExport()"
+  (searchChange)="search.set($event); page.set(1)"
+  (filtersChange)="onFilters($event)"
+  (exportClick)="export($event)"
+>
   <div class="segment" role="tablist" aria-label="Group by">
     <button type="button" role="tab" [class.active]="group() === 'items'" (click)="group.set('items')">Item wise</button>
     <button type="button" role="tab" [class.active]="group() === 'customers'" (click)="group.set('customers')">Customer wise</button>
   </div>
-  @if (group() === 'items') {
-    <div class="segment" role="tablist" aria-label="Sale type">
-      @for (t of types; track t) {
-        <button type="button" role="tab" [class.active]="type() === t" (click)="type.set(t)">{{ t }}</button>
-      }
-    </div>
-  }
-  <input class="date-input search" type="search" placeholder="Customer, mobile or bill no" aria-label="Search" [ngModel]="search()" (ngModelChange)="search.set($event)" />
-  <button *appCan="'export-day-book'" type="button" class="ghost-btn" (click)="exportExcel()"><i class="bi bi-file-earmark-excel"></i> Export Excel</button>
-</div>
+</app-common-filter-card>
 
 <div class="register-summary">
   <span>Service sales <strong>{{ inr(service()) }}</strong></span>
@@ -32,6 +19,7 @@
     <span>Taxable <strong>{{ inr(totals().taxable) }}</strong></span>
     <span>CGST <strong>{{ inr(totals().cgst) }}</strong></span>
     <span>SGST <strong>{{ inr(totals().sgst) }}</strong></span>
+    <span>IGST <strong>{{ inr(totals().igst) }}</strong></span>
     <span>Sale price <strong>{{ inr(totals().salePrice) }}</strong></span>
     <span>Disc. <strong>{{ inr(totals().discount) }}</strong></span>
     <span>Total GST <strong>{{ inr(totals().gst) }}</strong></span>

@@ -1,0 +1,35 @@
+.hero { padding: 14px; border-radius: 16px; background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: #fff; }
+.who {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+  strong { font-size: 16px; }
+  span { font-size: 12px; opacity: .85; }
+  .chip { margin-left: auto; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; opacity: 1; background: var(--status-green-bg); color: var(--status-green-text); }
+  .chip.due { background: var(--status-orange-bg); color: var(--status-orange-text); }
+}
+.sums {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px;
+  div { padding: 8px 10px; border-radius: 10px; background: var(--app-surface-solid); color: var(--text-dark); }
+  small { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
+  strong { font-size: 15px; }
+  .in strong { color: var(--status-green-text); }
+  .out strong { color: var(--status-red-text); }
+}
+
+.timeline { list-style: none; margin: 16px 0 0; padding: 0; }
+.timeline li {
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 10px;
+  border: 1px solid var(--border-soft); border-radius: 14px; background: var(--app-surface-solid); color: var(--text-dark);
+  &:not(:last-child)::after { content: ''; position: absolute; left: 30px; top: 100%; height: 10px; border-left: 2px dashed var(--primary-border-strong); }
+}
+.dot { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; background: var(--primary-soft); color: var(--primary-dark); font-size: 17px; }
+.info {
+  flex: 1; min-width: 0;
+  strong { display: block; font-size: 13px; }
+  span { font-size: 11px; color: var(--text-muted); }
+}
+.amount { font-size: 15px; }
+.pdf {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--primary-border-strong); border-radius: 10px;
+  background: var(--primary-soft); color: var(--primary-dark); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+  &:hover, &:focus-visible { background: var(--primary); color: #fff; }
+}

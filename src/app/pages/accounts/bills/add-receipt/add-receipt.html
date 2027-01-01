@@ -1,0 +1,109 @@
+<div class="lead-modal">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-receipt"></i></div>
+      <div class="title-content"><h2>Add Receipt</h2></div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    @if (done(); as d) {
+      <div class="success">
+        <i class="bi bi-check-circle-fill"></i>
+        <h3>{{ inr(d.amount) }} {{ d.vendor ? 'paid to' : 'received from' }} {{ d.party }}</h3>
+        @if (d.voucherNo) { <p>Receipt {{ d.voucherNo }}</p> }
+        @if (d.financed) { <p>{{ d.financed }}</p> }
+        <p class="balance" [class.clear]="!d.left">{{ d.left ? 'Balance still due ' + inr(d.left) : 'Paid in full' }}</p>
+        @if (d.voucherId && canDownload()) { <button type="button" class="save-btn" (click)="download(d.voucherId)"><i class="bi bi-file-earmark-pdf"></i> Download receipt</button> }
+      </div>
+    } @else {
+      <div class="kinds" role="group" aria-label="Bill type">
+        <button type="button" [class.active]="kind() === 'Service'" (click)="setKind('Service')"><i class="bi bi-scissors"></i> Service bill</button>
+        <button type="button" [class.active]="kind() === 'Product'" (click)="setKind('Product')"><i class="bi bi-box-seam"></i> Product bill</button>
+      </div>
+
+      <form class="finder" (ngSubmit)="find()">
+        <i class="bi bi-person-vcard"></i>
+        <input name="q" maxlength="30" autocomplete="off" [attr.aria-label]="kind() === 'Product' ? 'Customer or vendor ID, or mobile number' : 'Customer ID or mobile number'"
+          [placeholder]="kind() === 'Product' ? 'Customer / Vendor ID or mobile number' : 'Customer ID or mobile number'" [(ngModel)]="query" />
+        <button type="submit" class="save-btn" [disabled]="searching()"><i class="bi bi-search"></i> {{ searching() ? 'Finding...' : 'Find' }}</button>
+      </form>
+
+      @if (results(); as list) {
+        <div class="bills">
+          @for (b of list; track b.key) {
+            <button type="button" class="bill" [class.selected]="selected()?.key === b.key" [attr.aria-pressed]="selected()?.key === b.key" (click)="choose(b)">
+              <span class="top"><strong>{{ b.billNo }}</strong><span class="tag" [class.vendor]="b.purchase">{{ b.purchase ? 'We pay vendor' : 'Customer pays' }}</span></span>
+              <span class="who"><i class="bi bi-person-fill"></i> {{ b.party }}@if (b.contact) { · {{ b.contact }} }</span>
+              <span class="what">{{ displayDate(b.date) }} · {{ b.branch }} · {{ b.details }}</span>
+              <span class="money"><span><small>Bill</small>{{ inr(b.total) }}</span><span><small>Paid</small>{{ inr(b.paid) }}</span><span class="due"><small>Balance</small>{{ inr(b.due) }}</span></span>
+            </button>
+          } @empty { <p class="empty"><i class="bi bi-inbox"></i> No {{ kind().toLowerCase() }} bill with a balance for this ID or mobile number.</p> }
+        </div>
+      }
+
+      @if (selected(); as b) {
+        <section class="pay">
+          @if (canEmi()) {
+            <h4>Payment type</h4>
+            <div class="modes">
+              <button type="button" [class.active]="!emi" [attr.aria-pressed]="!emi" (click)="setEmi(false)"><i class="bi bi-wallet2"></i> Pay now</button>
+              <button type="button" [class.active]="emi" [attr.aria-pressed]="emi" (click)="setEmi(true)"><i class="bi bi-calendar2-range"></i> EMI</button>
+            </div>
+          }
+          @if (emi && canEmi()) {
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="ar-partner">Finance partner</label>
+                <div class="input-wrap"><i class="bi bi-bank"></i>
+                  <select id="ar-partner" [(ngModel)]="partner"><option value="">Select</option>@for (p of partners(); track p) { <option [value]="p">{{ p }}</option> }</select>
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="ar-months">Tenure</label>
+                <div class="input-wrap"><i class="bi bi-calendar2-week"></i>
+                  <select id="ar-months" [(ngModel)]="months">@for (m of emiMonths; track m) { <option [ngValue]="m">{{ m }} months</option> }</select>
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="ar-loan">Loan / approval number</label>
+                <div class="input-wrap"><i class="bi bi-hash"></i><input id="ar-loan" maxlength="60" autocomplete="off" [(ngModel)]="loanNo" /></div>
+              </div>
+            </div>
+          }
+          <h4>{{ emi && canEmi() ? 'Down payment mode' : 'Payment mode' }}</h4>
+          <div class="modes">
+            <button type="button" [class.active]="mode === 'Cash'" [attr.aria-pressed]="mode === 'Cash'" (click)="mode = 'Cash'"><i class="bi bi-cash-stack"></i> Cash</button>
+            <button type="button" [class.active]="mode === 'Bank Transfer'" [attr.aria-pressed]="mode === 'Bank Transfer'" (click)="mode = 'Bank Transfer'"><i class="bi bi-bank"></i> Internet banking</button>
+          </div>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="ar-amount">{{ emi && canEmi() ? 'Down payment (₹)' : 'Amount (₹)' }}</label>
+              <div class="input-wrap"><i class="bi bi-currency-rupee"></i><input id="ar-amount" type="number" [min]="emi ? 0 : 1" step="0.01" [max]="b.due" [(ngModel)]="amount" /></div>
+            </div>
+            <div class="form-field">
+              <label for="ar-date">Payment date</label>
+              <div class="input-wrap"><i class="bi bi-calendar3"></i><input id="ar-date" type="date" [max]="today" [(ngModel)]="date" /></div>
+            </div>
+            @if (mode === 'Bank Transfer') {
+              <div class="form-field">
+                <label for="ar-ref">Transaction reference</label>
+                <div class="input-wrap"><i class="bi bi-hash"></i><input id="ar-ref" maxlength="60" autocomplete="off" [(ngModel)]="reference" /></div>
+              </div>
+            }
+          </div>
+          <p class="after">{{ emi && canEmi() ? 'Financed by the partner' : 'Balance after this payment' }} <strong>{{ inr(left()) }}</strong></p>
+        </section>
+      }
+      @if (error()) { <p class="error-text" role="alert">{{ error() }}</p> }
+    }
+  </div>
+
+  <div class="modal-footer-custom">
+    <button type="button" class="cancel-btn" (click)="close()">{{ done() ? 'Close' : 'Cancel' }}</button>
+    @if (!done() && selected(); as b) {
+      <button type="button" class="save-btn" [disabled]="saving()" (click)="save()"><i class="bi bi-check2-circle"></i> {{ saving() ? 'Saving...' : b.purchase ? 'Pay vendor' : 'Add receipt' }}</button>
+    }
+  </div>
+</div>

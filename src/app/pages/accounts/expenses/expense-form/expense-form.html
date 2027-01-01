@@ -1,0 +1,158 @@
+<div class="lead-modal tally">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-wallet2"></i></div>
+      <div class="title-content"><h2>New Expense</h2></div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    <div class="section-title"><i class="bi" [class.bi-1-circle-fill]="step() === 1" [class.bi-2-circle-fill]="step() === 2"></i> {{ step() === 1 ? 'Step 1 of 2: Expense details' : 'Step 2 of 2: Bank details' }}</div>
+    @if (step() === 1) {
+    <div class="form-grid cols-3">
+      <div class="form-field">
+        <label for="ef-date">Bill Date</label>
+        <div class="input-wrap"><i class="bi bi-calendar3"></i><input id="ef-date" type="date" [max]="today" [(ngModel)]="date" (ngModelChange)="loadBillNo()" /></div>
+        @if (acc.isClosed(date)) { <small class="error-text">This day is closed in the Day Book.</small> }
+      </div>
+      <div class="form-field">
+        <label for="ef-no">Bill No</label>
+        <div class="input-wrap"><i class="bi bi-hash"></i><input id="ef-no" readonly placeholder="Auto-generated" [value]="billNo()" /></div>
+        <small class="muted">Auto-generated; confirmed on save.</small>
+      </div>
+      <div class="form-field">
+        <label for="ef-branch">Branch</label>
+        <div class="input-wrap"><i class="bi bi-building"></i>
+          @if (branchLocked()) {
+            <input id="ef-branch" readonly [value]="branch()" />
+          } @else {
+            <select id="ef-branch" [ngModel]="branch()" (ngModelChange)="branch.set($event)"><option value="">Select branch / franchise</option>@for (b of acc.branches; track b) { <option [value]="b">{{ b }}</option> }</select>
+            <i class="bi bi-chevron-down select-arrow"></i>
+          }
+        </div>
+      </div>
+      <div class="form-field">
+        <label for="ef-employee">Employee</label>
+        <app-search-select inputId="ef-employee" icon="bi-person-badge" [placeholder]="findingEmployee() ? 'Loading...' : 'Select employee'" searchPlaceholder="Search name or employee code" emptyText="No employees in your branch"
+          [options]="employeeOptions()" [disabled]="employeeLocked()" [ngModel]="employeeId()" (ngModelChange)="chooseEmployee($event)" />
+        @if (employeeError()) { <small class="error-text">{{ employeeError() }}</small> }
+      </div>
+    </div>
+
+    <div class="section-title"><i class="bi bi-list-ul"></i> Expenses
+      <span class="spacer"></span>
+      <button *appCan="'add-ledger'; keepLabel: true" type="button" class="link-btn" (click)="newExpenseType()"><i class="bi bi-tag"></i> New expense type</button>
+      <button type="button" class="link-btn" (click)="addLine()"><i class="bi bi-plus-lg"></i> Add line</button>
+    </div>
+    <div class="items-table-wrap">
+      <table class="items-table grid">
+        <thead><tr><th style="width: 48px">S.No</th><th style="width: 30%">Expense</th><th>Details</th><th class="num" style="width: 150px">Amount (₹)</th><th style="width: 44px"></th></tr></thead>
+        <tbody>
+          @for (l of lines; track l; let i = $index) {
+            <tr>
+              <td>{{ i + 1 }}</td>
+              <td><select class="cell-input" [attr.aria-label]="'Expense type, line ' + (i + 1)" [(ngModel)]="l.ledgerId"><option value="">Choose type</option>@for (g of expenseTypes(); track g.id) { <option [value]="g.id">{{ g.name }}</option> }</select></td>
+              <td><input class="cell-input" maxlength="150" placeholder="What was bought" [attr.aria-label]="'Details, line ' + (i + 1)" [(ngModel)]="l.description" /></td>
+              <td class="num"><input class="cell-input amount" type="number" min="0" step="0.01" [attr.aria-label]="'Amount, line ' + (i + 1)" [(ngModel)]="l.amount" /></td>
+              <td><button type="button" class="icon-btn" [disabled]="lines.length === 1" (click)="removeLine(i)" aria-label="Remove line"><i class="bi bi-trash3"></i></button></td>
+            </tr>
+            @if (isTravel(l)) {
+              <tr>
+                <td></td>
+                <td colspan="4">
+                  <div class="travel">
+                    <label>From *<input class="cell-input" maxlength="100" placeholder="Starting place" [(ngModel)]="l.travel.from" /></label>
+                    <label>To *<input class="cell-input" maxlength="100" placeholder="Destination" [(ngModel)]="l.travel.to" /></label>
+                    <label>Travel by *<select class="cell-input" [(ngModel)]="l.travel.by"><option value="">Choose</option>@for (t of travelBy; track t) { <option [value]="t">{{ t }}</option> }</select></label>
+                    <label>Ticket details *<input class="cell-input" maxlength="60" placeholder="Ticket no / PNR" [(ngModel)]="l.travel.ticketNo" /></label>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+        <tfoot><tr><td colspan="3" class="num"><strong>Total</strong></td><td class="num"><strong>₹{{ total() | number:'1.2-2' }}</strong></td><td></td></tr></tfoot>
+      </table>
+    </div>
+
+    <app-bill-uploads [(bills)]="bills" [types]="billTypes" [withReference]="true" [required]="ticketRequired()" [title]="ticketRequired() ? 'Upload ticket / bill' : 'Upload bills'"></app-bill-uploads>
+    } @else {
+    <div class="form-grid cols-3">
+      <div class="form-field">
+        <label for="ef-emp">Employee</label>
+        <div class="input-wrap"><i class="bi bi-person"></i><input id="ef-emp" disabled [value]="employee()?.name + ' (' + employee()?.code + ')'" /></div>
+      </div>
+      <div class="form-field">
+        <label for="ef-choose">Choose bank details</label>
+        <div class="input-wrap"><i class="bi bi-bank"></i>
+          <select id="ef-choose" [ngModel]="bankIndex()" (ngModelChange)="bankIndex.set($event)" [disabled]="!employee()?.banks?.length">
+            @if (!employee()?.banks?.length) { <option [ngValue]="-1">No bank details yet</option> }
+            @for (k of employee()?.banks; track $index) { <option [ngValue]="$index">{{ k.bank_name }} · {{ k.account_no }}{{ k.is_primary ? ' - Primary' : '' }}</option> }
+          </select>
+          <i class="bi bi-chevron-down select-arrow"></i>
+        </div>
+        @if (bank(); as k) {
+          @if (k.is_primary) { <small style="color: var(--status-green-text); font-weight: 600"><i class="bi bi-star-fill" style="color: var(--status-blue-text)"></i> Primary bank details</small> }
+          @else { <button type="button" class="link-btn" style="align-self: flex-start; margin-top: 4px" [disabled]="savingBank()" (click)="makePrimary()"><i class="bi bi-star"></i> Set as primary</button> }
+        }
+      </div>
+      @if (bank(); as k) {
+        <div class="form-field">
+          <label for="ef-bank">Bank Name</label>
+          <div class="input-wrap"><i class="bi bi-bank"></i><input id="ef-bank" disabled [value]="k.bank_name || '-'" /></div>
+        </div>
+        <div class="form-field">
+          <label for="ef-acno">Account No</label>
+          <div class="input-wrap"><i class="bi bi-credit-card-2-front"></i><input id="ef-acno" disabled [value]="k.account_no || '-'" /></div>
+        </div>
+        <div class="form-field">
+          <label for="ef-ifsc">IFSC</label>
+          <div class="input-wrap"><i class="bi bi-hash"></i><input id="ef-ifsc" disabled [value]="k.ifsc || '-'" /></div>
+        </div>
+      }
+    </div>
+    <div class="section-title"><i class="bi bi-plus-circle"></i> Another bank account
+      <span class="spacer"></span>
+      @if (!addingBank()) { <button type="button" class="link-btn" (click)="addingBank.set(true)"><i class="bi bi-plus-lg"></i> Add another bank details</button> }
+    </div>
+    @if (addingBank()) {
+      <div class="form-grid cols-3">
+        <div class="form-field">
+          <label for="ef-nb">Bank Name</label>
+          <div class="input-wrap"><i class="bi bi-bank"></i><input id="ef-nb" maxlength="100" placeholder="e.g. HDFC Bank" [(ngModel)]="newBank.bankName" /></div>
+        </div>
+        <div class="form-field">
+          <label for="ef-na">Account No</label>
+          <div class="input-wrap"><i class="bi bi-credit-card-2-front"></i><input id="ef-na" maxlength="20" inputmode="numeric" autocomplete="off" placeholder="6-20 digits, numbers only" [(ngModel)]="newBank.accountNo" /></div>
+        </div>
+        <div class="form-field">
+          <label for="ef-ni">IFSC</label>
+          <div class="input-wrap"><i class="bi bi-hash"></i><input id="ef-ni" maxlength="11" autocomplete="off" placeholder="HDFC0001234" [(ngModel)]="newBank.ifsc" /></div>
+        </div>
+      </div>
+      <label class="d-inline-flex align-items-center gap-2" style="margin-top: 6px; font-size: 12px"><input type="checkbox" [(ngModel)]="newBank.primary" /> Set as primary bank details</label>
+    }
+    @if (bankError()) { <p class="error-text" style="font-size: 11px"><i class="bi bi-exclamation-circle"></i> {{ bankError() }}</p> }
+    @if (addingBank()) {
+      <div style="display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px">
+        @if (employee()?.banks?.length) { <button type="button" class="link-btn" [disabled]="savingBank()" (click)="addingBank.set(false); bankError.set(''); newBank = { bankName: '', accountNo: '', ifsc: '', primary: false }">Cancel</button> }
+        <button type="button" class="link-btn" [disabled]="savingBank()" (click)="addBank()"><i class="bi bi-check2"></i> {{ savingBank() ? 'Saving...' : 'Save bank details' }}</button>
+      </div>
+    }
+    <p style="margin: 8px 0 0; text-align: right"><strong>Total ₹{{ total() | number:'1.2-2' }}</strong></p>
+    }
+
+    @if (error()) { <p class="error-text" style="font-size: 11px"><i class="bi bi-exclamation-circle"></i> {{ error() }}</p> }
+  </div>
+
+  <div class="modal-footer-custom">
+    <button type="button" class="cancel-btn" (click)="close()">Cancel</button>
+    @if (step() === 1) {
+      <button type="button" class="save-btn" (click)="next()">Next <i class="bi bi-arrow-right"></i></button>
+    } @else {
+      <button type="button" class="cancel-btn" [disabled]="saving()" (click)="back()"><i class="bi bi-arrow-left"></i> Back</button>
+      <button type="button" class="save-btn" [disabled]="saving()" (click)="save()"><i class="bi bi-check2-square"></i> {{ saving() ? 'Sending...' : 'Send for approval' }}</button>
+    }
+  </div>
+</div>

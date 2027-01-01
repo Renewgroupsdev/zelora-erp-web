@@ -11,7 +11,7 @@ import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
 import { BranchPerformance, CATEGORY_ICONS, IncentiveSlab, TREATMENT_CATEGORIES, TreatmentCategory } from '../../../shared/models/targets.model';
 import { downloadExcel } from '../../../shared/utils/export.util';
 import { inr, isoDate } from '../../../shared/utils/format.util';
-import { accountsTabs } from '../accounts-list-base';
+import { accountsMay, accountsTabs } from '../accounts-list-base';
 import { AutoModuleTabs } from '../../../shared/components/module-tabs/auto-module-tabs';
 import { RecordHistory } from '../../../shared/components/record-history/record-history';
 
@@ -29,7 +29,7 @@ export class Targets {
 
   readonly inr = inr;
   readonly month = signal(isoDate().slice(0, 7));
-  readonly tabs = computed(() => accountsTabs(this.acc));
+  readonly tabs = computed(() => accountsTabs(this.acc, a => accountsMay(this.auth, a)));
   readonly rules = this.store.rules;
   readonly access = this.store.access;
   readonly categories = TREATMENT_CATEGORIES;

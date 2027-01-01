@@ -8,7 +8,12 @@ import { AuthService } from '../../core/auth/auth.service';
 import {
   Bill,
   BillItem,
+  BranchBudget,
+  BankAccount,
+  ExpenseRequest,
   CASH_GROUPS,
+  ExpenseLine,
+  VoucherBillType,
   DayClose,
   EXPENSE_GROUPS,
   INCOME_GROUPS,
@@ -19,8 +24,7 @@ import {
   VoucherEntry,
   VoucherType,
   billTotals,
-  voucherAmount,
-} from '../models/accounts.model';
+  voucherAmount, billDue } from '../models/accounts.model';
 import { addDays, isoDate } from '../utils/format.util';
 import { RazorpayOrder } from '../models/appointment-flow.model';
 import { RazorpayResult } from './razorpay-checkout.service';
@@ -34,9 +38,12 @@ interface AccountsState {
   vouchers: Voucher[];
   bills: Bill[];
   dayCloses: DayClose[];
+  expenseRequests: ExpenseRequest[];
+  budgets: BranchBudget[];
+  bankAccounts: BankAccount[];
 }
 
-const emptyState = (): AccountsState => ({ ledgers: [], vouchers: [], bills: [], dayCloses: [] });
+const emptyState = (): AccountsState => ({ ledgers: [], vouchers: [], bills: [], dayCloses: [], expenseRequests: [], budgets: [], bankAccounts: [] });
 
 /**
  * Stable codes of the fixed system ledgers the posting rules rely on (Ledger.code on the server). Ledger ids are
@@ -49,10 +56,16 @@ export const LEDGER = {
   productSales: 'L-PROD',
   outputCgst: 'L-CGST',
   outputSgst: 'L-SGST',
+  outputIgst: 'L-IGST',
   inputCgst: 'L-ICGST',
   inputSgst: 'L-ISGST',
+  inputIgst: 'L-IIGST',
+  roundOff: 'L-ROFF',
   purchase: 'L-PURCH',
   capital: 'L-CAP',
+  pettyCash: 'L-PETTY',
+  travel: 'L-TRAVEL',
+  other: 'L-OTHER',
 } as const;
 
 export interface DayBookSummary {
@@ -70,6 +83,9 @@ export interface DayBookSummary {
 }
 
 export interface NewBillInput {
+  partyType?: 'customer' | 'vendor';
+  partyId?: number;
+  placeOfSupply?: string;
   kind: Bill['kind'];
   date: string;
   dueDate: string | null;
@@ -83,7 +99,44 @@ export interface NewBillInput {
   notes: string;
 }
 
+/** A bank account an employee's expenses are paid into; the number arrives masked. id null = the one on the HR record. */
+export interface EmployeeBank {
+  id: number | null;
+  bank_name: string | null;
+  account_no: string | null;
+  ifsc: string | null;
+  /** Where their expenses go unless another is chosen. Always the first of the list. */
+  is_primary: boolean;
+}
+
+/** A bill chosen for upload. */
+export interface BillUpload {
+  type: VoucherBillType;
+  /** The supplier's own bill / receipt number, when there is one. */
+  referenceNo?: string;
+  file: File;
+}
+
+/** A new expense, sent for approval. */
+export interface NewExpenseInput {
+  date: string;
+  branch: string;
+  employeeId: number;
+  bankAccountId: number | null;
+  lines: ExpenseLine[];
+  bills: BillUpload[];
+}
+
 export interface NewVoucherInput {
+  /** Who the money of a payment went to; printed on its receipt. */
+  paidTo?: string;
+  /** Budget a payment to an expense ledger is taken from. */
+  budgetId?: string;
+  /** The branch's account a bank payment goes out of. */
+  bankAccountId?: string;
+  /** What a hand-made payment was for, line by line; they add up to its expense debits. */
+  lines?: ExpenseLine[];
+  bills?: BillUpload[];
   type: VoucherType;
   date: string;
   entries: VoucherEntry[];
@@ -118,6 +171,9 @@ export class AccountsService {
   readonly vouchers = computed(() => this.state().vouchers.filter(v => !v.cancelled));
   readonly bills = computed(() => this.state().bills);
   readonly dayCloses = computed(() => this.state().dayCloses);
+  readonly expenseRequests = computed(() => this.state().expenseRequests);
+  readonly budgets = computed(() => this.state().budgets);
+  readonly bankAccounts = computed(() => this.state().bankAccounts);
   /** Branch names from GET /branches/options (live array, see BranchOptionsService). */
   readonly branches = this.branchList.nameList;
   /** Resolves once the branch options are loaded (forms use it to pick a default branch). */
@@ -126,11 +182,11 @@ export class AccountsService {
   readonly cashLedgers = computed(() => this.ledgers().filter(l => CASH_GROUPS.includes(l.group)));
   readonly receivables = computed(() => this.bills()
     .filter(b => b.kind === 'Service' && (b.status === 'Unpaid' || b.status === 'Partially Paid'))
-    .reduce((s, b) => s + billTotals(b.items).grandTotal - b.paidAmount, 0));
+    .reduce((s, b) => s + billDue(b), 0));
 
   constructor() {
     // The books changed elsewhere (another login posted a voucher, a bill status moved...): re-read quietly, the rows update in place.
-    const tables = ['ledgers', 'vouchers', 'voucher_entries', 'bills', 'bill_items', 'day_closes'];
+    const tables = ['ledgers', 'vouchers', 'voucher_entries', 'bills', 'bill_items', 'day_closes', 'expense_requests', 'branch_budgets', 'branch_bank_accounts'];
     this.realtime.record$.pipe(filter(c => c.table === '*' || tables.includes(c.table)), debounceTime(800)).subscribe(() => {
       if (this.loaded() && !this.loading()) void this.load(true);
     });
@@ -162,6 +218,9 @@ export class AccountsService {
         vouchers: (d.vouchers ?? []).map(toVoucher),
         bills: (d.bills ?? []).map(toBill),
         dayCloses: (d.day_closes ?? []).map(toDayClose),
+        expenseRequests: (d.expense_requests ?? []).map(toExpenseRequest),
+        budgets: (d.budgets ?? []).map(toBudget),
+        bankAccounts: (d.bank_accounts ?? []).map(toBankAccount),
       });
       this.loaded.set(true);
     } catch (e) {
@@ -231,7 +290,6 @@ export class AccountsService {
   // ---- Day Book ----
   dayBook(date: string): DayBookSummary {
     const cashIds = new Set(this.cashLedgers().map(l => l.id));
-    const cashLedgerId = this.idOf(LEDGER.cash);
     const position = (upto: string, before: boolean) => [...cashIds].reduce((s, id) => s + this.balance(id, upto, before), 0);
     // Opening = the frozen closing of the latest closed day before this one, plus any cash movement since that close.
     // With no closed day before it, fall back to the ledger position.
@@ -260,7 +318,8 @@ export class AccountsService {
     }
 
     const closing = round2(opening + receipts - payments);
-    const bankClosing = [...cashIds].filter(id => id !== cashLedgerId).reduce((s, id) => s + this.balance(id, date), 0);
+    // Petty cash is cash, not bank.
+    const bankClosing = this.ledgersIn(['Bank Accounts']).reduce((s, l) => s + this.balance(l.id, date), 0);
     return {
       date, opening, receipts, payments, closing,
       // Cash is the remainder so cash + bank always equals the carried-forward closing.
@@ -272,13 +331,14 @@ export class AccountsService {
   }
 
   isClosed(date: string): boolean {
-    return this.dayCloses().some(d => d.date === date);
+    // A day before a closed one is locked too: an entry there would change the closed day's figures.
+    return this.dayCloses().some(d => d.date >= date);
   }
 
   /** Locks the day on the server (it works the figures out itself); its closing balance is the next day's opening. */
-  async closeDay(date: string): Promise<DayClose | null> {
+  async closeDay(date: string, countedCash: number, differenceReason = ''): Promise<DayClose | null> {
     if (this.isClosed(date) || date > isoDate()) return null;
-    const res = await this.send('POST', `${BASE}/day-closes`, { date });
+    const res = await this.send('POST', `${BASE}/day-closes`, { date, counted_cash: countedCash, difference_reason: differenceReason || null });
     if (typeof res === 'string') {
       this.notifyError('Day not closed', res);
       return null;
@@ -332,12 +392,108 @@ export class AccountsService {
     if (error) return error;
     const unit = this.unitOf(input.branch);
     if (!unit) return 'Select a branch.';
-    const res = await this.send('POST', `${BASE}/vouchers`, {
+    const body = {
       type: input.type, date: input.date, narration: input.narration || null, mode: input.mode ?? null, reference: input.reference ?? null,
       ...unit,
       entries: input.entries.filter(e => e.debit || e.credit).map(e => ({ ledger_id: Number(e.ledgerId), debit: e.debit, credit: e.credit })),
-    });
+      paid_to: input.paidTo || null,
+      budget_id: input.budgetId ? Number(input.budgetId) : null,
+      bank_account_id: input.bankAccountId ? Number(input.bankAccountId) : null,
+      ...(input.lines ? { lines: input.lines.map(l => ({ ledger_id: Number(l.ledgerId), description: l.description || null, amount: l.amount })) } : {}),
+    };
+    const res = await this.send('POST', `${BASE}/vouchers`, input.bills?.length ? this.withBills(body, input.bills) : body);
     return this.saved(res, s => s.vouchers);
+  }
+
+  // ---- Expense requests and budgets ----
+  /** Sends an expense for approval. Resolves to the message when refused. */
+  async createExpense(input: NewExpenseInput): Promise<ExpenseRequest | string> {
+    const unit = this.unitOf(input.branch);
+    if (!unit) return 'Select a branch.';
+    const body = {
+      date: input.date, ...unit, employee_id: input.employeeId, employee_bank_account_id: input.bankAccountId,
+      expense_lines: input.lines.map(l => ({ ledger_id: Number(l.ledgerId), description: l.description || null, qty: l.qty, rate: l.rate,
+        ...(l.travel ? { travel_from: l.travel.from, travel_to: l.travel.to, travel_by: l.travel.by, ticket_no: l.travel.ticketNo } : {}) })),
+    };
+    const res = await this.send('POST', `${BASE}/expense-requests`, input.bills.length ? this.withBills(body, input.bills) : body);
+    if (typeof res === 'string') return res;
+    await this.load(true);
+    const id = String(res.data.result_id);
+    return this.expenseRequests().find(r => r.id === id) ?? 'Saved. Reload the page to see it.';
+  }
+
+  /** approve | reject | pay. The books are re-read afterwards. Resolves to the new record's id, or the message when refused. */
+  async expenseAction(id: string, action: 'approve' | 'reject' | 'pay', body: Record<string, unknown> = {}): Promise<{ resultId: string } | string> {
+    const res = await this.send('POST', `${BASE}/expense-requests/${id}/${action}`, body);
+    if (typeof res === 'string') return res;
+    await this.load(true);
+    return { resultId: String(res.data.result_id) };
+  }
+
+  async saveBudget(input: { id?: string; name: string; branchType: string; branchId: number; month: string; amount: number; bankAccountId: string }): Promise<string | null> {
+    return this.reloaded(await this.send('PUT', `${BASE}/budgets`, {
+      id: input.id ? Number(input.id) : null, name: input.name, branch_type: input.branchType, branch_id: input.branchId, month: input.month, amount: input.amount,
+      bank_account_id: Number(input.bankAccountId),
+    }));
+  }
+
+  async addBankAccount(input: { branchType: string; branchId: number; bankName: string; accountNo: string; ifsc: string }): Promise<string | null> {
+    return this.reloaded(await this.send('POST', `${BASE}/bank-accounts`, { branch_type: input.branchType, branch_id: input.branchId, bank_name: input.bankName, account_no: input.accountNo, ifsc: input.ifsc }));
+  }
+
+  async removeBankAccount(id: string): Promise<string | null> {
+    return this.reloaded(await this.send('DELETE', `${BASE}/bank-accounts/${id}`));
+  }
+
+  private async reloaded(res: any | string): Promise<string | null> {
+    if (typeof res === 'string') return res;
+    await this.load(true);
+    return null;
+  }
+
+  /** One more bank account for an employee: the new one's id and the whole list, or the message when refused. */
+  async addEmployeeBank(employeeId: number, bank: { bankName: string; accountNo: string; ifsc: string; primary: boolean }): Promise<{ result_id: number; banks: EmployeeBank[] } | string> {
+    const res = await this.send('POST', `${BASE}/expenses/employee/${employeeId}/banks`, { bank_name: bank.bankName, account_no: bank.accountNo, ifsc: bank.ifsc, is_primary: bank.primary });
+    return typeof res === 'string' ? res : res.data;
+  }
+
+  /** Makes this account the employee's primary one for expenses (null = the HR record's). Resolves to the re-ordered list. */
+  async setPrimaryBank(employeeId: number, bankId: number | null): Promise<EmployeeBank[] | string> {
+    const res = await this.send('PUT', `${BASE}/expenses/employee/${employeeId}/primary-bank`, { bank_account_id: bankId });
+    return typeof res === 'string' ? res : res.data.banks;
+  }
+
+  /** Bills added to a voucher that is already posted. */
+  async addVoucherBills(voucherId: string, bills: BillUpload[]): Promise<Voucher | string> {
+    return this.saved(await this.send('POST', `${BASE}/vouchers/${voucherId}/attachments`, this.withBills({}, bills)), s => s.vouchers);
+  }
+
+  /** The body as multipart form data with the files. Empty values are left out: the server reads them as not given. */
+  private withBills(body: Record<string, unknown>, bills: BillUpload[]): FormData {
+    const form = new FormData();
+    const add = (key: string, value: unknown): void => {
+      if (value === null || value === undefined) return;
+      if (Array.isArray(value)) value.forEach((v, i) => add(`${key}[${i}]`, v));
+      else if (typeof value === 'object') Object.entries(value).forEach(([k, v]) => add(`${key}[${k}]`, v));
+      else form.append(key, String(value));
+    };
+    Object.entries(body).forEach(([key, value]) => add(key, value));
+    bills.forEach((b, i) => {
+      form.append(`attachments[${i}][type]`, b.type);
+      if (b.referenceNo?.trim()) form.append(`attachments[${i}][reference_no]`, b.referenceNo.trim());
+      form.append(`attachments[${i}][file]`, b.file);
+    });
+    return form;
+  }
+
+  /** Manual vouchers only. Returns an error message when refused. */
+  async cancelVoucher(id: string, reason: string): Promise<string | null> {
+    const res = await this.send('POST', `${BASE}/vouchers/${id}/cancel`, { reason });
+    if (typeof res === 'string') return res;
+    this.merge(res.data.changes);
+    // A reversal is a new voucher and arrives in the same changes; re-read so both show as the server has them.
+    await this.load(true);
+    return null;
   }
 
   // ---- Bills ----
@@ -348,29 +504,22 @@ export class AccountsService {
   }
 
   /** `collect.razorpay` = the Checkout result; the server verifies it with Razorpay before booking the receipt. */
-  async createBill(input: NewBillInput, collect: { amount: number; mode: PaymentMode; razorpay?: RazorpayResult } | null): Promise<Bill | string> {
+  async createBill(input: NewBillInput, collect: { amount: number; mode: PaymentMode; reference?: string; razorpay?: RazorpayResult } | null): Promise<Bill | string> {
     if (input.kind === 'Service' && this.isClosed(input.date)) return `${input.date} is closed in the Day Book - reopen it or bill today.`;
     const unit = this.unitOf(input.branch);
     if (!unit) return 'Select a branch.';
     const employee = Number(input.employeeId);
     const res = await this.send('POST', `${BASE}/bills`, {
       kind: input.kind, date: input.date, due_date: input.dueDate || null,
+      party_type: input.partyType ?? null, party_id: input.partyId ?? null,
       customer_name: input.customerName, customer_phone: input.customerPhone || null, customer_address: input.customerAddress || null,
-      customer_gstin: input.customerGstin || null, notes: input.notes || null,
+      customer_gstin: input.customerGstin || null, place_of_supply: input.placeOfSupply || null, notes: input.notes || null,
       // HR employee ids are server ids; anything else (an unsaved / legacy id) is sent as "no seller".
       employee_id: Number.isInteger(employee) && employee > 0 ? employee : null,
       ...unit,
       items: input.items.map(i => ({ product_id: i.productId ?? null, description: i.description, sac: i.sac || null, qty: i.qty, rate: i.rate, discount_percent: i.discountPercent, gst_percent: i.gstPercent })),
-      collect: input.kind === 'Service' && collect?.amount ? { amount: collect.amount, mode: collect.mode, ...collect.razorpay } : null,
+      collect: input.kind === 'Service' && collect?.amount ? { amount: collect.amount, mode: collect.mode, reference: collect.reference || null, ...collect.razorpay } : null,
     });
-    return this.saved(res, s => s.bills);
-  }
-
-  async convertProforma(id: string, date = isoDate()): Promise<Bill | string> {
-    const p = this.bills().find(b => b.id === id);
-    if (!p || p.kind !== 'Proforma' || p.status === 'Converted' || p.status === 'Cancelled') return 'Only an open proforma can be converted.';
-    if (this.isClosed(date)) return `${date} is closed in the Day Book.`;
-    const res = await this.send('POST', `${BASE}/bills/${id}/convert`, { date });
     return this.saved(res, s => s.bills);
   }
 
@@ -380,13 +529,20 @@ export class AccountsService {
     else this.merge(res.data.changes);
   }
 
-  async collectPayment(billId: string, amount: number, mode: PaymentMode, date = isoDate()): Promise<Voucher | string> {
+  async collectPayment(billId: string, amount: number, mode: PaymentMode, date = isoDate(), reference = ''): Promise<Voucher | string> {
     const bill = this.bills().find(b => b.id === billId);
-    if (!bill || bill.kind !== 'Service') return 'Bill not found.';
-    const due = billTotals(bill.items).grandTotal - bill.paidAmount;
+    if (!bill || bill.status === 'Cancelled' || bill.status === 'Converted') return 'Bill not found.';
+    const due = billDue(bill);
     if (amount <= 0 || amount > due + 0.01) return `Amount must be between ₹1 and ₹${due.toLocaleString('en-IN')}.`;
     if (this.isClosed(date)) return `${date} is closed in the Day Book.`;
-    const res = await this.send('POST', `${BASE}/bills/${billId}/payments`, { amount, mode, date });
+    const res = await this.send('POST', `${BASE}/bills/${billId}/payments`, { amount, mode, date, reference: reference || null });
+    return this.saved(res, s => s.vouchers);
+  }
+
+  /** Down payment now (may be 0), the rest financed by an EMI partner. Returns the receipt, or the journal when nothing was paid down. */
+  async collectOnEmi(billId: string, down: number, mode: PaymentMode, date: string, reference: string, emi: { partner: string; months: number; loan_no: string }): Promise<Voucher | string> {
+    if (this.isClosed(date)) return `${date} is closed in the Day Book.`;
+    const res = await this.send('POST', `${BASE}/bills/${billId}/payments`, { amount: down, mode, date, reference: reference || null, emi });
     return this.saved(res, s => s.vouchers);
   }
 
@@ -394,6 +550,7 @@ export class AccountsService {
   async cancelBill(id: string, reason: string): Promise<Voucher | string | null> {
     const bill = this.bills().find(b => b.id === id);
     if (!bill) return 'Bill not found.';
+    if (bill.kind === 'Proforma' && bill.paidAmount > 0) return 'This proforma has receipts and cannot be cancelled.';
     if (bill.kind === 'Service' && bill.paidAmount > 0) return 'This bill has collections - refund them with a Payment voucher first.';
     const date = isoDate();
     if (bill.kind === 'Service' && this.isClosed(date)) return `${date} is closed in the Day Book.`;
@@ -430,6 +587,12 @@ export class AccountsService {
   // ---- API plumbing ----
 
   /** Branch / franchise picked by name -> the type + id pair the API stores. */
+  /** "branch:9" / "franchise:7" - how stock rows and list filters name a branch. */
+  branchKey(name: string): string {
+    const unit = this.unitOf(name);
+    return unit ? `${unit.branch_type}:${unit.branch_id}` : '';
+  }
+
   private unitOf(name: string): { branch_type: string; branch_id: number } | null {
     const option = this.branchList.byName(name);
     return option ? { branch_type: option.type, branch_id: option.id } : null;
@@ -443,6 +606,23 @@ export class AccountsService {
     } catch (e) {
       return errorMessage(e);
     }
+  }
+
+  /** A server-computed list or report under /accounts; the message when refused. */
+  async read(path: string): Promise<any | string> {
+    try {
+      return await firstValueFrom(this.api.GET(`${BASE}/${path}`) as Observable<any>);
+    } catch (e) {
+      return errorMessage(e);
+    }
+  }
+
+  /** A write under /accounts whose changed rows are merged in; resolves to the server's message when refused. */
+  async write(path: string, body: unknown): Promise<string | null> {
+    const res = await this.send('POST', `${BASE}/${path}`, body);
+    if (typeof res === 'string') return res;
+    this.merge(res.data?.changes); // register writes answer with no data
+    return null;
   }
 
   /** Merges the response's changed rows and returns the record named by `result_id` from the matching list. */
@@ -468,6 +648,7 @@ export class AccountsService {
       return next;
     };
     this.state.update(s => ({
+      ...s,
       ledgers: upsertFront(s.ledgers, (changes.ledgers ?? []).map(toLedger)),
       vouchers: upsertFront(s.vouchers, (changes.vouchers ?? []).map(toVoucher)),
       bills: upsertFront(s.bills, (changes.bills ?? []).map(toBill)),
@@ -507,11 +688,37 @@ function toLedger(r: any): Ledger {
   };
 }
 
+function toExpenseRequest(r: any): ExpenseRequest {
+  return {
+    id: String(r.id), expenseNo: r.expense_no, date: r.date, status: r.status, amount: num(r.amount),
+    branch: str(r.branch), branchType: r.branch_type, branchId: r.branch_id, employeeName: str(r.employee_name), employeeCode: str(r.employee_code),
+    lines: ((r.lines ?? []) as any[]).map(l => ({ ledgerId: String(l.ledger_id), description: str(l.description), qty: num(l.qty), rate: num(l.rate), amount: num(l.amount),
+      travel: l.travel_by ? { from: str(l.travel_from), to: str(l.travel_to), by: l.travel_by, ticketNo: str(l.ticket_no) } : undefined })),
+    attachments: ((r.attachments ?? []) as any[]).map(a => ({ id: String(a.id), type: a.type, name: a.name, referenceNo: a.reference_no || undefined })),
+    rejectReason: r.reject_reason || undefined, approvedBy: r.approved_by || undefined, voucherId: r.voucher_id ? String(r.voucher_id) : undefined,
+    createdBy: str(r.created_by), createdAt: str(r.created_at),
+  };
+}
+
+function toBudget(r: any): BranchBudget {
+  return {
+    id: String(r.id), name: str(r.name), branch: str(r.branch), branchType: r.branch_type, branchId: r.branch_id, month: r.month, amount: num(r.amount), spent: num(r.spent),
+    bankAccountId: r.bank_account_id ? String(r.bank_account_id) : '',
+  };
+}
+
+function toBankAccount(r: any): BankAccount {
+  return { id: String(r.id), branch: str(r.branch), branchType: r.branch_type, branchId: r.branch_id, bankName: str(r.bank_name), ledgerId: String(r.ledger_id), accountNo: str(r.account_no), ifsc: str(r.ifsc) };
+}
+
 function toVoucher(r: any): Voucher {
   return {
     id: String(r.id), voucherNo: r.voucher_no, type: r.type, date: r.date, narration: str(r.narration),
     mode: r.mode ?? undefined, reference: r.reference ?? undefined, billId: r.bill_id ? String(r.bill_id) : undefined,
-    branch: str(r.branch), createdBy: str(r.created_by), createdAt: str(r.created_at), cancelled: !!r.cancelled,
+    branch: str(r.branch), createdBy: str(r.created_by), createdAt: str(r.created_at), cancelled: !!r.cancelled, isAuto: !!r.is_auto || !!r.bill_id, cancelReason: r.cancel_reason || undefined, paidTo: r.paid_to || undefined, expenseNo: r.expense_no || undefined, employeeCode: r.employee_code || undefined, budgetId: r.budget_id ? String(r.budget_id) : undefined, budgetName: r.budget_name || undefined, bankAccount: r.bank_account || undefined,
+    expenseLines: ((r.expense_lines ?? []) as any[]).map(l => ({ ledgerId: String(l.ledger_id), description: str(l.description), qty: num(l.qty), rate: num(l.rate), amount: num(l.amount),
+      travel: l.travel_by ? { from: str(l.travel_from), to: str(l.travel_to), by: l.travel_by, ticketNo: str(l.ticket_no) } : undefined })),
+    attachments: ((r.attachments ?? []) as any[]).map(a => ({ id: String(a.id), type: a.type, name: a.name, referenceNo: a.reference_no || undefined })),
     entries: ((r.entries ?? []) as any[]).map(e => ({ ledgerId: String(e.ledger_id), debit: num(e.debit), credit: num(e.credit) })),
   };
 }
@@ -519,10 +726,12 @@ function toVoucher(r: any): Voucher {
 function toBill(r: any): Bill {
   return {
     id: String(r.id), billNo: r.bill_no, kind: r.kind, date: r.date, dueDate: r.due_date ?? null,
-    customerName: r.customer_name, customerPhone: str(r.customer_phone), customerAddress: str(r.customer_address), customerGstin: str(r.customer_gstin),
+    customerName: r.customer_name, customerCode: r.customer_code || undefined, customerPhone: str(r.customer_phone), customerAddress: str(r.customer_address), customerGstin: str(r.customer_gstin), placeOfSupply: str(r.place_of_supply), taxType: r.tax_type,
+    partyType: r.party_type === 'vendor' ? 'vendor' : 'customer', partyId: r.party_id ? Number(r.party_id) : undefined,
     partyLedgerId: r.party_ledger_id ? String(r.party_ledger_id) : undefined, branch: str(r.branch),
-    items: ((r.items ?? []) as any[]).map(i => ({ description: i.description, sac: str(i.sac), qty: num(i.qty), rate: num(i.rate), discountPercent: num(i.discount_percent), gstPercent: num(i.gst_percent) })),
-    notes: str(r.notes), status: r.status, paidAmount: num(r.paid_amount),
+    items: ((r.items ?? []) as any[]).map(i => ({ productId: i.product_id ? Number(i.product_id) : undefined, description: i.description, sac: str(i.sac), qty: num(i.qty), rate: num(i.rate), discountPercent: num(i.discount_percent), gstPercent: num(i.gst_percent) })),
+    notes: str(r.notes), status: r.status, paidAmount: num(r.paid_amount), returnedAmount: num(r.returned_amount), refundedAmount: num(r.refunded_amount),
+    financePartner: r.finance_partner || undefined, emiMonths: r.emi_months ? Number(r.emi_months) : undefined, emiLoanNo: r.emi_loan_no || undefined, emiAmount: num(r.emi_amount),
     convertedFromId: r.converted_from_id ? String(r.converted_from_id) : undefined,
     convertedToId: r.converted_to_id ? String(r.converted_to_id) : undefined,
     salesVoucherId: r.sales_voucher_id ? String(r.sales_voucher_id) : undefined,
@@ -534,7 +743,8 @@ function toBill(r: any): Bill {
 function toDayClose(r: any): DayClose {
   return {
     id: String(r.id), date: r.date, opening: num(r.opening), receipts: num(r.receipts), payments: num(r.payments), closing: num(r.closing),
-    cashClosing: num(r.cash_closing), bankClosing: num(r.bank_closing), closedBy: str(r.closed_by), closedAt: str(r.closed_at),
+    cashClosing: num(r.cash_closing), bankClosing: num(r.bank_closing), countedCash: r.counted_cash == null ? undefined : num(r.counted_cash), difference: num(r.difference), differenceReason: r.difference_reason || undefined,
+    closedBy: str(r.closed_by), closedAt: str(r.closed_at),
   };
 }
 
@@ -550,17 +760,3 @@ export function validateVoucher(input: NewVoucherInput, dayClosed: boolean): str
   if (dr !== cr) return `Debit (₹${dr.toLocaleString('en-IN')}) and credit (₹${cr.toLocaleString('en-IN')}) must match.`;
   return null;
 }
-
-/** Clinic services + retail products offered as quick picks on the bill form. */
-export const BILL_CATALOG: Omit<BillItem, 'qty'>[] = [
-  { description: 'Hair PRP Session', sac: '999722', rate: 4500, discountPercent: 0, gstPercent: 18 },
-  { description: 'Laser Hair Reduction - Full Face', sac: '999722', rate: 6000, discountPercent: 10, gstPercent: 18 },
-  { description: 'HydraFacial', sac: '999722', rate: 3500, discountPercent: 0, gstPercent: 18 },
-  { description: 'Chemical Peel', sac: '999722', rate: 2500, discountPercent: 5, gstPercent: 18 },
-  { description: 'Dermatologist Consultation', sac: '999312', rate: 500, discountPercent: 0, gstPercent: 18 },
-  { description: 'Anti-Hair-Fall Treatment Package (6 sittings)', sac: '999722', rate: 18000, discountPercent: 15, gstPercent: 18 },
-  { description: 'Minoxidil 5% Solution', sac: '3004', rate: 650, discountPercent: 0, gstPercent: 12 },
-  { description: 'Sunscreen SPF 50', sac: '3304', rate: 850, discountPercent: 0, gstPercent: 18 },
-  { description: 'Slimming Session - Body Contouring', sac: '999722', rate: 5500, discountPercent: 0, gstPercent: 18 },
-  { description: 'Weight Loss Programme (8 sittings)', sac: '999722', rate: 24000, discountPercent: 10, gstPercent: 18 },
-];

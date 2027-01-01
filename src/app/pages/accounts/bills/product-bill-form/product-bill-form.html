@@ -224,6 +224,19 @@
           }
 
           <div class="form-field">
+            <label for="pb-gstin">Customer GSTIN</label>
+            <div class="input-wrap"><i class="bi bi-upc"></i><input id="pb-gstin" maxlength="15" placeholder="Optional (B2B)" [(ngModel)]="customerGstin" /></div>
+          </div>
+          <div class="form-field">
+            <label for="pb-pos">Place of supply</label>
+            <div class="input-wrap"><i class="bi bi-map"></i>
+              <select id="pb-pos" [(ngModel)]="placeOfSupply">
+                <option value="">Same as branch (counter sale)</option>
+                @for (s of states; track s) { <option [value]="s">{{ s }}</option> }
+              </select>
+            </div>
+          </div>
+          <div class="form-field">
             <label for="pb-notes">Notes</label>
             <div class="input-wrap textarea-wrap"><i class="bi bi-card-text"></i><textarea id="pb-notes" rows="2" maxlength="150" [(ngModel)]="notes" placeholder="Shown on the bill"></textarea></div>
           </div>

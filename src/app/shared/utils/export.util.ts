@@ -47,17 +47,23 @@ export function saveBlob(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const LOGO_SRC = '/assets/Renew-plus-logo-title.png';
+/** Sized inline; the margin offsets the image's blank left edge. */
+const LOGO_HTML = `<img src="${LOGO_SRC}" alt="Renew Plus Hair and Skin Care" style="display: block; height: 60px; width: auto; margin: 0 0 6px -15px" />`;
+
 /** Prints the given document HTML (built with the `.doc-*` classes from erp-document.scss). */
 export function printDocument(title: string, html: string): void {
   const win = window.open('', '_blank', 'width=900,height=1100');
   if (!win) return;
-  win.document.write(`<!doctype html><html><head><title>${escapeXml(title)}</title><style>${DOC_PRINT_CSS}</style></head><body>${html}</body></html>`);
+  win.document.write(`<!doctype html><html><head><title>${escapeXml(title)}</title><style>${DOC_PRINT_CSS}</style></head><body>${html.includes(LOGO_SRC) ? '' : LOGO_HTML}${html}</body></html>`);
   win.document.close();
   win.focus();
-  setTimeout(() => {
+  // The logo must be loaded before printing, or it is missing from the paper.
+  const images = Array.from(win.document.images ?? [], img => img.decode().catch(() => undefined));
+  void Promise.all([...images, new Promise(done => setTimeout(done, 250))]).then(() => {
     win.print();
     win.close();
-  }, 250);
+  });
 }
 
 export function fileStamp(date = new Date()): string {

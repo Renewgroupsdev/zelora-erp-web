@@ -1,0 +1,63 @@
+@if (branch(); as name) {
+  <div class="bp-head">
+    <button type="button" class="bp-back" (click)="open(null)"><i class="bi bi-arrow-left"></i> All branches</button>
+    <h4><i class="bi bi-shop"></i> {{ name }}</h4>
+  </div>
+}
+
+@if (rows().length) {
+  @let t = totals();
+  <div class="bp-totals">
+    <div><small>Total income</small><strong>{{ inr(t.income) }}</strong></div>
+    <div><small>Total expenses</small><strong>{{ inr(t.expenses) }}</strong></div>
+    <div [class.profit]="t.profit > 0" [class.loss]="t.profit < 0">
+      <small><i class="bi" [class.bi-graph-up-arrow]="t.profit >= 0" [class.bi-graph-down-arrow]="t.profit < 0"></i> Total {{ t.profit < 0 ? 'loss' : 'profit' }}</small>
+      <strong>{{ inr(t.profit < 0 ? -t.profit : t.profit) }}</strong>
+    </div>
+    <div><small>Budget left</small><strong>{{ inr(t.left) }}</strong><span>of {{ inr(t.budget) }}</span></div>
+  </div>
+}
+
+@if (branch()) {
+  @for (r of rows(); track r.branch) {
+    <app-branch-bills [branch]="r.branch" [bills]="r.bills" (view)="openBill($event)" />
+  } @empty {
+    <p class="bp-empty">No entries in this period.</p>
+  }
+} @else {
+  <div class="bp-grid">
+    @for (r of rows(); track r.branch) {
+      <article class="bp-card" [class.loss]="r.profit < 0" (click)="open(r.branch)">
+        <header>
+          <h4><i class="bi bi-shop"></i> {{ r.branch }}</h4>
+          <span class="bp-tag">{{ r.profit < 0 ? 'Loss' : 'Profit' }}</span>
+        </header>
+        <strong class="bp-profit">{{ inr(r.profit < 0 ? -r.profit : r.profit) }}</strong>
+        <span class="bp-margin">{{ margin(r) }}</span>
+
+        <div class="bp-meter">
+          <div><span><b class="bp-key income"></b> Income</span><span>{{ inr(r.income) }}</span></div>
+          <div class="bp-track"><span class="income" [style.width.%]="width(r.income)"></span></div>
+          <div><span><b class="bp-key expense"></b> Expenses</span><span>{{ inr(r.expenses) }}</span></div>
+          <div class="bp-track"><span class="expense" [style.width.%]="width(r.expenses)"></span></div>
+        </div>
+
+        <div class="bp-budget">
+          <div class="bp-ring" [style.--used]="used(r) > 100 ? 100 : used(r)" [class.over]="r.left < 0" aria-hidden="true"></div>
+          <div>
+            <small>Budget used {{ used(r).toFixed(0) }}%</small>
+            <span>{{ inr(r.spent) }} of {{ inr(r.budget) }}</span>
+            <span [class.over]="r.left < 0">{{ r.left < 0 ? 'Over by ' + inr(-r.left) : inr(r.left) + ' left' }}</span>
+          </div>
+        </div>
+
+        <button type="button" class="bp-bills-btn">
+          <i class="bi bi-receipt"></i> {{ r.bills.length }} bill{{ r.bills.length === 1 ? '' : 's' }}
+          <i class="bi bi-chevron-right"></i>
+        </button>
+      </article>
+    } @empty {
+      <p class="bp-empty">No entries in this period.</p>
+    }
+  </div>
+}

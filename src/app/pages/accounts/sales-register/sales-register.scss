@@ -6,19 +6,6 @@
   min-height: 320px;
 }
 
-.register-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-
-  .search {
-    flex: 1;
-    min-width: 200px;
-    max-width: 320px;
-  }
-}
-
 .register-summary {
   display: flex;
   flex-wrap: wrap;

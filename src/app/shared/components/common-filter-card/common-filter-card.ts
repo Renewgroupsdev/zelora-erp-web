@@ -160,7 +160,7 @@ export class CommonFilterCard {
     }
 
     if (filter.key === 'date') {
-      if (!this.draftValues.dateFrom && !this.draftValues.dateTo) return 'All Dates';
+      if (!this.draftValues.dateFrom && !this.draftValues.dateTo) return filter.emptyLabel ?? 'All Dates';
       return `${this.draftValues.dateFrom || 'Start'} - ${this.draftValues.dateTo || 'End'}`;
     }
 

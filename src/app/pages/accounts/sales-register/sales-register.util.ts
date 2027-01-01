@@ -1,4 +1,4 @@
-import { Bill, BillItem, billTotals, lineAmount } from '../../../shared/models/accounts.model';
+import { Bill, BillItem, billTotals, lineAmount, gstSplit, billDue } from '../../../shared/models/accounts.model';
 
 export type SaleType = 'Service' | 'Product';
 
@@ -11,6 +11,7 @@ export interface SaleAmounts {
   taxable: number;
   cgst: number;
   sgst: number;
+  igst: number;
   gst: number;
   qty: number;
   payable: number;
@@ -53,15 +54,15 @@ export function saleLines(bills: Bill[], type: SaleType | 'All' = 'All'): SaleLi
       const a = lineAmount(i);
       return {
         bill, type: saleType(i), product: i.description, hsn: i.sac, qty: i.qty,
-        salePrice: a.gross, discount: a.discount, taxable: a.taxable, gst: a.gst, cgst: a.gst / 2, sgst: a.gst / 2,
-        cgstPercent: i.gstPercent / 2, sgstPercent: i.gstPercent / 2, payable: a.total,
+        salePrice: a.gross, discount: a.discount, taxable: a.taxable, gst: a.gst, ...gstSplit(a.gst, bill.taxType),
+        cgstPercent: gstSplit(i.gstPercent, bill.taxType).cgst, sgstPercent: gstSplit(i.gstPercent, bill.taxType).sgst, payable: a.total,
       };
     }));
 }
 
 /** Grand totals. Round off counts only for bills whose every line is listed (a type filter can split a mixed bill). */
 export function saleTotals(lines: SaleLine[]): SaleAmounts & { roundOff: number; grandTotal: number } {
-  const t: SaleAmounts = { salePrice: 0, discount: 0, taxable: 0, cgst: 0, sgst: 0, gst: 0, qty: 0, payable: 0 };
+  const t: SaleAmounts = { salePrice: 0, discount: 0, taxable: 0, cgst: 0, sgst: 0, igst: 0, gst: 0, qty: 0, payable: 0 };
   const listed = new Map<Bill, number>();
   for (const l of lines) {
     for (const k of Object.keys(t) as (keyof SaleAmounts)[]) t[k] += l[k];
@@ -82,8 +83,21 @@ export function customerSales(bills: Bill[]): CustomerSale[] {
     for (const i of b.items) c[saleType(i) === 'Service' ? 'service' : 'product'] += lineAmount(i).total;
     c.total += grand;
     c.received += b.paidAmount;
-    c.balance += grand - b.paidAmount;
+    c.balance += billDue(b);
     map.set(key, c);
   }
   return [...map.values()].sort((a, b) => b.total - a.total);
+}
+
+/** Treatment invoices and consultation fees have no bill: shown in the register as one-line sales, posted already. */
+export function serviceSaleBill(r: any): Bill {
+  const tax = Number(r.cgst) + Number(r.sgst) + Number(r.igst);
+  const taxable = Number(r.taxable);
+  const total = Math.round(taxable + tax);
+  const paid = Math.min(total, Number(r.paid) || 0);
+  return {
+    id: `v:${r.voucher_id}`, kind: 'Service', billNo: r.number, date: r.date, dueDate: null, customerName: r.customer ?? '', customerPhone: '', customerAddress: '', customerGstin: r.gstin ?? '',
+    branch: '', notes: '', financePartner: r.finance_partner || undefined, emiMonths: r.emi_months || undefined, status: paid >= total - 1 ? 'Paid' : paid > 0 ? 'Partially Paid' : 'Unpaid', paidAmount: paid >= total - 1 ? total : paid, salesVoucherId: String(r.voucher_id), createdBy: '', createdAt: r.date, taxType: Number(r.igst) ? 'IGST' : 'CGST_SGST',
+    items: [{ description: r.description, sac: r.sac, qty: 1, rate: taxable, discountPercent: 0, gstPercent: taxable ? Math.round((tax / taxable) * 100) : 0 }],
+  } as Bill;
 }

@@ -7,6 +7,7 @@ import { workInProgressMatch } from './shared/utils/module-tabs.util';
 
 /** Redirect to a WhatsApp Business page, keeping the query string (Facebook / Google sign-in results). */
 const toWhatsApp = (page: string): RedirectFunction => ({ queryParams }) => inject(Router).createUrlTree([`/app/whatsapp/${page}`], { queryParams });
+import { accountsTabGuard } from './pages/accounts/accounts-tab.guard';
 
 export const routes: Routes = [
   {
@@ -138,10 +139,18 @@ export const routes: Routes = [
       { path: 'franchises/:id', loadComponent: () => import('./pages/franchise-management/franchise-details/franchise-details').then(m => m.FranchiseDetails) },
       // Accounts
       { path: 'accounts', pathMatch: 'full', redirectTo: 'accounts/day-book' },
-      { path: 'accounts/day-book', loadComponent: () => import('./pages/accounts/day-book/day-book').then(m => m.DayBook) },
-      { path: 'accounts/bills', loadComponent: () => import('./pages/accounts/bills/bills').then(m => m.Bills) },
-      { path: 'accounts/vouchers', loadComponent: () => import('./pages/accounts/vouchers/vouchers').then(m => m.Vouchers) },
-      { path: 'accounts/ledgers', loadComponent: () => import('./pages/accounts/ledgers/ledgers').then(m => m.Ledgers) },
+      { path: 'accounts/day-book', canActivate: [accountsTabGuard], loadComponent: () => import('./pages/accounts/day-book/day-book').then(m => m.DayBook) },
+      { path: 'accounts/bills', canActivate: [accountsTabGuard], loadComponent: () => import('./pages/accounts/bills/bills').then(m => m.Bills) },
+      { path: 'accounts/vouchers', canActivate: [accountsTabGuard], loadComponent: () => import('./pages/accounts/vouchers/vouchers').then(m => m.Vouchers) },
+      { path: 'accounts/expenses', canActivate: [accountsTabGuard], loadComponent: () => import('./pages/accounts/expenses/expenses').then(m => m.Expenses) },
+      { path: 'accounts/budget', canActivate: [accountsTabGuard], loadComponent: () => import('./pages/accounts/budget/budget').then(m => m.Budget) },
+      { path: 'accounts/balance-sheet', canActivate: [accountsTabGuard], loadComponent: () => import('./pages/accounts/balance-sheet/balance-sheet').then(m => m.BalanceSheet) },
+      { path: 'accounts/ledgers', canActivate: [accountsTabGuard], loadComponent: () => import('./pages/accounts/ledgers/ledgers').then(m => m.Ledgers) },
+      // Purchase bills are listed in Bills -> Product Bills.
+      { path: 'accounts/purchase-bills', pathMatch: 'full', redirectTo: '/app/accounts/bills?view=product' },
+      // The financial reports are in the Reports module (Finance Reports).
+      { path: 'accounts/gst', pathMatch: 'full', redirectTo: 'reports' },
+      { path: 'accounts/reports', pathMatch: 'full', redirectTo: 'reports' },
       { path: 'accounts/targets', loadComponent: () => import('./pages/accounts/targets/targets').then(m => m.Targets) },
 
       // Audit Trail (read-only). Each page also checks its own Roles & Permissions action and the API authorises every call.

@@ -3,24 +3,32 @@
   <div class="modal-header-custom">
     <div class="modal-title-wrap">
       <div class="title-icon"><i class="bi bi-journal-text"></i></div>
-      <div class="title-content"><h2>{{ v.type }} · {{ v.voucherNo }}</h2><p>{{ displayDate(v.date) }} · {{ v.branch }} · by {{ v.createdBy }}</p></div>
+      <div class="title-content"><h2>{{ v.expenseNo ? 'Expense · ' + v.expenseNo : v.type + ' · ' + v.voucherNo }}</h2><p>{{ displayDate(v.date) }} · {{ v.branch }} · by {{ v.createdBy }}</p></div>
     </div>
     <app-record-history type="Voucher" [recordId]="v.id" [title]="v.voucherNo" />
     <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
   </div>
 
   <div class="modal-body-custom doc-body">
-    <div class="doc-sheet" #sheet>
+    @if (receiptUrl(); as src) {
+      <iframe class="pdf-preview" [src]="src" title="Receipt preview"></iframe>
+    } @else if (receiptLoading()) {
+      <p class="doc-words">Loading the receipt...</p>
+    }
+    <div class="doc-sheet" #sheet [style.display]="receiptUrl() || receiptLoading() ? 'none' : null">
       <div class="doc-head">
         <div>
-          <h1>RENEW Plus</h1>
+          <img src="/assets/Renew-plus-logo-title.png" alt="Renew Plus Hair and Skin Care" style="display: block; height: 60px; width: auto; margin: 0 0 6px -15px" />
           <p>Renew Plus Hair and Skin Care Pvt Ltd</p>
-          <p>Chennai, Tamil Nadu · GSTIN 33AAAAA0000A1Z5</p>
+          <p>Chennai, Tamil Nadu · GSTIN {{ companyGstin }}</p>
         </div>
         <div class="doc-meta">
           <h2>{{ title() }}</h2>
-          <p><strong>No:</strong> {{ v.voucherNo }}</p>
+          @if (v.expenseNo) { <p><strong>Bill No:</strong> {{ v.expenseNo }}</p> }
+          <p><strong>{{ v.expenseNo ? 'Voucher No' : 'No' }}:</strong> {{ v.voucherNo }}</p>
           <p><strong>Date:</strong> {{ displayDate(v.date) }}</p>
+          @if (v.bankAccount) { <p><strong>Paid from:</strong> {{ v.bankAccount }}</p> }
+          @if (v.budgetName) { <p><strong>Budget:</strong> {{ v.budgetName }}</p> }
           @if (v.reference) { <p><strong>Ref:</strong> {{ v.reference }}</p> }
         </div>
       </div>
@@ -31,6 +39,20 @@
           <div><small>GSTIN</small>{{ p.gstin || '-' }}</div>
           <div><small>Branch / Mode</small>{{ v.branch }}{{ v.mode ? ' · ' + v.mode : '' }}</div>
         </div>
+      }
+
+      @if (!isExpense() && v.paidTo) { <p class="doc-words"><strong>Paid to:</strong> {{ v.paidTo }}</p> }
+      @if (isExpense()) {
+        @if (v.paidTo) { <p class="doc-words"><strong>Paid to:</strong> {{ v.paidTo }}{{ v.employeeCode ? ' (' + v.employeeCode + ')' : '' }}</p> }
+        <table>
+          <thead><tr><th>S.No</th><th>Expense</th><th>Details</th><th class="num">Amount (₹)</th></tr></thead>
+          <tbody>
+            @for (l of v.expenseLines; track $index) {
+              <tr><td>{{ $index + 1 }}</td><td>{{ acc.ledgerName(l.ledgerId) }}</td><td>{{ l.description || '-' }}{{ l.qty === 1 ? '' : ' (' + l.qty + ' x ' + l.rate + ')' }}@if (l.travel) { <br />{{ travelText(l.travel) }} }</td><td class="num">{{ l.amount | number:'1.2-2' }}</td></tr>
+            }
+            <tr><td colspan="3"><strong>Total</strong></td><td class="num"><strong>{{ amount() | number:'1.2-2' }}</strong></td></tr>
+          </tbody>
+        </table>
       }
 
       <table>
@@ -52,10 +74,37 @@
       @if (v.narration) { <p class="doc-words"><strong>Narration:</strong> {{ v.narration }}</p> }
       <div class="doc-sign"><span>Prepared by {{ v.createdBy }}</span><span>Authorised Signatory</span></div>
     </div>
+
+    @if (v.attachments?.length) {
+      <div class="section-title"><i class="bi bi-paperclip"></i> Bills</div>
+      <div class="items-table-wrap">
+        <table class="items-table">
+          <tbody>
+            @for (a of v.attachments; track a.id) {
+              <tr><td>{{ a.type }}</td><td>{{ a.referenceNo ? 'Ref: ' + a.referenceNo : '' }}</td><td>{{ a.name }}</td><td class="num"><button type="button" class="link-btn" (click)="openBill(a.id)"><i class="bi bi-eye"></i> Open</button></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (v.type !== 'Receipt') {
+      <ng-container *appCan="'add-voucher'">
+        <app-bill-uploads [(bills)]="newBills" [types]="billTypes()" [withReference]="isExpense()"></app-bill-uploads>
+        @if (newBills().length) { <button type="button" class="link-btn" [disabled]="uploading()" (click)="uploadBills()"><i class="bi bi-upload"></i> {{ uploading() ? 'Uploading...' : 'Upload' }}</button> }
+      </ng-container>
+    }
   </div>
 
   <div class="modal-footer-custom">
     <button type="button" class="cancel-btn" (click)="close()">Close</button>
-    <button *appCan="'download-voucher-pdf'" type="button" class="save-btn" (click)="downloadPdf()"><i class="bi bi-file-earmark-pdf"></i> Download PDF</button>
+    @if (!v.isAuto && !v.cancelReason) {
+      <button *appCan="'cancel-voucher'" type="button" class="cancel-btn" (click)="cancelVoucher()"><i class="bi bi-x-circle"></i> Cancel voucher</button>
+    } @else if (v.cancelReason) {
+      <span>Cancelled: {{ v.cancelReason }}</span>
+    }
+    @if (v.type === 'Payment' && v.paidTo) {
+      <button *appCan="'download-voucher-pdf'" type="button" class="cancel-btn" (click)="openReceipt()"><i class="bi bi-receipt"></i> Receipt</button>
+    }
+    <button *appCan="'download-voucher-pdf'; keepLabel: true" type="button" class="save-btn" (click)="downloadPdf()"><i class="bi bi-file-earmark-pdf"></i> {{ isBillReceipt() ? 'Download Receipt PDF' : 'Download PDF' }}</button>
   </div>
 </div>

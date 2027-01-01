@@ -14,7 +14,7 @@ import { PurchaseService } from '../../../../shared/common-services/purchase.ser
 import { ToastService } from '../../../../shared/common-services/toast.service';
 import { RazorpayCheckoutService, RazorpayResult } from '../../../../shared/common-services/razorpay-checkout.service';
 import { PAYMENT_MODES as FLOW_PAYMENT_MODES, PaymentMode as FlowPaymentMode, PaymentOptions } from '../../../../shared/models/appointment-flow.model';
-import { Bill, BillItem, PaymentMode, billTotals, lineAmount } from '../../../../shared/models/accounts.model';
+import { Bill, BillItem, PaymentMode, billTotals, lineAmount, INDIAN_STATES } from '../../../../shared/models/accounts.model';
 import { isoDate } from '../../../../shared/utils/format.util';
 
 export interface ProductBillData {
@@ -93,6 +93,9 @@ export class ProductBillForm {
   mode: FlowPaymentMode = 'UPI';
   paidAmount: number | null = null;
   reference = '';
+  placeOfSupply = '';
+  customerGstin = '';
+  readonly states = INDIAN_STATES;
   notes = '';
 
   constructor() {
@@ -279,10 +282,10 @@ export class ProductBillForm {
     const result = await this.acc.createBill(
       {
         kind: 'Service', date: this.today, dueDate: this.today, branch: c.branch, notes: note,
-        customerName: c.name, customerPhone: c.phone, customerAddress: c.address ?? '', customerGstin: '',
+        customerName: c.name, customerPhone: c.phone, customerAddress: c.address ?? '', customerGstin: this.customerGstin.trim().toUpperCase(), placeOfSupply: this.placeOfSupply,
         items: this.items(),
       },
-      this.paying > 0 ? { amount: this.paying, mode: this.accountsMode(), razorpay: paid } : null,
+      this.paying > 0 ? { amount: this.paying, mode: this.accountsMode(), reference: this.reference.trim(), razorpay: paid } : null,
     );
     this.saving.set(false);
     if (typeof result === 'string') {

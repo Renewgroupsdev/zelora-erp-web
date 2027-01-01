@@ -30,6 +30,8 @@ export interface FilterOption {
   label: string;
   options?: string[];
   multiSelect?: boolean;
+  /** Date filter only: button text while no range is picked (default 'All Dates'), for pages with a default period. */
+  emptyLabel?: string;
 }
 
 export interface CommonFilterState {

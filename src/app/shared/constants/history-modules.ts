@@ -68,6 +68,7 @@ export const HISTORY_MODULE_SLUG: Record<string, string> = {
   User: 'user-management',
   Vendor: 'vendor-management',
   VendorNote: 'purchase-management',
+  EmployeeBankAccount: 'accounts-management',
   Voucher: 'accounts-management',
   VoucherEntry: 'accounts-management',
 };

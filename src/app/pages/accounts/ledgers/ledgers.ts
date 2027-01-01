@@ -1,3 +1,4 @@
+import { PageLoader } from '../../../shared/components/page-loader/page-loader';
 import { CommonModule } from '@angular/common';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
 import { Component, computed, signal } from '@angular/core';
@@ -38,7 +39,7 @@ const TRIAL_COLUMNS: TableColumn[] = [
 @Component({
   selector: 'app-ledgers',
   standalone: true,
-  imports: [AutoModuleTabs, CommonModule, FormsModule, MatDialogModule, CommonFilterCard, CommonTableCard, ModuleTabs, CanActionDirective],
+  imports: [PageLoader, AutoModuleTabs, CommonModule, FormsModule, MatDialogModule, CommonFilterCard, CommonTableCard, ModuleTabs, CanActionDirective],
   templateUrl: './ledgers.html',
   styleUrls: ['../../../shared/styles/erp-page.scss', './ledgers.scss'],
 })

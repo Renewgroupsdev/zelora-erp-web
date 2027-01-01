@@ -1,13 +1,16 @@
+import { BranchContextService } from '../../../shared/common-services/branch-context.service';
+import { PageLoader } from '../../../shared/components/page-loader/page-loader';
 import { CommonModule } from '@angular/common';
 import { CanActionDirective } from '../../../shared/directives/can-action.directive';
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatDialogModule } from '@angular/material/dialog';
 import Swal from 'sweetalert2';
+import { CommonFilterCard } from '../../../shared/components/common-filter-card/common-filter-card';
 import { CommonTableCard } from '../../../shared/components/common-table-card/common-table-card';
 import { ModuleTabs } from '../../../shared/components/module-tabs/module-tabs';
-import { TableColumn, TableRow } from '../../../shared/models/common-components.model';
-import { CASH_GROUPS, Voucher, voucherAmount } from '../../../shared/models/accounts.model';
+import { ExportFormat, FilterOption, TableColumn, TableRow } from '../../../shared/models/common-components.model';
+import { CASH_GROUPS, PAYMENT_MODES, VOUCHER_TYPES, Voucher, voucherAmount } from '../../../shared/models/accounts.model';
 import { downloadExcel } from '../../../shared/utils/export.util';
 import { addDays, displayDate, inr, isoDate, quickPeriods } from '../../../shared/utils/format.util';
 import { AccountsListBase } from '../accounts-list-base';
@@ -21,7 +24,8 @@ const DAY_COLUMNS: TableColumn[] = [
   { key: 'time', header: 'Time', width: '7%' },
   { key: 'voucherNo', header: 'Voucher No', width: '13%' },
   { key: 'status', header: 'Type', type: 'badge', width: '9%' },
-  { key: 'particulars', header: 'Particulars', width: '24%' },
+  { key: 'particulars', header: 'Particulars', width: '20%' },
+  { key: 'gstin', header: 'GST No', width: '12%', minWidth: 150 },
   { key: 'mode', header: 'Mode', width: '8%' },
   { key: 'branch', header: 'Branch', type: 'branch', width: '10%' },
   { key: 'inflow', header: 'Cash/Bank In (Dr)', width: '11%' },
@@ -45,11 +49,15 @@ const HISTORY_COLUMNS: TableColumn[] = [
 @Component({
   selector: 'app-day-book',
   standalone: true,
-  imports: [AutoModuleTabs, CommonModule, FormsModule, MatDialogModule, CommonTableCard, ModuleTabs, CanActionDirective, SalesRegister],
+  imports: [PageLoader, AutoModuleTabs, CommonModule, FormsModule, MatDialogModule, CommonFilterCard, CommonTableCard, ModuleTabs, CanActionDirective, SalesRegister],
   templateUrl: './day-book.html',
   styleUrls: ['../../../shared/styles/erp-page.scss', './day-book.scss'],
 })
 export class DayBook extends AccountsListBase {
+  private readonly scope = inject(BranchContextService);
+  /** A branch / franchise is picked (or the login is held to some): only its receipts and payments mean anything. */
+  readonly branchView = computed(() => this.scope.selection().type !== 'all' || (this.scope.canSwitch() && !this.scope.allAccess()));
+
   protected readonly noun = 'entries';
   readonly today = isoDate();
   readonly periods = quickPeriods(this.today);
@@ -58,9 +66,43 @@ export class DayBook extends AccountsListBase {
   readonly histFrom = signal(addDays(this.today, -29));
   readonly histTo = signal(this.today);
   readonly displayDate = displayDate;
+  /** Collection by mode / branch: closed until asked for; both open together. */
+  readonly showSplit = signal(false);
   readonly inr = inr;
 
   columns: TableColumn[] = DAY_COLUMNS;
+  protected override filterFields = { status: 'status', source: 'mode', branch: ['branch'] };
+  override filters = this.filtersFor('day');
+
+  constructor() {
+    super();
+    // A role without the Day Book tab starts on the first view it has.
+    if (!this.may('tab-accounts-day-book')) {
+      if (this.may('tab-accounts-cash-book') && !this.branchView()) this.show('history');
+      else if (this.may('tab-accounts-sales-register')) this.show('sales');
+    }
+  }
+
+  private filtersFor(view: 'day' | 'history' | 'sales'): FilterOption[] {
+    if (view === 'history') return [{ key: 'status', label: 'Day Status', options: ['Open', 'Closed'] }];
+    return [
+      { key: 'status', label: 'Type', options: VOUCHER_TYPES },
+      { key: 'source', label: 'Mode', options: [...PAYMENT_MODES, 'Contra'] },
+      { key: 'branch', label: 'Branch', options: this.acc.branches, multiSelect: true },
+    ];
+  }
+
+  /** Day and Cash Book have their own filters: the filter card is re-created empty with the view. */
+  private show(view: 'day' | 'history' | 'sales'): void {
+    if (view !== this.view()) {
+      this.filterState = { status: null, source: null, branch: [], telecaller: null, dateFrom: null, dateTo: null };
+      this.searchTerm = '';
+      this.filters = this.filtersFor(view);
+    }
+    this.view.set(view);
+    this.columns = view === 'history' ? HISTORY_COLUMNS : DAY_COLUMNS;
+    this.currentPage = 1;
+  }
   override sortActive = '';
 
   readonly book = computed(() => this.acc.dayBook(this.date()));
@@ -86,9 +128,7 @@ export class DayBook extends AccountsListBase {
   setDate(value: string): void {
     if (!value) return;
     this.date.set(value);
-    this.view.set('day');
-    this.columns = DAY_COLUMNS;
-    this.currentPage = 1;
+    this.show('day');
   }
 
   setHistRange(from: string, to: string): void {
@@ -100,15 +140,20 @@ export class DayBook extends AccountsListBase {
   }
 
   setView(view: 'day' | 'history' | 'sales'): void {
-    this.view.set(view);
-    this.columns = view === 'history' ? HISTORY_COLUMNS : DAY_COLUMNS;
-    this.currentPage = 1;
+    this.show(view);
     this.refresh();
   }
 
   private cashSide(v: Voucher): { inflow: number; outflow: number } {
     const cash = v.entries.filter(e => CASH_GROUPS.includes(this.acc.ledger(e.ledgerId)?.group ?? 'Capital Account'));
     return { inflow: cash.reduce((s, e) => s + e.debit, 0), outflow: cash.reduce((s, e) => s + e.credit, 0) };
+  }
+
+  /** GSTIN of the other party: of the bill the voucher belongs to, else of a party ledger on it. */
+  private readonly billGstins = computed(() => new Map(this.acc.bills().flatMap(b => [[`b${b.id}`, b.customerGstin], [`v${b.salesVoucherId}`, b.customerGstin]] as [string, string][])));
+
+  private gstin(v: Voucher): string {
+    return this.billGstins().get(`b${v.billId}`) || this.billGstins().get(`v${v.id}`) || v.entries.map(e => this.acc.ledger(e.ledgerId)?.gstin).find(Boolean) || '-';
   }
 
   private particulars(v: Voucher): string {
@@ -152,6 +197,7 @@ export class DayBook extends AccountsListBase {
         voucherNo: v.voucherNo,
         status: v.type,
         particulars: this.particulars(v),
+        gstin: this.gstin(v),
         mode: v.mode ?? (contra ? 'Contra' : '-'),
         branch: v.branch,
         inflow: inflow && !contra ? inr(inflow) : contra ? `(${inr(inflow)})` : '-', __inflow: contra ? 0 : inflow,
@@ -167,17 +213,18 @@ export class DayBook extends AccountsListBase {
   }
 
   newVoucher(): void {
-    this.openDialog(VoucherForm, { type: 'Receipt' }, '900px');
+    this.openDialog<VoucherForm, Voucher>(VoucherForm, null, '960px')
+      .afterClosed().subscribe(v => { if (v) this.openDialog(VoucherView, { voucherId: v.id }, '820px'); });
   }
 
   newBill(): void {
-    this.openDialog(BillForm, { kind: 'Service' }, '1000px');
+    this.openDialog(BillForm, null, '1000px');
   }
 
   async closeDay(): Promise<void> {
     const b = this.book();
     const prevOpen = this.previousOpen();
-    const ok = await Swal.fire({
+    const ok = await Swal.fire<{ counted: number; reason: string }>({
       icon: 'question',
       title: `Close ${displayDate(b.date)}?`,
       html: `
@@ -188,13 +235,24 @@ export class DayBook extends AccountsListBase {
           <tr><td><strong>Closing balance</strong></td><td style="text-align:right"><strong>${inr(b.closing)}</strong></td></tr>
         </table>
         <p style="margin-top:10px;font-size:13px">Closing ${inr(b.closing)} becomes the opening balance of ${displayDate(addDays(b.date, 1))}. No more entries can be posted to this day.</p>
+        <label style="display:block;text-align:left;font-size:13px">Counted cash (system: ${inr(b.cashClosing)})
+          <input id="counted-cash" type="number" step="0.01" class="swal2-input" style="width:100%;margin:4px 0 8px" /></label>
+        <label style="display:block;text-align:left;font-size:13px">Reason for difference
+          <input id="difference-reason" type="text" maxlength="255" class="swal2-input" style="width:100%;margin:4px 0" /></label>
         ${prevOpen ? `<p style="color:#c47c14;font-size:13px">⚠ ${displayDate(prevOpen)} is still open.</p>` : ''}`,
       showCancelButton: true,
       confirmButtonText: 'Close day',
       confirmButtonColor: '#6C63FF',
+      preConfirm: () => {
+        const counted = (document.getElementById('counted-cash') as HTMLInputElement).value;
+        const reason = (document.getElementById('difference-reason') as HTMLInputElement).value.trim();
+        if (counted === '') return void Swal.showValidationMessage('Enter the counted cash.');
+        if (Math.abs(Number(counted) - b.cashClosing) > 0.004 && !reason) return void Swal.showValidationMessage('Cash differs from the system. Enter the reason.');
+        return { counted: Number(counted), reason };
+      },
     });
-    if (!ok.isConfirmed) return;
-    if (await this.acc.closeDay(b.date)) {
+    if (!ok.isConfirmed || !ok.value) return;
+    if (await this.acc.closeDay(b.date, ok.value.counted, ok.value.reason)) {
       Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Day closed', text: `${inr(b.closing)} carried forward`, showConfirmButton: false, timer: 3000 });
     }
   }
@@ -209,20 +267,30 @@ export class DayBook extends AccountsListBase {
     return r.isConfirmed;
   }
 
-  exportExcel(): void {
+  export(format: ExportFormat): void {
+    if (format === 'xlsx') this.exportExcel();
+    else if (this.view() === 'history') this.exportAs(format, 'cash-book', 'Cash Book');
+    else this.exportAs(format, 'day-book', `Day Book ${displayDate(this.date())}`);
+  }
+
+  private exportExcel(): void {
     if (this.view() === 'history') {
       downloadExcel(`cash-book-${this.today}`, [this.exportSheet('Cash Book')]);
       return;
     }
     const b = this.book();
+    // The entry sheet follows the filters; the cash summary stays the whole day's.
+    const shown = new Set(this.filteredRows.map(r => r['id']));
+    const vouchers = b.vouchers.filter(v => shown.has(v.id));
+    const total = vouchers.reduce((s, v) => s + voucherAmount(v), 0);
     downloadExcel(`day-book-${b.date}`, [
       {
         name: `Day Book ${b.date}`,
-        columns: [{ header: 'Voucher No', key: 'no' }, { header: 'Type', key: 'type' }, { header: 'Ledger', key: 'ledger' }, { header: 'Debit', key: 'debit' }, { header: 'Credit', key: 'credit' }, { header: 'Mode', key: 'mode' }, { header: 'Branch', key: 'branch' }, { header: 'Narration', key: 'narration' }],
-        rows: b.vouchers.flatMap(v => v.entries.map((e, i) => ({ no: i ? '' : v.voucherNo, type: i ? '' : v.type, ledger: this.acc.ledgerName(e.ledgerId), debit: e.debit || '', credit: e.credit || '', mode: i ? '' : v.mode ?? '', branch: i ? '' : v.branch, narration: i ? '' : v.narration }))),
-        totals: { no: 'TOTAL', debit: b.vouchers.reduce((s, v) => s + voucherAmount(v), 0), credit: b.vouchers.reduce((s, v) => s + voucherAmount(v), 0) },
+        columns: [{ header: 'Voucher No', key: 'no' }, { header: 'Type', key: 'type' }, { header: 'GST No', key: 'gstin' }, { header: 'Ledger', key: 'ledger' }, { header: 'Debit', key: 'debit' }, { header: 'Credit', key: 'credit' }, { header: 'Mode', key: 'mode' }, { header: 'Branch', key: 'branch' }, { header: 'Narration', key: 'narration' }],
+        rows: vouchers.flatMap(v => v.entries.map((e, i) => ({ no: i ? '' : v.voucherNo, type: i ? '' : v.type, gstin: i ? '' : this.gstin(v), ledger: this.acc.ledgerName(e.ledgerId), debit: e.debit || '', credit: e.credit || '', mode: i ? '' : v.mode ?? '', branch: i ? '' : v.branch, narration: i ? '' : v.narration }))),
+        totals: { no: 'TOTAL', debit: total, credit: total },
       },
-      {
+      ...(this.branchView() ? [] : [{
         name: 'Cash Summary',
         columns: [{ header: 'Particulars', key: 'label' }, { header: 'Amount', key: 'amount' }],
         rows: [
@@ -235,7 +303,7 @@ export class DayBook extends AccountsListBase {
           { label: '   Bank', amount: b.bankClosing },
           { label: `Status`, amount: b.closed ? `Closed by ${b.closed.closedBy}` : 'Open' },
         ],
-      },
+      }]),
     ]);
   }
 }

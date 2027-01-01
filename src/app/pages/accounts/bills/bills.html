@@ -1,19 +1,21 @@
+@if (acc.loading()) { <app-page-loader [content]="true" /> }
 <div class="purchase-page container-fluid px-0">
 
   <div class="page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between">
     <div>
       <h6 class="page-title"><i class="bi bi-receipt"></i> Bills</h6>
-      <p class="page-subtitle">Proforma bills (quotations) and Service bills (GST tax invoices). Convert a proforma once the customer confirms.</p>
     </div>
     <div class="header-actions">
       <div class="segment" role="tablist" aria-label="Bill type">
-        <button type="button" role="tab" [class.active]="view() === 'Service'" (click)="setView('Service')">Service Bills</button>
-        <button type="button" role="tab" [class.active]="view() === 'Product'" (click)="setView('Product')">Product Bills</button>
-        <button type="button" role="tab" [class.active]="view() === 'Proforma'" (click)="setView('Proforma')">Proforma Bills</button>
+        @if (may('tab-service-bills')) { <button type="button" role="tab" [class.active]="view() === 'Service'" (click)="setView('Service')">Service Bills</button> }
+        @if (may('tab-product-bills')) { <button type="button" role="tab" [class.active]="view() === 'Product'" (click)="setView('Product')">Product Bills</button> }
+        @if (may('tab-proforma-bills')) { <button type="button" role="tab" [class.active]="view() === 'Proforma'" (click)="setView('Proforma')">Proforma Bills</button> }
       </div>
-      <button *appCan="'export-bills'" type="button" class="ghost-btn" (click)="exportExcel()"><i class="bi bi-file-earmark-excel"></i> Export Excel</button>
-      <button *appCan="'add-proforma-bill'" type="button" class="ghost-btn" (click)="newBill('Proforma')"><i class="bi bi-file-earmark-plus"></i> Proforma Bill</button>
-      <button *appCan="'add-bill'" type="button" class="add-lead-btn" (click)="newBill('Service')"><i class="bi bi-plus-lg"></i> Service Bill</button>
+      @if (view() === 'Proforma') {
+        <button *appCan="'add-proforma-bill'" type="button" class="add-lead-btn" (click)="newBill()"><i class="bi bi-file-earmark-plus"></i> Proforma Bill</button>
+      } @else {
+        <button *appCan="'record-bill-payment'; keepLabel: true; keepIcon: true" type="button" class="ghost-btn" (click)="addReceipt()"><i class="bi bi-receipt"></i> Add Receipt</button>
+      }
     </div>
   </div>
 
@@ -29,16 +31,25 @@
     }
   </div>
 
-  <app-common-filter-card
-    searchPlaceholder="Search by bill no, customer, mobile or service"
-    [filters]="filters"
-    [showExport]="false"
-    (searchChange)="onSearch($event)"
-    (filtersChange)="onFiltersChange($event)"
-  ></app-common-filter-card>
+  @for (tab of [view()]; track tab) {
+    <app-common-filter-card
+      searchPlaceholder="Search by bill no, customer, vendor, mobile or item"
+      [filters]="filters"
+      [showExport]="may('export-bills')"
+      (exportClick)="export($event)"
+      (searchChange)="onSearch($event)"
+      (filtersChange)="onFiltersChange($event)"
+    ></app-common-filter-card>
+  }
+
+  @if (view() === 'Product') {
+    <label class="d-inline-flex align-items-center gap-2 my-2"><input type="checkbox" [checked]="overdueOnly()" (change)="overdueOnly.set($any($event.target).checked)" /> Overdue vendor bills only</label>
+  }
+
+  @if (loadError()) { <div class="alert alert-danger">{{ loadError() }}</div> }
 
   <div class="table-col">
-    <app-common-table-card historyType="Bill" historyTitleKey="billNo"
+    <app-common-table-card historyType="Bill" historyKey="auditId" historyTitleKey="billNo"
       [recordCountText]="recordCountText"
       [columns]="columns"
       [rows]="rows"

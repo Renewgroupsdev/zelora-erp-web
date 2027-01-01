@@ -2,92 +2,170 @@
 <div class="lead-modal">
   <div class="modal-header-custom">
     <div class="modal-title-wrap">
-      <div class="title-icon"><i class="bi" [class.bi-file-earmark-text-fill]="kind() === 'Proforma'" [class.bi-receipt-cutoff]="kind() === 'Service'"></i></div>
+      <div class="title-icon"><i class="bi bi-file-earmark-text-fill"></i></div>
       <div class="title-content">
-        <h2>{{ kind() === 'Proforma' ? 'New Proforma Bill' : 'New Service Bill' }}</h2>
-        <p>{{ kind() === 'Proforma' ? 'Quotation for the customer - no accounting entry until converted.' : 'Tax invoice - posts a Sales voucher; collections go to the Day Book.' }}</p>
+        <h2>New Product Proforma Bill</h2>
+        <p>Company GSTIN {{ companyGstin }}. Each payment gives a receipt; full payment generates the tax invoice.</p>
       </div>
     </div>
     <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
   </div>
 
   <div class="modal-body-custom">
-    <div class="kind-switch" role="tablist">
-      <button type="button" role="tab" [class.active]="kind() === 'Proforma'" (click)="setKind('Proforma')"><i class="bi bi-file-earmark-text"></i> Proforma Bill</button>
-      <button type="button" role="tab" [class.active]="kind() === 'Service'" (click)="setKind('Service')"><i class="bi bi-receipt"></i> Service Bill</button>
+    <div class="kind-switch" role="tablist" aria-label="Bill to">
+      <button type="button" role="tab" [class.active]="partyType() === 'customer'" (click)="setParty('customer')"><i class="bi bi-person"></i> Customer</button>
+      <button type="button" role="tab" [class.active]="partyType() === 'vendor'" (click)="setParty('vendor')"><i class="bi bi-shop"></i> Vendor</button>
     </div>
+    @if (loadNote()) { <p class="error-text" style="font-size: 11px"><i class="bi bi-info-circle"></i> {{ loadNote() }}</p> }
 
-    <div class="form-grid cols-3">
-      <div class="form-field">
-        <label for="bf-date">Bill Date</label>
-        <div class="input-wrap"><i class="bi bi-calendar3"></i><input id="bf-date" type="date" [max]="today" [(ngModel)]="date" /></div>
-      </div>
-      <div class="form-field">
-        <label for="bf-due">{{ kind() === 'Proforma' ? 'Valid Till' : 'Payment Due' }}</label>
-        <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="bf-due" type="date" [min]="date" [(ngModel)]="dueDate" /></div>
-      </div>
-      <div class="form-field">
-        <label for="bf-branch">Branch / Franchise</label>
-        <div class="input-wrap"><i class="bi bi-building"></i>
-          <select id="bf-branch" [(ngModel)]="branch"><option value="">Select branch / franchise</option>@for (b of acc.branches; track b) { <option [value]="b">{{ b }}</option> }</select>
-          <i class="bi bi-chevron-down select-arrow"></i>
-        </div>
-      </div>
-      <div class="form-field">
-        <label for="bf-seller">Sold by</label>
-        <div class="input-wrap"><i class="bi bi-person-badge"></i>
-          <select id="bf-seller" [(ngModel)]="employeeId">
-            <option value="">Not assigned</option>
-            @for (e of sellers(); track e.id) { <option [value]="e.id">{{ e.name }}</option> }
-          </select>
-          <i class="bi bi-chevron-down select-arrow"></i>
-        </div>
-      </div>
-    </div>
+    @let vendor = partyType() === 'vendor';
+    <section class="block">
+      <div class="section-title"><i class="bi" [class.bi-person]="!vendor" [class.bi-shop]="vendor"></i> {{ vendor ? 'Vendor' : 'Customer' }}</div>
 
-    <div class="section-title"><i class="bi bi-person"></i> Customer</div>
-    <div class="form-grid cols-3">
-      <div class="form-field">
-        <label for="bf-cust">Name <span>*</span></label>
-        <div class="input-wrap"><i class="bi bi-person"></i>
-          <input id="bf-cust" list="bf-customers" maxlength="100" placeholder="Customer / company" [(ngModel)]="customerName" (change)="onCustomer()" />
-          <datalist id="bf-customers">@for (c of customers(); track c.id) { <option [value]="c.name"></option> }</datalist>
+      @if (party(); as p) {
+        <div class="party-card">
+          <span class="avatar"><i class="bi" [class.bi-person-fill]="!vendor" [class.bi-shop]="vendor"></i></span>
+          <div class="who">
+            <strong>{{ p.name }}</strong>
+            <small>{{ p.code }}@if (p.phone) { · {{ p.phone }} }@if (p.branch) { · {{ p.branch }} }</small>
+          </div>
+          <div class="fig"><small>Bills</small><strong>{{ summary().bills }}</strong></div>
+          <div class="fig"><small>Billed</small><strong>₹{{ summary().billed | number:'1.2-2' }}</strong></div>
+          <div class="fig" [class.due]="summary().due > 0"><small>Balance due</small><strong>₹{{ summary().due | number:'1.2-2' }}</strong></div>
+          <button type="button" class="link-btn" (click)="clearParty()"><i class="bi bi-arrow-repeat"></i> Change</button>
+        </div>
+        @if (summary().openProformas) {
+          <p class="hint"><i class="bi bi-info-circle"></i> {{ summary().openProformas }} proforma still open for this {{ vendor ? 'vendor' : 'customer' }}. Collect on it instead of making a second one for the same items.</p>
+        }
+      } @else {
+        <div class="party-search">
+          <div class="input-wrap"><i class="bi bi-search"></i>
+            <input id="bf-find" type="search" autocomplete="off" maxlength="100" [attr.aria-label]="vendor ? 'Find vendor' : 'Find customer'"
+              [placeholder]="vendor ? 'Enter vendor ID, mobile number or name' : 'Enter customer ID, mobile number or name'"
+              [ngModel]="searchText()" (ngModelChange)="onSearch($event)" (keydown.escape)="showResults.set(false); $event.stopPropagation()" />
+          </div>
+          @if (showResults()) {
+            <div class="results">
+              @if (searching()) { <p class="empty"><span class="spinner-border spinner-border-sm"></span> Searching...</p> }
+              @else {
+                @for (r of parties(); track r.id) {
+                  <button type="button" (click)="pick(r)"><strong>{{ r.name }}</strong><span>{{ r.code }}</span><span>{{ r.phone }}</span><span>{{ r.branch || r.gstin }}</span></button>
+                } @empty { <p class="empty">No {{ vendor ? 'vendor' : 'customer' }} found. Type the details below.</p> }
+              }
+            </div>
+          }
+        </div>
+      }
+
+      <div class="form-grid cols-3">
+        <div class="form-field">
+          <label for="bf-cust">Name <span>*</span></label>
+          <div class="input-wrap"><i class="bi bi-person"></i><input id="bf-cust" maxlength="100" [placeholder]="vendor ? 'Vendor name' : 'Customer / company'" [(ngModel)]="customerName" (input)="onNameTyped()" /></div>
+        </div>
+        <div class="form-field">
+          <label for="bf-phone">Mobile</label>
+          <div class="input-wrap"><i class="bi bi-telephone"></i><input appPhone id="bf-phone" placeholder="10-digit mobile" [(ngModel)]="customerPhone" /></div>
+        </div>
+        <div class="form-field">
+          <label for="bf-gst">GSTIN (B2B)</label>
+          <div class="input-wrap"><i class="bi bi-upc"></i><input id="bf-gst" maxlength="15" placeholder="Optional" [(ngModel)]="customerGstin" /></div>
+        </div>
+        <div class="form-field addr">
+          <label for="bf-addr">Address</label>
+          <div class="input-wrap"><i class="bi bi-geo-alt"></i><input id="bf-addr" maxlength="255" [(ngModel)]="customerAddress" /></div>
+        </div>
+        <div class="form-field">
+          <label for="bf-pos">Place of supply</label>
+          <div class="input-wrap"><i class="bi bi-map"></i>
+            <select id="bf-pos" [(ngModel)]="placeOfSupply">
+              <option value="">Same as branch (counter sale)</option>
+              @for (s of states; track s) { <option [value]="s">{{ s }}</option> }
+            </select>
+            <i class="bi bi-chevron-down select-arrow"></i>
+          </div>
         </div>
       </div>
-      <div class="form-field">
-        <label for="bf-phone">Mobile</label>
-        <div class="input-wrap"><i class="bi bi-telephone"></i><input appPhone id="bf-phone" placeholder="10-digit mobile" [(ngModel)]="customerPhone" /></div>
+
+      @if (party()) {
+        <div class="past">
+          <h4>Previous bills</h4>
+          @for (b of history().slice(0, 5); track b.id) {
+            <div class="past-row">
+              <span class="no">{{ b.billNo }}<small>{{ displayDate(b.date) }}</small></span>
+              <span class="what">@for (i of b.items; track $index) {{{ $first ? '' : ', ' }}{{ i.description }} × {{ i.qty }}}</span>
+              <span class="num">₹{{ billTotal(b) | number:'1.2-2' }}<small [class.due]="dueOf(b) > 0">{{ dueOf(b) > 0 ? (b.kind === 'Proforma' ? 'To collect ₹' : 'Due ₹') + (dueOf(b) | number:'1.2-2') : b.status }}</small></span>
+              @if (canCopy(b)) { <button type="button" class="link-btn" (click)="useItems(b)" [attr.aria-label]="'Copy the items of ' + b.billNo"><i class="bi bi-copy"></i> Copy items</button> }
+            </div>
+          } @empty { <p class="empty">No bills yet. This will be the first.</p> }
+          @if (history().length > 5) { <p class="empty">{{ history().length - 5 }} older bills are in the Bills list.</p> }
+          @if (plans().length) {
+            <h4>Treatments <small>billed by their own treatment invoice - do not add them here again</small></h4>
+            @for (t of plans(); track t.id) {
+              <div class="past-row plan">
+                <span class="what">{{ t.treatment }}</span>
+                <span class="num">₹{{ t.total_amount | number:'1.2-2' }}<small [class.due]="t.balance_amount > 0">{{ t.balance_amount > 0 ? 'Due ₹' + (t.balance_amount | number:'1.2-2') : 'Paid' }}</small></span>
+              </div>
+            }
+          }
+        </div>
+      }
+    </section>
+
+    <section class="block">
+      <div class="section-title"><i class="bi bi-calendar3"></i> Bill details</div>
+      <div class="form-grid cols-4">
+        <div class="form-field">
+          <label for="bf-date">Bill Date</label>
+          <div class="input-wrap"><i class="bi bi-calendar3"></i><input id="bf-date" type="date" [max]="today" [(ngModel)]="date" /></div>
+        </div>
+        <div class="form-field">
+          <label for="bf-due">Valid Till</label>
+          <div class="input-wrap"><i class="bi bi-calendar-event"></i><input id="bf-due" type="date" [min]="date" [(ngModel)]="dueDate" /></div>
+        </div>
+        <div class="form-field">
+          <label for="bf-branch">Branch / Franchise</label>
+          <div class="input-wrap"><i class="bi bi-building"></i>
+            <select id="bf-branch" [(ngModel)]="branch"><option value="">Select branch / franchise</option>@for (b of acc.branches; track b) { <option [value]="b">{{ b }}</option> }</select>
+            <i class="bi bi-chevron-down select-arrow"></i>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="bf-seller">Sold by</label>
+          <div class="input-wrap"><i class="bi bi-person-badge"></i>
+            <select id="bf-seller" [(ngModel)]="employeeId">
+              <option value="">Not assigned</option>
+              @for (e of sellers(); track e.id) { <option [value]="e.id">{{ e.name }}</option> }
+            </select>
+            <i class="bi bi-chevron-down select-arrow"></i>
+          </div>
+        </div>
       </div>
-      <div class="form-field">
-        <label for="bf-gst">GSTIN (B2B)</label>
-        <div class="input-wrap"><i class="bi bi-upc"></i><input id="bf-gst" maxlength="15" placeholder="Optional" [(ngModel)]="customerGstin" /></div>
-      </div>
-      <div class="form-field full-width">
-        <label for="bf-addr">Address</label>
-        <div class="input-wrap"><i class="bi bi-geo-alt"></i><input id="bf-addr" maxlength="255" [(ngModel)]="customerAddress" /></div>
-      </div>
-    </div>
+    </section>
 
     <div class="section-title">
-      <i class="bi bi-list-ul"></i> Services &amp; Products
+      <i class="bi bi-list-ul"></i> Products <small class="list-note">{{ vendor ? 'All products in stock' : 'Retail products in stock' }}</small>
       <span class="spacer"></span>
       <button type="button" class="link-btn" (click)="addItem()"><i class="bi bi-plus-lg"></i> Add line</button>
     </div>
-    <datalist id="bf-catalog">@for (c of catalog; track c.description) { <option [value]="c.description">₹{{ c.rate }}</option> }</datalist>
     <div class="items-table-wrap">
       <table class="items-table bill-items">
         <thead>
-          <tr><th style="width: 34%">Description</th><th>SAC</th><th>Qty</th><th>Rate</th><th>Disc %</th><th>GST %</th><th class="num">Taxable</th><th class="num">Amount</th><th></th></tr>
+          <tr><th style="width: 34%">Description</th><th>HSN</th><th>Qty</th><th>Rate</th><th>Disc %</th><th>GST %</th><th class="num">Taxable</th><th class="num">Amount</th><th></th></tr>
         </thead>
         <tbody>
           @for (item of items; track $index; let i = $index) {
             <tr>
-              <td><input class="cell-input" list="bf-catalog" placeholder="Service / product" [(ngModel)]="item.description" (change)="onDescription(item)" /></td>
+              <td>
+                <select class="cell-input" aria-label="Product" [ngModel]="item.productId ?? null" (ngModelChange)="onProduct(item, $event)">
+                  <option [ngValue]="null" disabled>{{ productsLoading() ? 'Loading products...' : stocked().length ? 'Choose product' : vendor ? 'No stock at this branch' : 'No retail stock at this branch' }}</option>
+                  @for (s of stocked(); track s.id) { <option [ngValue]="s.id">{{ s.product.name }} ({{ s.qty }} in stock)</option> }
+                </select>
+              </td>
               <td><input class="cell-input sm" maxlength="8" [(ngModel)]="item.sac" /></td>
               <td><input class="cell-input xs" type="number" min="1" [(ngModel)]="item.qty" /></td>
               <td><input class="cell-input sm" type="number" min="0" [(ngModel)]="item.rate" /></td>
               <td><input class="cell-input xs" type="number" min="0" max="100" [(ngModel)]="item.discountPercent" /></td>
-              <td><select class="cell-input xs" [(ngModel)]="item.gstPercent">@for (g of gstRates; track g) { <option [ngValue]="g">{{ g }}</option> }</select></td>
+              <td><select class="cell-input xs" [(ngModel)]="item.gstPercent">@for (g of ratesFor(item); track g) { <option [ngValue]="g">{{ g }}</option> }</select></td>
               <td class="num">{{ line(item).taxable | number:'1.2-2' }}</td>
               <td class="num"><strong>{{ line(item).total | number:'1.2-2' }}</strong></td>
               <td><button type="button" class="icon-btn" [disabled]="items.length === 1" (click)="removeItem(i)" aria-label="Remove line"><i class="bi bi-trash3"></i></button></td>
@@ -106,33 +184,20 @@
         <div><span>Gross</span><span>₹{{ t.gross | number:'1.2-2' }}</span></div>
         <div><span>Discount</span><span>- ₹{{ t.discount | number:'1.2-2' }}</span></div>
         <div><span>Taxable</span><span>₹{{ t.taxable | number:'1.2-2' }}</span></div>
-        <div><span>CGST</span><span>₹{{ t.gst / 2 | number:'1.2-2' }}</span></div>
-        <div><span>SGST</span><span>₹{{ t.gst / 2 | number:'1.2-2' }}</span></div>
+        @if (placeOfSupply) {
+          <!-- CGST + SGST or IGST is decided on save, from the branch's state. -->
+          <div><span>GST</span><span>₹{{ t.gst | number:'1.2-2' }}</span></div>
+        } @else {
+          <div><span>CGST</span><span>₹{{ t.gst / 2 | number:'1.2-2' }}</span></div>
+          <div><span>SGST</span><span>₹{{ t.gst / 2 | number:'1.2-2' }}</span></div>
+        }
         <div><span>Round off</span><span>{{ t.roundOff | number:'1.2-2' }}</span></div>
         <div class="grand"><span>Grand Total</span><span>₹{{ t.grandTotal | number:'1.2-2' }}</span></div>
       </div>
     </div>
 
-    @if (kind() === 'Service') {
-      <div class="collect" [class.on]="collectNow">
-        <label class="toggle"><input type="checkbox" [(ngModel)]="collectNow" /> <strong>Collect payment now</strong> <small>(posts a Receipt into today's collection)</small></label>
-        @if (collectNow) {
-          <div class="form-grid">
-            <div class="form-field">
-              <label for="bf-amt">Amount Received (₹)</label>
-              <div class="input-wrap"><i class="bi bi-currency-rupee"></i><input id="bf-amt" type="number" min="1" [max]="t.grandTotal" [placeholder]="t.grandTotal" [(ngModel)]="collectAmount" /></div>
-              <small class="muted">Leave blank to collect the full ₹{{ t.grandTotal | number }}.</small>
-            </div>
-            <div class="form-field">
-              <label for="bf-mode">Mode</label>
-              <div class="input-wrap"><i class="bi bi-credit-card"></i>
-                <select id="bf-mode" [(ngModel)]="collectMode">@for (m of modes; track m) { <option [value]="m">{{ m }}</option> }</select>
-                <i class="bi bi-chevron-down select-arrow"></i>
-              </div>
-            </div>
-          </div>
-        }
-      </div>
+    @if (!vendor && !productsLoading() && !stocked().length) {
+      <p class="hint"><i class="bi bi-info-circle"></i> Customers can buy only products whose type is Retail, and none is in stock at this branch. Set the type in Product Management.</p>
     }
 
     @if ((submitted() && error()) || serverError()) { <p class="error-text" style="font-size: 11px"><i class="bi bi-exclamation-circle"></i> {{ serverError() || error() }}</p> }
@@ -140,6 +205,6 @@
 
   <div class="modal-footer-custom">
     <button type="button" class="cancel-btn" (click)="close()">Cancel</button>
-    <button type="button" class="save-btn" [disabled]="saving()" (click)="save()"><i class="bi bi-floppy"></i> {{ kind() === 'Proforma' ? 'Save Proforma' : 'Save & Post Bill' }}</button>
+    <button type="button" class="save-btn" [disabled]="saving()" (click)="save()"><i class="bi bi-floppy"></i> {{ saving() ? 'Saving...' : 'Save Proforma' }}</button>
   </div>
 </div>

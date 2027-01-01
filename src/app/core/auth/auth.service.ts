@@ -165,6 +165,13 @@ export class AuthService {
     return flattenActionSlugs(this.permissions()).has(actionSlug);
   }
 
+  /** Whether the role holds a module tab (Roles & Permissions -> Assign Permissions). */
+  hasTabAccess(tabSlug: string): boolean {
+    const has = (modules: SidebarModule[] | undefined): boolean => (modules ?? []).some(m =>
+      (m.tabs ?? []).some(t => t.slug_name === tabSlug && Number(t.permission) === 1) || has(m.sub_modules));
+    return has(this.permissions());
+  }
+
   /** The action (url, logo, name from Roles & Permissions) when the signed-in role has it, else undefined. */
   actionDetails(actionSlug: string): SidebarAction | undefined {
     return findAction(this.permissions(), actionSlug);

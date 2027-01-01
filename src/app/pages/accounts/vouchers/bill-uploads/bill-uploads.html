@@ -1,0 +1,16 @@
+<div class="section-title"><i class="bi bi-paperclip"></i> {{ title() }} @if (required()) { <small class="error-text">* required</small> } @else { <small class="none">(optional)</small> }
+  <span class="spacer"></span>
+  <select class="cell-input type" aria-label="Bill type" [(ngModel)]="type">@for (t of types(); track t) { <option [value]="t">{{ t }}</option> }</select>
+  <button type="button" class="link-btn" (click)="file.click()"><i class="bi bi-plus-lg"></i> Add bill</button>
+  <input #file type="file" hidden multiple accept=".pdf,.jpg,.jpeg,.png" (change)="add(file)" />
+</div>
+@for (b of bills(); track b.file; let i = $index) {
+  <div class="bill">
+    <i class="bi" [class.bi-file-earmark-pdf]="b.file.type === 'application/pdf'" [class.bi-image]="b.file.type !== 'application/pdf'"></i>
+    <span class="name">{{ b.file.name }} <small>{{ size(b.file) }}</small></span>
+    @if (withReference()) { <input class="cell-input ref" maxlength="60" placeholder="Reference bill no (optional)" [attr.aria-label]="'Reference bill no of ' + b.file.name" [ngModel]="b.referenceNo ?? ''" (ngModelChange)="setReference(i, $event)" /> }
+    <select class="cell-input type" [attr.aria-label]="'Type of ' + b.file.name" [ngModel]="b.type" (ngModelChange)="setType(i, $event)">@for (t of types(); track t) { <option [value]="t">{{ t }}</option> }</select>
+    <button type="button" class="icon-btn" [attr.aria-label]="'Remove ' + b.file.name" (click)="remove(i)"><i class="bi bi-trash3"></i></button>
+  </div>
+} @empty { <p class="none">PDF, JPG or PNG, up to 5 MB each.</p> }
+@if (error()) { <p class="error-text" style="font-size: 11px"><i class="bi bi-exclamation-circle"></i> {{ error() }}</p> }

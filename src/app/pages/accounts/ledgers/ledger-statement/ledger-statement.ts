@@ -18,12 +18,12 @@ import { addDays, displayDate, isoDate } from '../../../../shared/utils/format.u
 })
 export class LedgerStatement {
   private readonly dialogRef = inject(MatDialogRef<LedgerStatement>);
-  private readonly data = inject<{ ledgerId: string }>(MAT_DIALOG_DATA);
+  private readonly data = inject<{ ledgerId: string; from?: string; to?: string }>(MAT_DIALOG_DATA);
   readonly acc = inject(AccountsService);
   private readonly sheet = viewChild.required<ElementRef<HTMLElement>>('sheet');
 
-  readonly from = signal(addDays(isoDate(), -30));
-  readonly to = signal(isoDate());
+  readonly from = signal(this.data.from ?? addDays(isoDate(), -30));
+  readonly to = signal(this.data.to ?? isoDate());
   readonly ledger = computed(() => this.acc.ledger(this.data.ledgerId)!);
   readonly statement = computed(() => this.acc.ledgerStatement(this.data.ledgerId, this.from(), this.to()));
   readonly totals = computed(() => this.statement().lines.reduce((t, l) => ({ debit: t.debit + l.debit, credit: t.credit + l.credit }), { debit: 0, credit: 0 }));

@@ -9,26 +9,37 @@
         <p>{{ billLabel(b) }} · {{ b.customerName }} · {{ b.branch }}</p>
       </div>
     </div>
-    <app-record-history type="Bill" [recordId]="b.id" [title]="b.billNo" />
     <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
   </div>
 
   <div class="modal-body-custom doc-body">
+    @if (receiptTabs().length) {
+      <div class="doc-tabs" role="tablist" aria-label="Documents of this bill">
+        <button type="button" role="tab" [class.active]="!receipt()" [attr.aria-selected]="!receipt()" (click)="showReceipt(null)"><i class="bi bi-file-earmark-text"></i> {{ b.kind === 'Proforma' ? 'Proforma Invoice' : 'Receipt' }}</button>
+        @for (r of receiptTabs(); track r.id) {
+          <button type="button" role="tab" [class.active]="receipt()?.id === r.id" [attr.aria-selected]="receipt()?.id === r.id" (click)="showReceipt(r)"><i class="bi bi-receipt"></i> Receipt {{ r.voucherNo }} · ₹{{ acc.voucherAmount(r) | number:'1.2-2' }}</button>
+        }
+      </div>
+    }
     @if (pdfUrl(); as src) {
-      <iframe class="pdf-preview" [src]="src" title="Bill preview"></iframe>
+      <iframe class="pdf-preview" [src]="src" [title]="receipt() ? 'Receipt preview' : 'Bill preview'"></iframe>
     } @else if (pdfLoading()) {
       <app-page-loader [inline]="true"></app-page-loader>
+    } @else if (receipt()) {
+      <p class="doc-words">Could not load this receipt. Pick it again to retry.</p>
     }
-    <div class="doc-sheet" #sheet [style.display]="pdfUrl() || pdfLoading() ? 'none' : null">
+    <div class="doc-sheet" #sheet [style.display]="pdfUrl() || pdfLoading() || receipt() ? 'none' : null">
       <div class="doc-head">
         <div>
-          <h1>RENEW Plus</h1>
+          <!-- Sized inline: the proforma print window gets this markup without the dialog's styles. The margin offsets the image's blank left edge. -->
+          <img src="/assets/Renew-plus-logo-title.png" alt="Renew Plus Hair and Skin Care" style="display: block; height: 60px; width: auto; margin: 0 0 6px -15px" />
           <p>Renew Plus Hair and Skin Care Pvt Ltd · {{ b.branch }} branch</p>
-          <p>Chennai, Tamil Nadu · GSTIN 33AAAAA0000A1Z5</p>
+          <p>Chennai, Tamil Nadu · GSTIN {{ companyGstin }}</p>
         </div>
         <div class="doc-meta">
-          <h2>{{ b.kind === 'Proforma' ? 'PROFORMA INVOICE' : 'TAX INVOICE' }}</h2>
+          <h2>{{ b.kind === 'Proforma' ? 'PROFORMA INVOICE' : 'RECEIPT' }}</h2>
           <p><strong>No:</strong> {{ b.billNo }}</p>
+          <p><strong>Cust ID:</strong> {{ b.customerCode || '-' }}</p>
           <p><strong>Date:</strong> {{ displayDate(b.date) }}</p>
           <p><strong>{{ b.kind === 'Proforma' ? 'Valid till' : 'Due' }}:</strong> {{ displayDate(b.dueDate) }}</p>
           @if (b.status === 'Paid' || b.status === 'Cancelled') { <p><span class="doc-stamp">{{ b.status | uppercase }}</span></p> }
@@ -37,7 +48,7 @@
 
       <div class="doc-parties">
         <div><small>Bill To</small><strong>{{ b.customerName }}</strong><br />{{ b.customerAddress }}<br />{{ b.customerPhone }}</div>
-        <div><small>Customer GSTIN</small>{{ b.customerGstin || 'Unregistered (B2C)' }}<br /><small>Place of supply</small>Tamil Nadu (33)</div>
+        <div><small>Customer GSTIN</small>{{ b.customerGstin || 'Unregistered (B2C)' }}<br /><small>Place of supply</small>{{ b.placeOfSupply || 'Tamil Nadu (33)' }}</div>
         <div><small>Reference</small>{{ linked() ? (b.kind === 'Proforma' ? 'Converted to ' : 'Against proforma ') + linked()!.billNo : '-' }}<br />Prepared by {{ b.createdBy }}</div>
       </div>
 
@@ -62,20 +73,22 @@
 
       <div class="doc-split">
         <table>
-          <thead><tr><th>SAC</th><th class="num">Taxable</th><th class="num">CGST</th><th class="num">SGST</th></tr></thead>
+          <thead><tr><th>SAC</th><th class="num">Taxable</th>@if (b.taxType === 'IGST') { <th class="num">IGST</th> } @else { <th class="num">CGST</th><th class="num">SGST</th> }</tr></thead>
           <tbody>
             @for (x of taxSummary(); track x.sac + x.rate) {
-              <tr><td>{{ x.sac }} &#64; {{ x.rate }}%</td><td class="num">{{ x.taxable | number:'1.2-2' }}</td><td class="num">{{ x.gst / 2 | number:'1.2-2' }}</td><td class="num">{{ x.gst / 2 | number:'1.2-2' }}</td></tr>
+              <tr><td>{{ x.sac }} &#64; {{ x.rate }}%</td><td class="num">{{ x.taxable | number:'1.2-2' }}</td>@if (b.taxType === 'IGST') { <td class="num">{{ x.gst | number:'1.2-2' }}</td> } @else { <td class="num">{{ x.gst / 2 | number:'1.2-2' }}</td><td class="num">{{ x.gst / 2 | number:'1.2-2' }}</td> }</tr>
             }
           </tbody>
         </table>
         <div class="doc-totals" style="margin-top: 6px">
           <div><span>Taxable</span><span>₹{{ t.taxable | number:'1.2-2' }}</span></div>
-          <div><span>CGST + SGST</span><span>₹{{ t.gst | number:'1.2-2' }}</span></div>
+          <div><span>{{ b.taxType === 'IGST' ? 'IGST (' + b.placeOfSupply + ')' : 'CGST + SGST' }}</span><span>₹{{ t.gst | number:'1.2-2' }}</span></div>
           <div><span>Round off</span><span>{{ t.roundOff | number:'1.2-2' }}</span></div>
           <div class="grand"><span>Total</span><span>₹{{ t.grandTotal | number:'1.2-2' }}</span></div>
-          @if (b.kind === 'Service') {
+          @if (b.kind === 'Service' || b.paidAmount) {
             <div><span>Received</span><span>₹{{ b.paidAmount | number:'1.2-2' }}</span></div>
+            @if (b.returnedAmount) { <div><span>Returned</span><span>₹{{ b.returnedAmount | number:'1.2-2' }}</span></div> }
+            @if (b.refundedAmount) { <div><span>Refunded</span><span>₹{{ b.refundedAmount | number:'1.2-2' }}</span></div> }
             <div><span><strong>Balance</strong></span><span><strong>₹{{ balance() | number:'1.2-2' }}</strong></span></div>
           }
         </div>
@@ -87,17 +100,17 @@
       <p class="doc-footer">{{ b.kind === 'Proforma' ? 'This is a proforma invoice and not a demand for payment.' : 'Thank you for choosing Renew Plus.' }}</p>
     </div>
 
-    @if (receipts().length || creditNote()) {
+    @if (!receipt() && (receipts().length || creditNote())) {
       <div class="section-title"><i class="bi bi-clock-history"></i> Accounting entries</div>
       <div class="items-table-wrap">
         <table class="items-table">
-          <thead><tr><th>Voucher</th><th>Type</th><th>Date</th><th>Mode</th><th class="num">Amount</th></tr></thead>
+          <thead><tr><th>Voucher</th><th>Type</th><th>Date</th><th>Mode</th><th class="num">Amount</th><th></th></tr></thead>
           <tbody>
             @for (r of receipts(); track r.id) {
-              <tr><td>{{ r.voucherNo }}</td><td>Receipt</td><td>{{ displayDate(r.date) }}</td><td>{{ r.mode }}</td><td class="num">₹{{ acc.voucherAmount(r) | number:'1.2-2' }}</td></tr>
+              <tr><td>{{ r.voucherNo }}</td><td>Receipt</td><td>{{ displayDate(r.date) }}</td><td>{{ r.mode }}</td><td class="num">₹{{ acc.voucherAmount(r) | number:'1.2-2' }}</td><td><button *appCan="'download-voucher-pdf'; keepLabel: true" type="button" class="link-btn" (click)="showReceipt(r)"><i class="bi bi-receipt"></i> Receipt bill</button></td></tr>
             }
             @if (creditNote(); as cn) {
-              <tr><td>{{ cn.voucherNo }}</td><td>Credit Note</td><td>{{ displayDate(cn.date) }}</td><td>-</td><td class="num">₹{{ acc.voucherAmount(cn) | number:'1.2-2' }}</td></tr>
+              <tr><td>{{ cn.voucherNo }}</td><td>Credit Note</td><td>{{ displayDate(cn.date) }}</td><td>-</td><td class="num">₹{{ acc.voucherAmount(cn) | number:'1.2-2' }}</td><td></td></tr>
             }
           </tbody>
         </table>
@@ -107,18 +120,20 @@
 
   <div class="modal-footer-custom">
     <button type="button" class="cancel-btn" (click)="close()">Close</button>
-    @if (b.status !== 'Cancelled' && b.status !== 'Converted' && b.paidAmount === 0) {
+    <!-- A tax invoice (service / product bill) is view and download only; the other buttons are for proformas. -->
+    @if (b.kind === 'Proforma' && b.status !== 'Cancelled' && b.status !== 'Converted' && b.paidAmount === 0) {
       <button *appCan="'cancel-bill'" type="button" class="danger-btn" (click)="cancel()"><i class="bi bi-x-circle"></i> Cancel Bill</button>
     }
     @if (b.kind === 'Proforma' && b.status === 'Draft') {
       <button *appCan="'send-proforma-bill'" type="button" class="cancel-btn" (click)="markSent()"><i class="bi bi-send"></i> Mark Sent</button>
     }
-    @if (b.kind === 'Proforma' && (b.status === 'Draft' || b.status === 'Sent')) {
-      <button *appCan="'convert-proforma-bill'" type="button" class="save-btn" (click)="convert()"><i class="bi bi-arrow-right-circle"></i> Convert to Final Bill</button>
-    }
-    @if (b.kind === 'Service' && (b.status === 'Unpaid' || b.status === 'Partially Paid')) {
+    @if (isOpenProforma(b)) {
       <button *appCan="'record-bill-payment'" type="button" class="save-btn" (click)="collect()"><i class="bi bi-cash-coin"></i> Collect Payment</button>
     }
-    <button *appCan="'download-bill-pdf'" type="button" class="save-btn" (click)="downloadPdf()"><i class="bi bi-file-earmark-pdf"></i> Download PDF</button>
+    @if (receipt(); as r) {
+      <button type="button" class="save-btn" (click)="openReceipt(r)"><i class="bi bi-file-earmark-pdf"></i> Download Receipt PDF</button>
+    } @else {
+      <button *appCan="'download-bill-pdf'; keepLabel: true" type="button" class="save-btn" (click)="downloadPdf()"><i class="bi bi-file-earmark-pdf"></i> {{ b.kind === 'Proforma' ? 'Download PDF' : 'Download Receipt PDF' }}</button>
+    }
   </div>
 </div>

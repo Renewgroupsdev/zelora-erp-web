@@ -159,6 +159,31 @@
 }
 
 // Server-built PDF shown as the bill preview (product bills)
+.doc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+
+  button {
+    padding: 6px 12px;
+    border: 1px solid var(--border-soft);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.active {
+      border-color: var(--primary);
+      background: var(--app-surface-solid);
+      color: var(--primary-dark);
+    }
+  }
+}
+
 .pdf-preview {
   display: block;
   width: 100%;

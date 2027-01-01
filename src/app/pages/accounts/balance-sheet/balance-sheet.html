@@ -1,0 +1,121 @@
+@if (acc.loading() || (view() === 'sheet' && !branchView() && !sheet() && !error())) { <app-page-loader [content]="true" /> }
+<div class="purchase-page container-fluid px-0">
+
+  <div class="page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between">
+    <div>
+      <h6 class="page-title"><i class="bi bi-clipboard-data"></i> Balance Sheet</h6>
+      <p class="page-subtitle">Renew+ Hair &amp; Skin Care · Financial Position Statement</p>
+    </div>
+    <div class="header-actions">
+      <div class="segment" role="tablist" aria-label="Balance sheet view">
+        <button type="button" role="tab" [class.active]="view() === 'sheet'" (click)="show('sheet')">Balance Sheet</button>
+        <button type="button" role="tab" [class.active]="view() === 'branch'" (click)="show('branch')">Branch Profit &amp; Loss</button>
+        @if (may('manage-books') && !branchView()) {
+          @for (b of books; track b.key) {
+            <button type="button" role="tab" [class.active]="view() === b.key" (click)="show(b.key)">{{ b.label }}</button>
+          }
+        }
+      </div>
+      @if (!booksKind()) {
+      <div class="date-range">
+        <i class="bi bi-calendar3"></i>
+        @if (view() === 'branch') {
+          <label>From <input type="date" aria-label="From" [max]="asOn()" [ngModel]="from()" (ngModelChange)="setFrom($event)" /></label>
+          <i class="bi bi-arrow-right"></i>
+        }
+        <label>{{ view() === 'branch' ? 'To' : 'As on' }} <input type="date" aria-label="As on" [max]="today" [ngModel]="asOn()" (ngModelChange)="setDate($event)" /></label>
+      </div>
+      }
+      @if (may('export-balance-sheet') && (view() === 'branch' || (view() === 'sheet' && sheet()))) {
+        <button type="button" class="ghost-btn" (click)="exportExcel()"><i class="bi bi-file-earmark-excel"></i> Excel</button>
+        <button type="button" class="ghost-btn" (click)="exportPdf()"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+      }
+    </div>
+  </div>
+
+  <app-auto-module-tabs></app-auto-module-tabs>
+
+  <app-module-tabs [tabs]="tabs()" label="Accounts"></app-module-tabs>
+
+  @if (error(); as e) { <p class="error-text" role="alert">{{ e }}</p> }
+
+  @if (booksKind(); as kind) {
+    @for (k of [kind]; track k) { <app-books-panel [kind]="k" /> }
+  } @else if (view() === 'branch') {
+    <app-branch-profit [from]="from()" [to]="asOn()" [branch]="branch()" />
+  } @else if (branchView()) {
+    <p class="page-subtitle"><i class="bi bi-diagram-3"></i> Choose All branches to see the balance sheet.</p>
+  } @else if (sheet(); as s) {
+    <div class="bs-tools">
+      <label>Financial year <select aria-label="Financial year" [ngModel]="year()" (ngModelChange)="pickYear(+$event)">@for (y of years; track y) { <option [ngValue]="y">{{ y }}-{{ (y + 1) % 100 }}</option> }</select></label>
+      <label>Account group <select aria-label="Account group" [ngModel]="group()" (ngModelChange)="group.set($event)"><option value="">All groups</option>@for (n of groupNames(); track n) { <option [value]="n">{{ n }}</option> }</select></label>
+      <label><input type="checkbox" [ngModel]="compare()" (ngModelChange)="setCompare($event)" /> Compare previous year</label>
+      <button type="button" class="ghost-btn" (click)="refresh()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+      <a class="ghost-btn" routerLink="/app/accounts/ledgers"><i class="bi bi-journal-text"></i> Ledgers &amp; Trial Balance</a>
+    </div>
+    <section class="bs-hero">
+      <div class="bs-equation">
+        <div class="bs-term assets">
+          <i class="bi bi-safe2"></i><small>Total Assets</small><strong>{{ inr(s.total_assets) }}</strong><span>What we own</span>
+        </div>
+        <b aria-hidden="true">=</b>
+        <div class="bs-term">
+          <i class="bi bi-receipt-cutoff"></i><small>Total Liabilities</small><strong>{{ inr(s.total_external_liabilities) }}</strong><span>What we owe</span>
+        </div>
+        <b aria-hidden="true">+</b>
+        <div class="bs-term">
+          <i class="bi bi-gem"></i><small>Total Equity</small><strong>{{ inr(s.total_equity) }}</strong><span>Owners' share</span>
+        </div>
+      </div>
+      <div class="bs-foot">
+        <span class="bs-pill" [class.off]="!s.tallies">
+          @if (s.tallies) {
+            <i class="bi bi-check-circle-fill"></i> Tallies as on {{ displayDate(s.as_at) }}
+          } @else {
+            <i class="bi bi-exclamation-triangle-fill"></i> Does not tally, check the opening balances
+          }
+        </span>
+        <span>Difference <strong>{{ inr(s.difference) }}</strong></span>
+        <span>{{ s.current_year_profit < 0 ? 'Current Year Loss' : 'Current Year Profit' }} <strong>{{ inr(s.current_year_profit) }}</strong></span>
+      </div>
+    </section>
+
+    <div class="bs-grid">
+      @for (side of sides(); track side.title) {
+        <section class="bs-card">
+          <header>
+            <h4>{{ side.title }}</h4>
+            <strong>{{ inr(side.total) }}</strong>
+          </header>
+          <div class="bs-bar" role="img" [attr.aria-label]="'What ' + side.title + ' is made of'">
+            @for (share of shares().get(side.title); track share.name) {
+              <span [style.flex-grow]="share.percent" [style.background]="share.color" [title]="share.name + ': ' + inr(share.amount) + ' (' + share.percent.toFixed(1) + '%)'"></span>
+            }
+          </div>
+          @for (part of side.parts; track part.title) {
+            <h5><span>{{ part.title }}</span><span>{{ inr(part.total) }}</span></h5>
+            @for (line of part.lines; track line.name) {
+              @if (!group() || group() === line.name) {
+              <button type="button" class="bs-line" [class.open]="open().includes(line.name)" [disabled]="!line.ledgers.length" [attr.aria-expanded]="line.ledgers.length ? open().includes(line.name) : null" (click)="toggle(line.name)">
+                <span class="bs-dot" [style.background]="colorOf(line.name)"></span>
+                <span class="bs-name">{{ line.name }}</span>
+                <span class="bs-share">{{ line.amount > 0 ? percentOf(side.title, line.name).toFixed(1) + '%' : '' }}</span>
+                @if (previous()) { <span class="bs-share" title="A year earlier">was {{ inr(previousOf(line.name)) }}</span> }
+                <strong>{{ inr(line.amount) }}</strong>
+                <i class="bi" [class.bi-chevron-down]="!open().includes(line.name)" [class.bi-chevron-up]="open().includes(line.name)" [class.invisible]="!line.ledgers.length"></i>
+              </button>
+              @if (open().includes(line.name)) {
+                <div class="bs-ledgers" [style.border-color]="colorOf(line.name)">
+                  @for (ledger of line.ledgers; track ledger.id) {
+                    <button type="button" class="bs-ledger" title="View ledger" (click)="openLedger(ledger.id)"><span>{{ ledger.name }}</span><span>{{ inr(ledger.amount) }} <i class="bi bi-arrow-up-right"></i></span></button>
+                  }
+                </div>
+              }
+              }
+            }
+          }
+        </section>
+      }
+    </div>
+  }
+</div>

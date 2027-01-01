@@ -1,0 +1,52 @@
+<div class="lead-modal">
+  <div class="modal-header-custom">
+    <div class="modal-title-wrap">
+      <div class="title-icon"><i class="bi bi-piggy-bank"></i></div>
+      <div class="title-content"><h2>{{ editing ? 'Edit Budget' : 'Add Budget' }}</h2></div>
+    </div>
+    <button type="button" class="modal-close-btn" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div class="modal-body-custom">
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="bf-branch">Branch / Franchise</label>
+        <div class="input-wrap"><i class="bi bi-building"></i>
+          @if (editing) {
+            <input id="bf-branch" readonly [value]="branch" />
+          } @else {
+            <select id="bf-branch" [(ngModel)]="branch"><option value="">Select branch / franchise</option>@for (o of branchOptions.options(); track o.type + o.id) { <option [value]="o.name">{{ o.name }}</option> }</select>
+            <i class="bi bi-chevron-down select-arrow"></i>
+          }
+        </div>
+      </div>
+      <div class="form-field">
+        <label for="bf-month">Month</label>
+        <div class="input-wrap"><i class="bi bi-calendar3"></i><input id="bf-month" type="month" [readonly]="!!editing" [(ngModel)]="month" /></div>
+      </div>
+      <div class="form-field">
+        <label for="bf-type">Budget type</label>
+        <div class="input-wrap"><i class="bi bi-tag"></i><input id="bf-type" maxlength="60" list="bf-types" autocomplete="off" placeholder="e.g. Travel" [(ngModel)]="name" /></div>
+        <datalist id="bf-types">@for (n of typeNames(); track n) { <option [value]="n"></option> }</datalist>
+      </div>
+      <div class="form-field">
+        <label for="bf-amount">Amount (₹)</label>
+        <div class="input-wrap"><i class="bi bi-currency-rupee"></i><input id="bf-amount" type="number" min="0" step="1000" [(ngModel)]="amount" /></div>
+      </div>
+      <div class="form-field">
+        <label for="bf-account">Paid from</label>
+        <div class="input-wrap"><i class="bi bi-bank"></i>
+          <select id="bf-account" [ngModel]="account()?.id ?? ''" (ngModelChange)="bankAccountId = $event"><option value="">{{ accounts().length ? 'Choose bank account' : 'No bank account yet' }}</option>@for (a of accounts(); track a.id) { <option [value]="a.id">{{ a.bankName }} · {{ a.accountNo }}</option> }</select>
+          <i class="bi bi-chevron-down select-arrow"></i>
+        </div>
+        @if (branch && !accounts().length) { <button type="button" class="link-btn" (click)="addAccount()"><i class="bi bi-plus-lg"></i> Add bank account</button> }
+      </div>
+    </div>
+    @if (error()) { <p class="error-text" role="alert">{{ error() }}</p> }
+  </div>
+
+  <div class="modal-footer-custom">
+    <button type="button" class="cancel-btn" (click)="close()">Cancel</button>
+    <button *appCan="'manage-budget'; keepLabel: true" type="button" class="save-btn" [disabled]="saving()" (click)="save()">Save budget</button>
+  </div>
+</div>
