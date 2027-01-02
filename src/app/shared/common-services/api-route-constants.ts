@@ -164,6 +164,7 @@ export class ApiRoutesConstants {
    public static HR_LEAVE_BALANCES = "hr/leave-balances";
    public static HR_PAYROLL_RUN = "hr/payroll/run";
    public static HR_TASKS = "hr/tasks";
+   public static HR_APP_ACTIVITY = "hr/app-activity";
    //Targets & incentives (Accounts Management -> Targets)
    public static TARGETS = "targets";
 

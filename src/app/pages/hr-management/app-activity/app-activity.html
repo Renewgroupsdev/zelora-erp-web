@@ -1,0 +1,75 @@
+<div class="purchase-page container-fluid px-0">
+
+  <div class="page-header d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between">
+    <div>
+      <h6 class="page-title"><i class="bi bi-phone"></i> App Activity</h6>
+      <p class="page-subtitle">Time spent in other apps while checked in, sent by the employee app.</p>
+    </div>
+    <div class="header-actions">
+      <input class="date-input" type="date" aria-label="From date" [max]="today" [ngModel]="from()" (ngModelChange)="setFrom($event)" />
+      <input class="date-input" type="date" aria-label="To date" [max]="today" [ngModel]="to()" (ngModelChange)="setTo($event)" />
+      <input class="date-input" type="search" maxlength="100" placeholder="Employee name or ID" aria-label="Search employee" [ngModel]="search()" (ngModelChange)="setSearch($event)" />
+    </div>
+  </div>
+
+  <app-module-tabs [tabs]="tabs()" label="HR Management"></app-module-tabs>
+
+  @if (loading()) { <app-page-loader [content]="true"></app-page-loader> }
+
+  @if (error()) {
+    <div class="card-block empty-state" role="alert">
+      <i class="bi bi-exclamation-triangle"></i>
+      <strong>{{ error() }}</strong>
+      <button type="button" class="ghost-btn" (click)="load()"><i class="bi bi-arrow-clockwise"></i> Try again</button>
+    </div>
+  } @else if (stats(); as s) {
+    <div class="kpi-row activity-kpis">
+      <div class="kpi close"><small>Time in other apps</small><strong>{{ usedTime(s.used_seconds) }}</strong></div>
+      <div class="kpi"><small>Employees</small><strong>{{ s.employees }}</strong></div>
+      <div class="kpi"><small>Reports</small><strong>{{ s.reports }}</strong></div>
+      <div class="kpi top-apps"><small>Most used apps</small>
+        <div class="chips">
+          @for (app of s.top_apps; track app.package_name) { <span class="pill blue" [title]="app.package_name">{{ app.label }} · {{ usedTime(app.seconds) }}</span> }
+          @empty { <span class="none-text">No app names reported</span> }
+        </div>
+      </div>
+    </div>
+
+    <div class="card-block">
+      <h4><i class="bi bi-table"></i> Reports</h4>
+      <div class="table-scroll">
+        <table class="tk-table wide">
+          <thead><tr><th>Date</th><th>Time</th><th>Employee</th><th>Branch</th><th>Used</th><th>Apps</th><th>Phone</th><th>Employee app</th></tr></thead>
+          <tbody>
+            @for (r of rows(); track r.id) {
+              <tr>
+                <td class="nowrap">{{ displayDate(r.from) }}</td>
+                <td class="nowrap">{{ displayTime(r.from) }} – {{ displayTime(r.to) }}</td>
+                <td><strong>{{ r.employee?.name ?? 'Former employee' }}</strong><small class="sub">{{ r.employee?.emp_code }}</small></td>
+                <td>{{ r.employee?.branch || '–' }}</td>
+                <td class="nowrap"><strong>{{ usedTime(r.used_seconds) }}</strong></td>
+                <td>
+                  <div class="chips">
+                    @for (app of r.apps; track $index) { <span class="pill grey" [title]="app.package_name + ' · opened ' + app.opens + ' times'">{{ app.label }} · {{ usedTime(app.seconds) }}</span> }
+                    @empty { <span class="none-text">{{ r.platform === 'ios' ? 'iPhone does not share app names' : 'None reported' }}</span> }
+                  </div>
+                </td>
+                <td>{{ r.platform === 'ios' ? 'iPhone' : 'Android' }}</td>
+                <td>{{ r.app_status === 'closed' ? 'Closed' : 'In background' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8" class="empty">No app activity for these dates.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (lastPage() > 1) {
+        <div class="pager">
+          <button type="button" class="ghost-btn" [disabled]="page() <= 1" (click)="goTo(page() - 1)"><i class="bi bi-chevron-left"></i> Previous</button>
+          <span>Page {{ page() }} of {{ lastPage() }}</span>
+          <button type="button" class="ghost-btn" [disabled]="page() >= lastPage()" (click)="goTo(page() + 1)">Next <i class="bi bi-chevron-right"></i></button>
+        </div>
+      }
+    </div>
+  }
+</div>

@@ -129,6 +129,7 @@ export const routes: Routes = [
       { path: 'hr/payroll', canActivate: [hrTabGuard], loadComponent: () => import('./pages/hr-management/payroll/payroll').then(m => m.Payroll) },
       { path: 'hr/appraisals', canActivate: [hrTabGuard], loadComponent: () => import('./pages/hr-management/appraisals/appraisals').then(m => m.Appraisals) },
       { path: 'hr/tasks', canActivate: [hrTabGuard], loadComponent: () => import('./pages/hr-management/tasks/tasks').then(m => m.Tasks) },
+      { path: 'hr/app-activity', canActivate: [hrTabGuard], loadComponent: () => import('./pages/hr-management/app-activity/app-activity').then(m => m.AppActivity) },
       { path: 'hr/onboarding-exit', canActivate: [hrTabGuard], loadComponent: () => import('./pages/hr-management/onboarding-exit/onboarding-exit').then(m => m.OnboardingExit) },
       // Branch Management
       { path: 'branches', loadComponent: () => import('./pages/branch-management/branches/branches').then(m => m.Branches) },
